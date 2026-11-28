@@ -29990,3 +29990,41 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
 **Not covered:** play strength beyond the benches; self-play win rate (2 % at the restart); whether 64/16 or the §872 fix
 drives the gain (both changed at once by design).
 **Knowledge impact:** this entry (gate log also in `stage1/distill_20261127/GATES.md` on the PC).
+
+## §876 — Outcome-head calibration of the 1.2M before / after `--root-target policy` on held-out slices (work plan 2, X2) → UNDECIDED by the fixed rule: P(win) shifted up ~4.8 pp uniformly on won and lost runs, separation unchanged, Brier not significantly better (PC CPU, 2026-11-28)
+
+**Question (WORKPLAN-2 item X2 / "P13", owner's go 2026-11-28 08:41 CET):** after `--root-target policy` went live
+(step 1,653,586, 11-25 17:54 CET), did the 1.2M's outcome head move toward the real outcomes or only upward?
+**Pre-registered rule (WORKPLAN-2, fixed before the run), on 1635474 → 1755240, heads-audit UNSEEN:** (1) mean
+P(win) +≥ 0.5 pp, rising on LOST runs at least as much as on WON runs, Brier not improved = upward shift without
+better separation (supports the root-target mechanism); (2) separation (WON − LOST) +≥ 0.5 pp and Brier improves
+= the policy reading helped; (3) |Δ mean P(win)| < 0.2 pp = no visible effect; otherwise undecided. Operational
+definitions fixed before the data: "Brier improves" = paired 95 % CI entirely < 0; rules checked in order 1-4.
+**Setup:** the §874 (W5) evaluator extended with calibration columns; PC CPU (nice 19, 2 threads, RAM-gated, paused
+around benches), 08:44-11:28 CET, no seeds. Same 11 checkpoints and the same two whole-run slices as §874
+(heads-audit UNSEEN 455 runs / 65,595 samples, clean ≤ 1805354; Test B UNSEEN 1,500 runs / 217,300 samples,
+clean ≤ 1678542 by the spec, ≤ 1679639 by the slice definition: both reported). P(win) = outcome class 0; real
+final floor = 57 on a win, else death floor; win-rate bias per row and per run. Paired run bootstrap B = 1000.
+Input paths and sha256 in `docs/experiments/evidence/x2_calib_20261128/inputs_sha256.txt`; tables, verdict JSON and
+scripts beside it.
+**Result (heads UNSEEN, paired 95 % CI):**
+
+| change | Δ mean P(win) | Δ WON | Δ LOST | Δ separation | Δ Brier | rule |
+|---|---|---|---|---|---|---|
+| 1594969 → 1635474 (pre-switch) | +1.16 pp | +1.32 | – | +0.28 [+0.12, +0.42] | −0.0012 [−0.0024, +0.0001] | 4 |
+| **1635474 → 1755240 (decisive)** | **+4.83 [+4.67, +4.98]** | +4.88 [+4.67, +5.07] | +4.80 [+4.58, +5.01] | +0.08 [−0.22, +0.38] | −0.0023 [−0.0065, +0.0025] | **4** |
+| 1755240 → 1803647 | +0.02 pp | | | | | 3 |
+
+Second reading, Test B UNSEEN 1635474 → 1678542: Δ mean P(win) +1.93 [+1.89, +1.97] (WON +1.96, LOST +1.91),
+separation +0.05 [−0.03, +0.12], Brier −0.0022 [−0.0032, −0.0012]. Levels on heads UNSEEN (1635474 → 1755240):
+row-weighted win bias −3.9 → +0.9 pp, run-weighted +3.0 → +7.8 pp, final-floor bias −1.39 → −0.45 floors,
+separation 38.1 → 38.2 pp.
+**Verdict (fixed rule): 4, undecided.** Rule 1 fails only on its tie-break (LOST rose 0.08 pp less than WON, well
+inside the CIs); rule 2 fails (separation unchanged).
+**Inference:** after the switch the outcome head moved up almost uniformly on won and lost states without better
+discrimination; row-weighted it went from under-confident to about calibrated, run-weighted it overshoots. The
+upward drift was already under way before the switch (+1.16 pp over the preceding ~41k steps) and stops after
+1755240, so the label switch cannot be cleanly separated from that trend. Consistent with §874 (value heads stalled).
+**Not covered:** play strength; the 0.44M student; whether the uniform shift changes move choice (a constant
+P(win) offset does not change rankings under the amber2-root utility only if it is constant across children).
+**Knowledge impact:** this entry.
