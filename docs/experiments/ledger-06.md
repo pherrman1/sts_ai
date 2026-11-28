@@ -29991,7 +29991,7 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
 drives the gain (both changed at once by design).
 **Knowledge impact:** this entry (gate log also in `stage1/distill_20261127/GATES.md` on the PC).
 
-## §TBD — Outcome-head calibration of the 1.2M before / after `--root-target policy` on held-out slices (work plan 2, X2) → UNDECIDED by the fixed rule: P(win) shifted up ~4.8 pp uniformly on won and lost runs, separation unchanged, Brier not significantly better (PC CPU, 2026-11-28)
+## §876 — Outcome-head calibration of the 1.2M before / after `--root-target policy` on held-out slices (work plan 2, X2) → UNDECIDED by the fixed rule: P(win) shifted up ~4.8 pp uniformly on won and lost runs, separation unchanged, Brier not significantly better (PC CPU, 2026-11-28)
 
 **Question (WORKPLAN-2 item X2 / "P13", owner's go 2026-11-28 08:41 CET):** after `--root-target policy` went live
 (step 1,653,586, 11-25 17:54 CET), did the 1.2M's outcome head move toward the real outcomes or only upward?
