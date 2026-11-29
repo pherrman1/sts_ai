@@ -30076,3 +30076,34 @@ positive) and 0.5 H changes the best action at 3.3 % of roots, but U's slope on 
 For scale (measured, no rule): one HP of the player's own moves U by about 33× what one HP of enemy damage does
 at the first decision (0.0013 vs 3.9e-5).
 Seeds: none (deterministic first actions on dumped states). **Knowledge impact:** this entry; research option above.
+
+## §TBD — X4 (WORKPLAN-3): hallway fights of the 1.2M teacher's own runs on identical states: in the entry-HP < 0.5 stratum 1024 instead of 128 simulations cut fight deaths by 6.9 % [2.3 %, 11.2 %] (5.31 → 4.95 %) → by the fixed rule X1's hallway shift comes mostly from the state the run arrives in, not from hallway play; on all states the net dies as often as production Silver (1.17 vs 1.24 %) but loses 2.3 HP more per fight (PC, 2026-11-28/29)
+
+**Question:** does the 1.2M net lose hallway fights by its play inside the fight at 128 sims, or because the run
+arrives already weakened? How does it compare with Silver on the same states?
+**Design (frozen, WORKPLAN-3, Philipp's go 2026-11-28 09:45 CET):** snapshot run of `ckpt_1828683.pt` on the bench
+seeds 160200000-160200999 (bench flags, 128 sims; 364 wins, not a gate bench) with `selfplay.py --fight-dump`
+writing every hallway fight start of acts 1-3 as 4 copies (copy r ≥ 1: combat streams reseeded from (seed, floor,
+r) as expertfights); code 491c2927e / 79fb983a4, module sha256 cbbbfb4c…, one_combat c5961356…. 13,231 starts
+(act 1 5,828, act 2 4,307, act 3 3,096); stratum = copy-0 entry HP / max HP < 0.5: 2,745 starts. Arms on identical
+copies: 1.2M at 128 sims (all × copies 0-1, plus stratum × copies 2-3; 31,949 finished), 1.2M at 1024 sims (stratum ×
+4; 10,973 of 10,980 finished, the RAM watchdog stopped the run at its end), production Silver (`one_combat
+statefights`, §770's environment, all × copies 0-1; 26,462). Run-clustered bootstrap by seed. Data on the PC:
+`stage1/amber_combat_gap_20261127/x4/` (`dump/` 1,000 `S-<seed>.states` + `index.jsonl`, hash of the file hashes
+3358bac0…; `a128/`, `a1024/`, `silver/`); `results/x4_analysis.json`, `x4/analyze_x4.py`.
+**Result, stratum, 1024 vs 128 (10,972 paired copies, 839 runs):** deaths 583 → 543 (5.31 → 4.95 %), relative
+reduction **6.9 % [2.3 %, 11.2 %]**, difference −0.36 pp [−0.61, −0.12]; discordant copies 123 died only at 128, 83
+only at 1024. By act: 1 2.76 → 2.86 %, 2 7.86 → 7.06 %, 3 5.77 → 5.22 %. HP lost per won fight 2.69 → 2.42; turns
+4.12 / 4.15; potions 0.35 / 0.37.
+**Result, all states, 128 vs Silver (26,459 copies):** deaths 1.17 vs 1.24 % (−0.07 pp [−0.18, +0.05]); HP lost per
+fight 5.30 vs 3.03 (+2.27 [+2.09, +2.45]); turns 4.10 vs 2.84; potions 0.31 vs 0.15. By act HP lost 5.0 / 7.0 / 3.5
+vs 3.7 / 4.2 / 0.1. By entry HP (copies 0-1; death 128 / 1024 / Silver): 0-0.3 12.4 / 12.1 / 13.9 %, 0.3-0.5 1.48 /
+1.34 / 1.34 %, 0.5-0.7 0.27 / – / 0.20 %, ≥ 0.7 ≤ 0.05 %.
+**Verdict (fixed rule):** the interval excludes a fifth → the shift seen in X1 comes mostly from the state the run
+arrives in (HP, deck), not from hallway play. More search does save some hallway deaths (the interval excludes 0),
+about a third of what the rule's play branch needed.
+**Inference:** in hallways the net is as safe as Silver but pays about 2.3 HP and 1.3 turns more per fight; that
+HP cost carries into the following fights.
+Seeds: bench range 160200000-160200999 (snapshot run, seed guard); fight copies derived from (seed, floor, copy), no
+new game seeds. The snapshot set can be reused as a fixed hallway combat benchmark (same build: the snapshot is a
+same-layout struct image). **Knowledge impact:** this entry; research options `--fight-dump`, `statefights`.

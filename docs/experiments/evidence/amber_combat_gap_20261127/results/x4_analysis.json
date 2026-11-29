@@ -1,0 +1,323 @@
+{
+ "starts": 13231,
+ "stratum_starts": 2745,
+ "copies": {
+  "a128": 31949,
+  "a1024": 10973,
+  "silver": 26462
+ },
+ "stratum_1024_vs_128": {
+  "copies": 10972,
+  "runs": 839,
+  "deaths_128": 583,
+  "deaths_1024": 543,
+  "rate_128": 0.0531,
+  "rate_1024": 0.0495,
+  "rel_reduction": 0.069,
+  "rel_reduction_ci": [
+   0.0231,
+   0.1124
+  ],
+  "diff_pp_ci": [
+   -0.612,
+   -0.1215
+  ],
+  "discordant": {
+   "died_128_only": 123,
+   "died_1024_only": 83
+  },
+  "arms": {
+   "a128": {
+    "n": 10972,
+    "death": 0.0531,
+    "hp_lost": 3.29,
+    "hp_lost_won": 2.69,
+    "turns": 4.12,
+    "potions": 0.354
+   },
+   "a1024": {
+    "n": 10972,
+    "death": 0.0495,
+    "hp_lost": 2.96,
+    "hp_lost_won": 2.42,
+    "turns": 4.15,
+    "potions": 0.365
+   }
+  },
+  "by_act": {
+   "1": {
+    "a128": {
+     "n": 4957,
+     "death": 0.0276,
+     "hp_lost": 3.72,
+     "hp_lost_won": 3.59,
+     "turns": 3.46,
+     "potions": 0.286
+    },
+    "a1024": {
+     "n": 4957,
+     "death": 0.0286,
+     "hp_lost": 3.71,
+     "hp_lost_won": 3.54,
+     "turns": 3.54,
+     "potions": 0.288
+    }
+   },
+   "2": {
+    "a128": {
+     "n": 4732,
+     "death": 0.0786,
+     "hp_lost": 4.15,
+     "hp_lost_won": 3.24,
+     "turns": 4.49,
+     "potions": 0.406
+    },
+    "a1024": {
+     "n": 4732,
+     "death": 0.0706,
+     "hp_lost": 3.59,
+     "hp_lost_won": 2.75,
+     "turns": 4.55,
+     "potions": 0.423
+    }
+   },
+   "3": {
+    "a128": {
+     "n": 1283,
+     "death": 0.0577,
+     "hp_lost": -1.58,
+     "hp_lost_won": -2.83,
+     "turns": 5.3,
+     "potions": 0.423
+    },
+    "a1024": {
+     "n": 1283,
+     "death": 0.0522,
+     "hp_lost": -2.2,
+     "hp_lost_won": -3.26,
+     "turns": 4.99,
+     "potions": 0.443
+    }
+   }
+  },
+  "verdict": "arriving state"
+ },
+ "all_128_vs_silver": {
+  "copies": 26459,
+  "runs": 1000,
+  "arms": {
+   "a128": {
+    "n": 26459,
+    "death": 0.0117,
+    "hp_lost": 5.3,
+    "hp_lost_won": 5.16,
+    "turns": 4.1,
+    "potions": 0.307
+   },
+   "silver": {
+    "n": 26459,
+    "death": 0.0124,
+    "hp_lost": 3.03,
+    "hp_lost_won": 2.88,
+    "turns": 2.84,
+    "potions": 0.148
+   }
+  },
+  "death_diff_pp_ci": [
+   -0.1775,
+   0.0484
+  ],
+  "hp_diff_ci": [
+   2.0918,
+   2.4504
+  ],
+  "by_act": {
+   "1": {
+    "a128": {
+     "n": 11654,
+     "death": 0.0057,
+     "hp_lost": 5.0,
+     "hp_lost_won": 4.97,
+     "turns": 3.43,
+     "potions": 0.218
+    },
+    "silver": {
+     "n": 11654,
+     "death": 0.0063,
+     "hp_lost": 3.71,
+     "hp_lost_won": 3.67,
+     "turns": 2.28,
+     "potions": 0.08
+    }
+   },
+   "2": {
+    "a128": {
+     "n": 8614,
+     "death": 0.0237,
+     "hp_lost": 6.96,
+     "hp_lost_won": 6.72,
+     "turns": 4.33,
+     "potions": 0.377
+    },
+    "silver": {
+     "n": 8614,
+     "death": 0.0241,
+     "hp_lost": 4.23,
+     "hp_lost_won": 3.95,
+     "turns": 3.14,
+     "potions": 0.206
+    }
+   },
+   "3": {
+    "a128": {
+     "n": 6191,
+     "death": 0.0063,
+     "hp_lost": 3.53,
+     "hp_lost_won": 3.4,
+     "turns": 5.07,
+     "potions": 0.378
+    },
+    "silver": {
+     "n": 6191,
+     "death": 0.0076,
+     "hp_lost": 0.08,
+     "hp_lost_won": -0.08,
+     "turns": 3.46,
+     "potions": 0.194
+    }
+   }
+  }
+ },
+ "by_entry_hp": {
+  "0-0.3": {
+   "a128": {
+    "n": 1901,
+    "death": 0.1241,
+    "hp_lost": 2.15,
+    "hp_lost_won": 0.95,
+    "turns": 3.91,
+    "potions": 0.413
+   },
+   "a1024": {
+    "n": 1900,
+    "death": 0.1205,
+    "hp_lost": 1.93,
+    "hp_lost_won": 0.72,
+    "turns": 3.96,
+    "potions": 0.425
+   },
+   "silver": {
+    "n": 1902,
+    "death": 0.1388,
+    "hp_lost": 1.9,
+    "hp_lost_won": 0.55,
+    "turns": 2.65,
+    "potions": 0.36
+   }
+  },
+  "0.3-0.5": {
+   "a128": {
+    "n": 3588,
+    "death": 0.0148,
+    "hp_lost": 3.96,
+    "hp_lost_won": 3.58,
+    "turns": 4.21,
+    "potions": 0.329
+   },
+   "a1024": {
+    "n": 3585,
+    "death": 0.0134,
+    "hp_lost": 3.56,
+    "hp_lost_won": 3.21,
+    "turns": 4.2,
+    "potions": 0.335
+   },
+   "silver": {
+    "n": 3588,
+    "death": 0.0134,
+    "hp_lost": 2.39,
+    "hp_lost_won": 2.01,
+    "turns": 2.88,
+    "potions": 0.207
+   }
+  },
+  "0.5-0.7": {
+   "a128": {
+    "n": 5603,
+    "death": 0.0027,
+    "hp_lost": 5.14,
+    "hp_lost_won": 5.03,
+    "turns": 4.29,
+    "potions": 0.334
+   },
+   "a1024": {
+    "n": 0,
+    "death": 0.0,
+    "hp_lost": 0.0,
+    "hp_lost_won": 0.0,
+    "turns": 0.0,
+    "potions": 0.0
+   },
+   "silver": {
+    "n": 5604,
+    "death": 0.002,
+    "hp_lost": 2.87,
+    "hp_lost_won": 2.8,
+    "turns": 3.0,
+    "potions": 0.163
+   }
+  },
+  "0.7-0.85": {
+   "a128": {
+    "n": 7616,
+    "death": 0.0005,
+    "hp_lost": 6.04,
+    "hp_lost_won": 6.01,
+    "turns": 3.99,
+    "potions": 0.32
+   },
+   "a1024": {
+    "n": 0,
+    "death": 0.0,
+    "hp_lost": 0.0,
+    "hp_lost_won": 0.0,
+    "turns": 0.0,
+    "potions": 0.0
+   },
+   "silver": {
+    "n": 7616,
+    "death": 0.0005,
+    "hp_lost": 3.58,
+    "hp_lost_won": 3.55,
+    "turns": 2.84,
+    "potions": 0.123
+   }
+  },
+  "0.85-1.01": {
+   "a128": {
+    "n": 7751,
+    "death": 0.0003,
+    "hp_lost": 6.07,
+    "hp_lost_won": 6.06,
+    "turns": 4.07,
+    "potions": 0.239
+   },
+   "a1024": {
+    "n": 0,
+    "death": 0.0,
+    "hp_lost": 0.0,
+    "hp_lost_won": 0.0,
+    "turns": 0.0,
+    "potions": 0.0
+   },
+   "silver": {
+    "n": 7752,
+    "death": 0.0001,
+    "hp_lost": 3.18,
+    "hp_lost_won": 3.17,
+    "turns": 2.76,
+    "potions": 0.082
+   }
+  }
+ }
+}
