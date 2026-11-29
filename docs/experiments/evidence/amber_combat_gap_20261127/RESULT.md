@@ -1,4 +1,4 @@
-# Amber 1.2M net on Baalorlord's A20 elite and boss states (§TBD-a)
+# Amber 1.2M net on Baalorlord's A20 elite and boss states (§877)
 
 Question (Philipp, 2026-11-27): on the Baalorlord benchmark used before for the Silver combat stack (§770), is the
 frozen 1.2M Amber net (amber_scratch `ckpt_1828683.pt`, sha256 `1b2c02e8…`) weak in combat or out of combat?

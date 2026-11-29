@@ -29990,7 +29990,7 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
 **Not covered:** play strength beyond the benches; self-play win rate (2 % at the restart); whether 64/16 or the §872 fix
 drives the gain (both changed at once by design).
 **Knowledge impact:** this entry (gate log also in `stage1/distill_20261127/GATES.md` on the PC).
-## §TBD-a — Amber 1.2M net on Baalorlord's A20 elite and boss states (§770's benchmark, exact states): 20.46 HP lost per fight vs production Silver 11.60 and Baalorlord 8.76, +8.86 [+7.89, +9.86], deaths equal; 1024 instead of 128 simulations: HP loss −0.2 [−0.7, +0.3], fight deaths −1.2 pp [−1.9, −0.5] (paired) → combat is the 1.2M net's weak part; more search saves deaths, not HP (PC, 2026-11-27)
+## §877 — Amber 1.2M net on Baalorlord's A20 elite and boss states (§770's benchmark, exact states): 20.46 HP lost per fight vs production Silver 11.60 and Baalorlord 8.76, +8.86 [+7.89, +9.86], deaths equal; 1024 instead of 128 simulations: HP loss −0.2 [−0.7, +0.3], fight deaths −1.2 pp [−1.9, −0.5] (paired) → combat is the 1.2M net's weak part; more search saves deaths, not HP (PC, 2026-11-27)
 
 **Question (Philipp, 2026-11-27):** on the benchmark §770 used for the Silver combat stack, is the frozen 1.2M Amber
 net (amber_scratch `ckpt_1828683.pt`) weak in combat or out of combat?
@@ -30021,7 +30021,7 @@ Not tested: whether the HP loss is a deliberate P(win) trade, larger budgets, th
 Seeds: none new (§694's external expert seeds replayed; side bench on the fixed benchmark 160200000-160200999).
 **Knowledge impact:** this entry; the research tools above.
 
-## §TBD-b — X1 (WORKPLAN-2 item A): of the 98 net fewer losses that 1024 instead of 128 simulations give the 1.2M checkpoint 1755240 on the fixed bench, hallways hold 50 % [22 %, 90 %], elites + act bosses + Heart 47 % [7 %, 75 %] → by the fixed rule: recommend extending the identical-state comparison to hallway states (not started); logs only (PC, 2026-11-28)
+## §878 — X1 (WORKPLAN-2 item A): of the 98 net fewer losses that 1024 instead of 128 simulations give the 1.2M checkpoint 1755240 on the fixed bench, hallways hold 50 % [22 %, 90 %], elites + act bosses + Heart 47 % [7 %, 75 %] → by the fixed rule: recommend extending the identical-state comparison to hallway states (not started); logs only (PC, 2026-11-28)
 
 **Question:** in whole runs on the net's own decks, in which room class do the losses disappear that 1024 simulations remove?
 **Data:** `bench_curve_20261123/step_1755240` (128 sims, 37.5 %) and `sims1024_1755240` (1024 sims, 47.3 %), same
@@ -30040,7 +30040,7 @@ share overstates hallways because 1024 sims send about 110 more runs into the ac
 runs diverge after the first differing decision (the classes are where each arm dies, not the same fights).
 Seeds: none new. **Knowledge impact:** this entry.
 
-## §TBD-c — X3 (WORKPLAN-2 item B): at the first decision of Baalorlord's fight starts the 1.2M net's 0.5 H term spans 0.13× the F range and changes the best action at 3.3 % of roots, U rises with enemy HP removed (+3.9e-5 per HP [+1.1e-5, +6.8e-5]); lowering current HP by 1 lowers the predicted end-of-floor HP by 0.70 and U by 0.0013 → undecided by the fixed rule (PC CPU, 2026-11-28)
+## §879 — X3 (WORKPLAN-2 item B): at the first decision of Baalorlord's fight starts the 1.2M net's 0.5 H term spans 0.13× the F range and changes the best action at 3.3 % of roots, U rises with enemy HP removed (+3.9e-5 per HP [+1.1e-5, +6.8e-5]); lowering current HP by 1 lowers the predicted end-of-floor HP by 0.70 and U by 0.0013 → undecided by the fixed rule (PC CPU, 2026-11-28)
 
 **Question:** is the slow, HP-losing combat play a property of the utility at this strength, or a poorly learned
 per-floor HP head?
@@ -30080,7 +30080,7 @@ For scale (measured, no rule): one HP of the player's own moves U by about 33× 
 at the first decision (0.0013 vs 3.9e-5).
 Seeds: none (deterministic first actions on dumped states). **Knowledge impact:** this entry; research option above.
 
-## §TBD-d — X4 (WORKPLAN-3): hallway fights of the 1.2M teacher's own runs on identical states: in the entry-HP < 0.5 stratum 1024 instead of 128 simulations cut fight deaths by 6.9 % [2.3 %, 11.2 %] (5.31 → 4.95 %) → by the fixed rule X1's hallway shift comes mostly from the state the run arrives in, not from hallway play; on all states the net dies as often as production Silver (1.17 vs 1.24 %) but loses 2.3 HP more per fight (PC, 2026-11-28/29)
+## §880 — X4 (WORKPLAN-3): hallway fights of the 1.2M teacher's own runs on identical states: in the entry-HP < 0.5 stratum 1024 instead of 128 simulations cut fight deaths by 6.9 % [2.3 %, 11.2 %] (5.31 → 4.95 %) → by the fixed rule X1's hallway shift comes mostly from the state the run arrives in, not from hallway play; on all states the net dies as often as production Silver (1.17 vs 1.24 %) but loses 2.3 HP more per fight (PC, 2026-11-28/29)
 
 **Question:** does the 1.2M net lose hallway fights by its play inside the fight at 128 sims, or because the run
 arrives already weakened? How does it compare with Silver on the same states?
