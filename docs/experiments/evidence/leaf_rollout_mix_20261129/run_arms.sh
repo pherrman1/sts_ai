@@ -44,8 +44,10 @@ for arm in $ARMS; do
     p=$!; guard $p; wait $p; rc=$?
     log "$arm $k rc=$rc copies=$(wc -l < $out/fights.jsonl 2>/dev/null || echo 0)"
     [ $rc = 0 ] && touch $out/DONE
+    BOOT_REPS=2000 python3 -I $R/docs/experiments/evidence/leaf_rollout_mix_20261129/analyze.py $O $O/summary.json > /dev/null 2>&1   # live dashboard
     [ -e $O/STOP ] && { log "STOP"; exit 0; }
   done
   log "$arm done"
 done
+python3 -I $R/docs/experiments/evidence/leaf_rollout_mix_20261129/analyze.py $O $O/result.json > /dev/null 2>&1
 log CHAIN_DONE

@@ -30,14 +30,18 @@ data = {a: load(a) for a in ARMS}
 rng = random.Random(20261129)
 
 
-def boot(groups, stat, reps=10000):
-    v = []
+def boot(groups, reps=int(os.environ.get("BOOT_REPS", 10000))):
+    """95 % intervals of the mean HP difference and death difference: resample runs (groups of (dhp, ddeath))."""
+    agg = [(sum(e[0] for e in g), sum(e[1] for e in g), len(g)) for g in groups]
+    hp, de = [], []
     for _ in range(reps):
-        x = stat([e for g in (rng.choice(groups) for _ in groups) for e in g])
-        if x is not None:
-            v.append(x)
-    v.sort()
-    return [round(v[int(.025 * len(v))], 4), round(v[int(.975 * len(v)) - 1], 4)] if v else None
+        sh = sd = n = 0
+        for _ in agg:
+            a = agg[rng.randrange(len(agg))]
+            sh += a[0]; sd += a[1]; n += a[2]
+        hp.append(sh / n); de.append(sd / n)
+    ci = lambda v: (v.sort(), [round(v[int(.025 * len(v))], 4), round(v[int(.975 * len(v)) - 1], 4)])[1]
+    return ci(hp), ci(de)
 
 
 def summary(A, keys):
@@ -55,11 +59,12 @@ def pair(a, b):
     for k in keys:
         g[k[0]].append((B[k]["lost"] - A[k]["lost"], B[k]["died"] - A[k]["died"]))
     groups = list(g.values())
-    mean = lambda xs, i: sum(x[i] for x in xs) / len(xs)
+    flat = [e for gg in groups for e in gg]
+    hp_ci, de_ci = boot(groups)
     return dict(arm=b, vs=a, copies=len(keys), runs=len(groups), arms={a: summary(A, keys), b: summary(B, keys)},
-                hp_diff=round(mean([e for gg in groups for e in gg], 0), 3), hp_diff_ci=boot(groups, lambda xs: mean(xs, 0)),
-                death_diff_pp=round(100 * mean([e for gg in groups for e in gg], 1), 3),
-                death_diff_pp_ci=[round(100 * x, 3) for x in boot(groups, lambda xs: mean(xs, 1))])
+                hp_diff=round(sum(e[0] for e in flat) / len(flat), 3), hp_diff_ci=hp_ci,
+                death_diff_pp=round(100 * sum(e[1] for e in flat) / len(flat), 3),
+                death_diff_pp_ci=[round(100 * x, 3) for x in de_ci])
 
 
 out = dict(copies={a: len(v) for a, v in data.items()}, pairs={})
@@ -80,6 +85,7 @@ if p50 and c50:
     else:
         verdict = "INCONCLUSIVE"
 out["verdict"] = verdict
+out["complete"] = all(len(data[a]) >= 0.98 * 52924 for a in ARMS)   # PREREG: 13,231 starts x 4 copies
 s = json.dumps(out, indent=1)
 print(s)
 if len(sys.argv) > 2:
