@@ -84,8 +84,9 @@ if p50 and c50:
         verdict = "NOT_SHOWN"
     else:
         verdict = "INCONCLUSIVE"
-out["verdict"] = verdict
 out["complete"] = all(len(data[a]) >= 0.98 * 52924 for a in ARMS)   # PREREG: 13,231 starts x 4 copies
+out["provisional"] = verdict   # on the data so far (live dashboard only)
+out["verdict"] = verdict if out["complete"] else "incomplete"   # the rule applies to complete arms only
 s = json.dumps(out, indent=1)
 print(s)
 if len(sys.argv) > 2:
