@@ -30031,7 +30031,10 @@ Script `evidence/amber_combat_gap_20261127/x1_loss_table.py`, `results/x1_loss_t
 **Result:** deaths 128 → 1024: hallway 158 → 109, elite 193 → 168, act boss 193 → 167, Heart 69 → 74, other 12 → 9.
 Net reduction 98: hallway +49 (share 0.50 [0.22, 0.90]), elite +25 (0.26), boss +26 (0.27), Heart −5, other +3;
 elite + boss + Heart 0.47 [0.07, 0.75]. Hallway deaths fall in every act (39 → 22, 98 → 79, 21 → 8). Paired seeds:
-lost at 128 / won at 1024 = 220, the reverse 132.
+lost at 128 / won at 1024 = 220, the reverse 132. A competing-risks split recomputed from `x1_loss_table.json`
+(Carbon discussion, `024-carbon.md` §2.2 / `025-claude.md` §2.1 on `claude/project-thread-3xo47j` e8a2aee) attributes
+the +9.8 pp to hallway 3.53 pp (36 %), elite 2.26, act boss 2.76, Heart 1.02, other 0.24: the 50 % raw-count hallway
+share overstates hallways because 1024 sims send about 110 more runs into the act-3 boss and Act 4.
 **Verdict (fixed rule):** hallways ≥ 40 % → recommend a hallway identical-state comparison; elite + boss + Heart
 < 60 %, so the combat reading of the Baalorlord entry does not carry over in full. Intervals are wide and the arms'
 runs diverge after the first differing decision (the classes are where each arm dies, not the same fights).
