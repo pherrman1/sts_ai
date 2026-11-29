@@ -141,6 +141,7 @@ int main(int argc, char **argv) {
         else if (a == "--eval-cache-cap") cfg.evalCacheCap = std::stoi(next());
         else if (a == "--eval-cache-gen") cfg.evalCacheGen = true;
         else if (a == "--lazy-leaf-state") cfg.lazyLeafState = true;
+        else if (a == "--leaf-rollout-lambda") cfg.leafRolloutLambda = std::stod(next());
         else if (a == "--parallel-nodes") cfg.parallelNodes = std::stoi(next());
         else if (a == "--sims") { cfg.fullSims = std::stoi(next()); cfg.fastSims = cfg.fullSims; cfg.fullProb = 1.0; }
         else if (a == "--candidates") { cfg.fullCandidates = std::stoi(next()); cfg.fastCandidates = std::max(1, cfg.fullCandidates / 2); }
@@ -284,6 +285,11 @@ int main(int argc, char **argv) {
     if (cfg.evalCache)
         std::printf("eval_cache: hits %lld evals %lld hit_rate %.1f %%\n", static_cast<long long>(s.cacheHits),
                     static_cast<long long>(s.evals), 100.0 * s.cacheHits / std::max<std::int64_t>(1, s.cacheHits + s.evals));
+    if (cfg.leafRolloutLambda > 0)
+        std::printf("leaf_rollout: lambda %.3f rollouts %lld deaths %lld wins %lld capped %lld actions %lld end_evals %lld cpu %.1f s\n",
+                    cfg.leafRolloutLambda, static_cast<long long>(s.leafRollouts), static_cast<long long>(s.leafRolloutDeaths),
+                    static_cast<long long>(s.leafRolloutWins), static_cast<long long>(s.leafRolloutCapped),
+                    static_cast<long long>(s.leafRolloutActions), static_cast<long long>(s.leafRolloutEvals), s.leafRolloutCpu);
     if (cfg.lazyLeafState)
         std::printf("lazy_leaf_state: released %lld rebuilt %lld\n", static_cast<long long>(s.lazyDrops),
                     static_cast<long long>(s.lazyRebuilds));

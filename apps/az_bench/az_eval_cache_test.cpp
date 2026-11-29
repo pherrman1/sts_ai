@@ -38,7 +38,11 @@
 // --lazy (RunConfig::lazyLeafState; needs --amber-search): the same runs with released leaf states, with and without
 // the cache; states were released and rebuilt; the search counters are unchanged.
 //
-// usage: az-eval-cache-test [--lazy] [--cache-cap N] [--cache-gen] [--runs 3] [--seed-base 1] [--fast] [--utility amber] [--ema LAM] [--ema-all] [--ema-hp] [--amber-search] [--compact] [--root-target 1|2]
+// --leaf-rollout L (RunConfig::leafRolloutLambda): the same runs with rollout-mixed leaf values, with and without the
+// cache: rollouts were played and ended in deaths and won fights (whose end states the net valued), the cache stays
+// exact (rollout ends are never cached), and the mix changes the games.
+//
+// usage: az-eval-cache-test [--leaf-rollout L] [--lazy] [--cache-cap N] [--cache-gen] [--runs 3] [--seed-base 1] [--fast] [--utility amber] [--ema LAM] [--ema-all] [--ema-hp] [--amber-search] [--compact] [--root-target 1|2]
 #include <algorithm>
 #include <limits>
 #include <cmath>
@@ -261,6 +265,7 @@ int main(int argc, char **argv) {
     bool compact = false;
     bool cacheGen = false;
     bool lazy = false;
+    double leafRollout = 0;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&]() { if (i + 1 >= argc) { std::fprintf(stderr, "missing value for %s\n", a.c_str()); std::exit(2); } return std::string(argv[++i]); };
@@ -278,6 +283,7 @@ int main(int argc, char **argv) {
         else if (a == "--cache-cap") cfg.evalCacheCap = std::stoi(next());
         else if (a == "--cache-gen") cacheGen = true;
         else if (a == "--lazy") lazy = true;
+        else if (a == "--leaf-rollout") leafRollout = std::stod(next());
         else if (a == "--fast") { cfg.fullSims = 8; cfg.fastSims = 4; cfg.fullCandidates = 4; cfg.fastCandidates = 2; }
         else { std::fprintf(stderr, "unknown argument %s\n", a.c_str()); return 2; }
     }
@@ -331,6 +337,35 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "FAIL: lazy leaf states: rebuilds changed the search counters\n");
             fail = 1;
         }
+    }
+    if (leafRollout > 0) {
+        azbench::RunConfig ro = off, rc = on;
+        ro.leafRolloutLambda = rc.leafRolloutLambda = leafRollout;
+        const Result r = play(ro, false), rk = play(rc, false);
+        const auto &st = r.stats;
+        std::printf("{\"leaf_rollout\": {\"lambda\": %.3f, \"rollouts\": %lld, \"deaths\": %lld, \"wins\": %lld, "
+                    "\"capped\": %lld, \"end_evals\": %lld, \"actions\": %lld, \"evals\": %lld, \"moves\": %lld, "
+                    "\"digest\": \"%016llx\", \"digest_cache\": \"%016llx\"}}\n",
+                    leafRollout, static_cast<long long>(st.leafRollouts), static_cast<long long>(st.leafRolloutDeaths),
+                    static_cast<long long>(st.leafRolloutWins), static_cast<long long>(st.leafRolloutCapped),
+                    static_cast<long long>(st.leafRolloutEvals), static_cast<long long>(st.leafRolloutActions),
+                    static_cast<long long>(st.evals), static_cast<long long>(st.moves),
+                    static_cast<unsigned long long>(r.digest), static_cast<unsigned long long>(rk.digest));
+        if (st.leafRollouts == 0 || st.leafRolloutWins == 0 || st.leafRolloutEvals == 0 ||
+                st.leafRolloutDeaths + st.leafRolloutWins + st.leafRolloutCapped != st.leafRollouts) {
+            std::fprintf(stderr, "FAIL: leaf rollouts: none played, no won fight valued, or counts do not add up\n");
+            fail = 1;
+        }
+        if (rk.digest != r.digest || rk.samples != r.samples || rk.stats.moves != r.stats.moves ||
+                rk.stats.evals + rk.stats.cacheHits != r.stats.evals || rk.stats.leafRolloutEvals != st.leafRolloutEvals) {
+            std::fprintf(stderr, "FAIL: leaf rollouts: runs differ with the cache\n");
+            fail = 1;
+        }
+        if (r.digest == a.digest) {
+            std::fprintf(stderr, "FAIL: leaf rollouts did not change the games\n");
+            fail = 1;
+        }
+        if (a.stats.leafRollouts != 0) { std::fprintf(stderr, "FAIL: rollouts with the mix off\n"); fail = 1; }
     }
     if (cacheGen) {
         // Two-generation cache (RunConfig::evalCacheGen): the same games as without a cache, leaves add up, more

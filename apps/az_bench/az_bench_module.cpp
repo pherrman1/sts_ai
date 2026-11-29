@@ -442,7 +442,7 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                          bool enemyTokens, const std::vector<GameStateHandle> &probeRoots, bool probeNoise,
                          double captureRate, bool stallLog, bool consequences, bool deathLog,
                          double wideningC, double wideningAlpha, int rootTarget, int maxBackup, bool maxTargets,
-                         bool evalCacheGen, bool lazyLeafState) {
+                         bool evalCacheGen, bool lazyLeafState, double leafRolloutLambda) {
                  azbench::RunConfig c;
                  if (!(wideningC > 0)) throw std::invalid_argument("widening_c: want > 0");
                  if (!(wideningAlpha >= 0 && wideningAlpha <= 1)) throw std::invalid_argument("widening_alpha: want 0..1");
@@ -493,6 +493,8 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                  c.evalCacheCap = evalCacheCap;
                  c.evalCacheGen = evalCacheGen;
                  c.lazyLeafState = lazyLeafState;
+                 if (!(leafRolloutLambda >= 0 && leafRolloutLambda <= 1)) throw std::invalid_argument("leaf_rollout_lambda: want 0..1");
+                 c.leafRolloutLambda = leafRolloutLambda;
                  c.cVisit = cVisit;
                  c.cScale = cScale;
                  c.fastNoise = fastNoise;
@@ -550,7 +552,8 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
              py::arg("consequences") = false, py::arg("death_log") = false,
              py::arg("widening_c") = 3.7028, py::arg("widening_alpha") = 0.52389,
              py::arg("root_target") = 0, py::arg("max_backup") = 0, py::arg("max_targets") = false,
-             py::arg("eval_cache_gen") = false, py::arg("lazy_leaf_state") = false)
+             py::arg("eval_cache_gen") = false, py::arg("lazy_leaf_state") = false,
+             py::arg("leaf_rollout_lambda") = 0.0)
         .def("take_probe_results",   // RunConfig::probeRoots: the results since the last call, as dicts
              [](azbench::RunDriver &d) {
                  const auto v = d.takeProbeResults();
@@ -944,6 +947,13 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
             o["explore_natural_unplayed"] = s.exploreNaturalUnplayed;
             o["cache_hits"] = s.cacheHits;
             o["aux_fights"] = s.auxFights;
+            o["leaf_rollouts"] = s.leafRollouts;
+            o["leaf_rollout_deaths"] = s.leafRolloutDeaths;
+            o["leaf_rollout_wins"] = s.leafRolloutWins;
+            o["leaf_rollout_capped"] = s.leafRolloutCapped;
+            o["leaf_rollout_actions"] = s.leafRolloutActions;
+            o["leaf_rollout_evals"] = s.leafRolloutEvals;
+            o["leaf_rollout_cpu"] = s.leafRolloutCpu;
             o["waves"] = s.waves; o["wave_flights"] = s.waveFlights; o["sim_collisions"] = s.simCollisions;
             o["ooc_searched"] = py::make_tuple(s.oocSearched[0], s.oocSearched[1]);
             o["ooc_not_best_q"] = py::make_tuple(s.oocNotBestQ[0], s.oocNotBestQ[1]);

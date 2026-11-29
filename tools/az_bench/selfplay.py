@@ -1599,6 +1599,12 @@ def main(argv=None):
                     help="search RAM: release a tree node's game state once its evaluation is handled and rebuild it "
                          "from its parent when the node is expanded (same games; needs the Amber search rules; "
                          "RunConfig::lazyLeafState, 2026-11-26, default off)")
+    ap.add_argument("--leaf-rollout-lambda", type=float, default=0.0, metavar="L",
+                    help="research (2026-11-29, default 0 = off; a deviation from Amber Eye, Philipp chose the offline "
+                         "probe): every new combat leaf is also played to the fight's end by Silver's greedy rollout "
+                         "policy; its value becomes (1 - L) * net(leaf) + L * value(end), the end valued exactly after "
+                         "a death, else by the net on the state after the won fight (one extra evaluation). "
+                         "RunConfig::leafRolloutLambda")
     ap.add_argument("--eval-cache-gen", action="store_true",
                     help="with --eval-cache: two generations of at most cap / 2 entries each; a full current "
                          "generation replaces the old one instead of emptying the cache, so the last tree's "
@@ -2167,6 +2173,7 @@ def main(argv=None):
         **({"parallel_nodes": args.parallel_nodes} if args.parallel_nodes else {}),
         **({"eval_cache_gen": True} if args.eval_cache_gen else {}),
         **({"lazy_leaf_state": True} if args.lazy_leaf_state else {}),
+        **({"leaf_rollout_lambda": args.leaf_rollout_lambda} if args.leaf_rollout_lambda > 0 else {}),
         **({"explore_per_offer": True} if args.explore_per_offer else {}),
         **({"explore_gap_search": True} if args.explore_gap_search else {}),
         **({"explore_deck_only": True} if args.explore_deck_only else {}),
@@ -2865,6 +2872,11 @@ def main(argv=None):
                 "time": time.strftime("%Y-%m-%d %H:%M:%S"), "hours": round((wall0 + now - t_start) / 3600, 3),
                 "positions_per_s": round((s["evals"] - last_s["evals"]) / dt),
                 "cache_hits_per_s": round((s["cache_hits"] - last_s["cache_hits"]) / dt),
+                **({"leaf_rollouts": s["leaf_rollouts"], "leaf_rollout_deaths": s["leaf_rollout_deaths"],
+                    "leaf_rollout_wins": s["leaf_rollout_wins"], "leaf_rollout_capped": s["leaf_rollout_capped"],
+                    "leaf_rollout_evals": s["leaf_rollout_evals"], "leaf_rollout_actions": s["leaf_rollout_actions"],
+                    "leaf_rollout_cpu_s": round(s["leaf_rollout_cpu"], 1)}
+                   if args.leaf_rollout_lambda > 0 else {}),
                 "moves_per_s": round((s["moves"] - last_s["moves"]) / dt),
                 "runs_done": counters["runs_done"] + s["runs_done"],
                 "runs_window": d_runs,
