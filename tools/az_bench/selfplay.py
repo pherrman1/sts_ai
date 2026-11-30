@@ -1584,6 +1584,12 @@ def main(argv=None):
                     help="with --cuda-graphs: every N-th replayed batch is also run without the graph and its outputs "
                          "compared bit for bit on the live rows (metrics infer_graph; a sync per checked batch, for "
                          "tests only; 0 = off)")
+    ap.add_argument("--cuda-graphs-tok-step", type=int, default=8192,
+                    help="with --cuda-graphs and --packed-h2d: the packed token axis is padded to a multiple of this "
+                         "(instead of --pack-step) so that batch shapes repeat and their graphs get replayed")
+    ap.add_argument("--cuda-graphs-act-step", type=int, default=4096,
+                    help="with --cuda-graphs and --packed-heads: the live-action list is padded to a multiple of this "
+                         "(instead of --act-pack-step), for the same reason")
     ap.add_argument("--gpu-timing", action="store_true",
                     help="log GPU time per second of the inference forward and of the training steps (CUDA events on "
                          "each thread's stream; the two streams run concurrently, so each figure is the busy time of "
@@ -1855,6 +1861,8 @@ def main(argv=None):
         ap.error("--cuda-graphs needs a GPU")
     if args.cuda_graphs_check and not args.cuda_graphs:
         ap.error("--cuda-graphs-check needs --cuda-graphs")
+    if args.cuda_graphs and not args.packed_h2d:
+        ap.error("--cuda-graphs needs --packed-h2d")
     if args.compile:
         # Static shapes except the packed-token count N (pack_idx), marked dynamic per batch: otherwise every
         # (rows, tokens, actions, N) combination is its own graph and the cache limit is hit within minutes.
@@ -2106,7 +2114,8 @@ def main(argv=None):
     gradbox = {"n": 0, "sum": 0.0, "max": 0.0}   # gradient norm (before clipping) of the finite steps since the last report
     # tokens: of the rows, packed batches only; early: batches handed back before the next one was gathered
     infer_stats = {"batches": 0, "rows": 0, "syncs": 0, "tokens": 0, "early": 0, "early_packed": 0, "nonfinite_rows": 0,
-                   "graph_replays": 0, "graph_captures": 0, "graph_checks": 0, "graph_mismatches": 0}
+                   "graph_replays": 0, "graph_captures": 0, "graph_checks": 0, "graph_mismatches": 0,
+                   "graph_pad_mismatches": 0, "graph_pad_maxdiff": 0.0}
     nonfinite_guard = os.environ.get("STS_AZ_NONFINITE_GUARD", "1") != "0"
     gpu_ms = {"infer": 0.0, "train": 0.0}   # --gpu-timing: cumulative stream busy time
     # Phase timers (logging only): cumulative wall seconds of the inference thread and of the training thread.
@@ -2305,7 +2314,10 @@ def main(argv=None):
                         # The driver wrote the N live tokens packed, pack_idx [N] and seq_off; entries N..npad of
                         # the packed arrays are trash (stale but valid values), their pack_idx the trash slot M.
                         nl = got[5]
-                        npad = -(-nl // args.pack_step) * args.pack_step
+                        npad = npad0 = -(-nl // args.pack_step) * args.pack_step
+                        if dev_in is not None:   # --cuda-graphs: coarser padding, so that shapes repeat
+                            npad = max(npad0, min(-(-nl // args.cuda_graphs_tok_step) * args.cuda_graphs_tok_step,
+                                                  R * T))
                         views["pack_idx"][nl:npad] = M
                         shapes = {"tok_type": (npad,), "ids": (npad, 4), "f": (npad, 64), "pack_idx": (npad,)}
                     else:
@@ -2331,7 +2343,10 @@ def main(argv=None):
                         # the attention and row-mean kernels do nothing for them (their one token becomes a trash
                         # entry of the packed axis; nothing reads their outputs).
                         la = np.flatnonzero(views["a_mask"][:rows * Ap])
-                        na = -(-la.size // args.act_pack_step) * args.act_pack_step
+                        na = na0 = -(-la.size // args.act_pack_step) * args.act_pack_step
+                        if dev_in is not None:   # --cuda-graphs: coarser padding, so that shapes repeat
+                            na = max(na0, min(-(-la.size // args.cuda_graphs_act_step) * args.cuda_graphs_act_step,
+                                              R * A))
                         views["act_idx"][:la.size] = la
                         views["act_idx"][la.size:na] = Rp * Ap
                         shapes["act_idx"] = (na,)
@@ -2359,6 +2374,10 @@ def main(argv=None):
                         lg, outcome, hp, hpf = gr[1]
                         infer_stats["graph_replays"] += 1
                         if args.cuda_graphs_check and infer_stats["graph_replays"] % args.cuda_graphs_check == 0:
+                            # (1) the same padded inputs without the graph: the capture is right iff bit-equal;
+                            # (2) the inputs with the padding the run uses without --cuda-graphs (--pack-step,
+                            # --act-pack-step; a prefix of the same buffers): bit-equal iff the coarser padding
+                            # changes nothing either, else its largest difference on the live rows
                             ref = forward_x(raw)
                             same = all(torch.equal(bits(a[:rows]), bits(b[:rows]))
                                        for a, b in zip(gr[1], ref) if a is not None)
@@ -2368,6 +2387,16 @@ def main(argv=None):
                                     print("# --cuda-graphs-check: graph outputs differ from the uncaptured forward",
                                           flush=True)
                                 infer_stats["graph_mismatches"] += 1
+                            n0 = {"tok_type": npad0, "ids": npad0, "f": npad0, "pack_idx": npad0}
+                            if "act_idx" in raw:
+                                n0["act_idx"] = na0
+                            ref0 = forward_x({k: (v[:n0[k]] if k in n0 else v) for k, v in raw.items()})
+                            if not all(torch.equal(bits(a[:rows]), bits(b[:rows]))
+                                       for a, b in zip(gr[1], ref0) if a is not None):
+                                infer_stats["graph_pad_mismatches"] += 1
+                                d = max(float((a[:rows].float() - b[:rows].float()).abs().nan_to_num(0.0).max())
+                                        for a, b in zip(gr[1], ref0) if a is not None)
+                                infer_stats["graph_pad_maxdiff"] = max(infer_stats["graph_pad_maxdiff"], d)
                     else:
                         lg, outcome, hp, hpf = forward_x(raw)
                         if gkey is not None and len(graphs) < args.cuda_graphs:
@@ -2773,7 +2802,9 @@ def main(argv=None):
                                       "replay_share": round((infer_stats["graph_replays"] - last_infer["graph_replays"])
                                                             / max(1, d_b), 3),
                                       "checks": infer_stats["graph_checks"],
-                                      "mismatches": infer_stats["graph_mismatches"]}
+                                      "mismatches": infer_stats["graph_mismatches"],
+                                      "pad_mismatches": infer_stats["graph_pad_mismatches"],
+                                      "pad_maxdiff": infer_stats["graph_pad_maxdiff"]}
             last_infer, last_infer_s, last_train_s = dict(infer_stats), dict(infer_s), dict(train_s)
             if args.savescum:   # state for new runs; runs started with it; checks of the search's child vs the real next state
                 row["savescum"] = {"active": drv.savescum(), "runs": s["savescum_runs"],
