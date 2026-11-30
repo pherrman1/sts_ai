@@ -82,7 +82,7 @@ key). Check: the forced $a_{\mathrm{ref}}$ game equals the `-` game for the same
   8 configurations; R = 4 search seeds each; $N_{\max}$ = 16,384 (4,096 per child at K = 4); plus the probe's
   production PUCT root (live budget, real search seed) for reference.
 - Outputs per root: $\hat Q$ curves, $\sigma_{D,i}(N)$, $\sigma_a$, $\rho_{\mathrm{eff}}$, $P_{\mathrm{self}}(N)$,
-  $\Pr[\hat a \ne a_{\mathrm{ref}}](N)$, $G_a$, tree depth.
+  $\Pr[\hat a \ne a_{\mathrm{ref}}]\,(N)$, $G_a$, tree depth.
 - $P_{\mathrm{self}}$ is **cross-fitted**: checkpoints of one run are nested, so a seed's 8,192 pick is correlated with
   its own 16,384 pick. $\bar a_\infty$ is the argmax of the mean $\hat Q$ of seeds {1, 2} at $N_{\max}$, and the
   checkpoints of seeds {3, 4} are scored against it; then the roles swap, and the two halves are averaged. A root is
