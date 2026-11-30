@@ -621,24 +621,19 @@ void verifyDynamicTransitionCorpus() {
             if (wire.monsters[i].statusBits & (1ULL << static_cast<int>(MonsterStatus::MINION_LEADER))) leader = i;
         if (leader < 0) throw std::runtime_error("leader fixture has no native MINION_LEADER");
         const auto rendered = javaLikeDynamicObservation(wire, "MONSTER", "minion-leader");
-        for (const char *flag : {"1", "0"}) {
-            setenv("STS_IMPORTER_MINION_LEADER_FIX", flag, 1);
+        {
             const auto imported = one_combat::advisor::importSilverRoot(rendered);
             if (!imported.ok) throw std::runtime_error("leader import failed: " + imported.reason);
-            const bool fixed = std::string(flag) == "1";
             auto expected = wire;
-            if (!fixed) expected.monsters[leader].statusBits &= ~(1ULL << static_cast<int>(MonsterStatus::MINION_LEADER));
             expected.isolatedSearchSeed = imported.wire.isolatedSearchSeed;
             if (!convertedStatesEqualForSearch(expected, imported.wire))
-                throw std::runtime_error(std::string("leader import parity failed, flag=") + flag);
+                throw std::runtime_error("leader import parity failed");
             auto battle = battleContextFromWire(imported.wire);
             battle.monsters.arr[leader].curHp = 0;
             battle.monsters.arr[leader].die(battle);
-            const bool othersAlive = battle.monsters.monstersAlive > 0;
-            if ((battle.outcome == Outcome::PLAYER_VICTORY) != (fixed || !othersAlive))
-                throw std::runtime_error(std::string("leader death outcome wrong, flag=") + flag);
+            if (battle.outcome != Outcome::PLAYER_VICTORY)
+                throw std::runtime_error("leader death outcome wrong");
         }
-        unsetenv("STS_IMPORTER_MINION_LEADER_FIX");
     }
     {
         // Overnight live parity 2026-10-19 problem 3: the Java observation
@@ -655,24 +650,18 @@ void verifyDynamicTransitionCorpus() {
             throw std::runtime_error("Lagavulin root did not start asleep with Metallicize 8");
         assertDynamicParity("LAGAVULIN_ASLEEP", live, knowledge, game);
         {
-            // STS_IMPORTER_LAGAVULIN_SLEEP_FIX=0 restores the legacy import
-            // without ASLEEP; every other field is unchanged.
+            // The rendered IDLE intent imports as ASLEEP; every other field is unchanged.
             auto wire = makeSilverBattleStateWire(live, knowledge, makeSilverRunContext(game), live.seed);
             normalizeDynamicObservationIdentity(wire);
             const auto rendered = javaLikeDynamicObservation(wire, "MONSTER", "LAGAVULIN_ASLEEP_FLAG");
             const auto asleepBit = 1ULL << static_cast<int>(MonsterStatus::ASLEEP);
-            for (const char *flag : {"1", "0"}) {
-                setenv("STS_IMPORTER_LAGAVULIN_SLEEP_FIX", flag, 1);
-                const auto imported = one_combat::advisor::importSilverRoot(rendered);
-                if (!imported.ok) throw std::runtime_error("Lagavulin flag import failed: " + imported.reason);
-                auto expected = wire;
-                if (std::string(flag) == "0") expected.monsters[0].statusBits &= ~asleepBit;
-                expected.isolatedSearchSeed = imported.wire.isolatedSearchSeed;
-                if (!convertedStatesEqualForSearch(expected, imported.wire)
-                        || ((imported.wire.monsters[0].statusBits & asleepBit) != 0) != (std::string(flag) == "1"))
-                    throw std::runtime_error(std::string("Lagavulin sleep flag parity failed, flag=") + flag);
-            }
-            unsetenv("STS_IMPORTER_LAGAVULIN_SLEEP_FIX");
+            const auto imported = one_combat::advisor::importSilverRoot(rendered);
+            if (!imported.ok) throw std::runtime_error("Lagavulin sleep import failed: " + imported.reason);
+            auto expected = wire;
+            expected.isolatedSearchSeed = imported.wire.isolatedSearchSeed;
+            if (!convertedStatesEqualForSearch(expected, imported.wire)
+                    || (imported.wire.monsters[0].statusBits & asleepBit) == 0)
+                throw std::runtime_error("Lagavulin sleep parity failed");
         }
         resolveMonsterTransition(live, 0);
         if (!laga.hasStatus<MonsterStatus::ASLEEP>() || laga.moveHistory[0] != MonsterMoveId::LAGAVULIN_SLEEP)
@@ -1233,7 +1222,7 @@ void verifyEncounterManifestAndNativeSweep() {
 }
 // Java has no miscBits: a thief's stolen gold (Looter/Mugger stolenGold, native
 // miscInfo) must set the native stolen-gold check bit on import
-// (STS_IMPORTER_THIEF_GOLD_FIX, default on; =0 restores the legacy importer).
+// (live combat parity canary 2).
 void verifyThiefStolenGoldFlag() {
     GameContext game(CharacterClass::IRONCLAD, 0x51L + static_cast<int>(MonsterEncounter::TWO_THIEVES), 0);
     game.act = 2;
@@ -1254,22 +1243,20 @@ void verifyThiefStolenGoldFlag() {
         stateWire.monsters[mugger].miscInfo = stolen;
         auto rendered = nativeObservation(stateWire, "MONSTER", "thief-stolen-gold");
         rendered["silverRoot"]["combat"].erase("miscBits");
-        for (const char *flag : {"1", "0"}) {
-            setenv("STS_IMPORTER_THIEF_GOLD_FIX", flag, 1);
+        {
             one_combat::advisor::SilverImportContext context;
             context.session = "thief-stolen-gold";
             const auto imported = one_combat::advisor::importSilverRoot(rendered, context);
             if (!imported.ok) throw std::runtime_error("thief import failed: " + imported.reason);
             auto expected = stateWire;
             expected.isolatedSearchSeed = imported.wire.isolatedSearchSeed;
-            if (stolen > 0 && std::string(flag) == "1") expected.miscBits |= 1U;
+            if (stolen > 0) expected.miscBits |= 1U;
             if (!convertedStatesEqualForSearch(expected, imported.wire))
                 throw std::runtime_error("thief stolen-gold flag parity failed, stolen="
-                    + std::to_string(stolen) + " flag=" + flag + " miscBits="
+                    + std::to_string(stolen) + " miscBits="
                     + std::to_string(imported.wire.miscBits));
         }
     }
-    unsetenv("STS_IMPORTER_THIEF_GOLD_FIX");
     std::cout << "live Silver thief stolen-gold flag passed\n";
 }
 json genericObservation(const Fixture &fixture, const char *instance) {
@@ -1393,7 +1380,7 @@ void verifyGuardianProducerThresholds() {
     }
 }
 
-// Runic Dome Act 4 (STS_IMPORTER_RUNIC_DOME_ACT4): bound history rows for the
+// Runic Dome Act 4: bound history rows for the
 // Corrupt Heart / Spire Shield and Spear cycles. `known` is the proven next move
 // (0 = one hidden random roll).
 json act4DomeRow(const json &monster,int slot,const std::string &id,int turn,const std::vector<int> &moves,int known,int firstHp,int firstMaxHp,int alive) {
@@ -1463,10 +1450,5 @@ void verifyRunicDomeAct4Heart() {
         throw std::runtime_error("Dome Heart accepted a proof for its random roll");
     if (one_combat::advisor::importSilverRoot(heart(3, {1, 1}, 2)).ok)
         throw std::runtime_error("Dome Heart accepted a non-Debilitate opener");
-    setenv("STS_IMPORTER_RUNIC_DOME_ACT4", "0", 1);
-    const auto legacy = one_combat::advisor::importSilverRoot(heart(1, {}, 3));
-    unsetenv("STS_IMPORTER_RUNIC_DOME_ACT4");
-    if (legacy.ok || legacy.reason != "silver_runic_dome_encounter_domain")
-        throw std::runtime_error("STS_IMPORTER_RUNIC_DOME_ACT4=0 must restore the Act 4 refusal: " + legacy.reason);
     std::cout << "Runic Dome Act 4 Heart cycle import passed\n";
 }

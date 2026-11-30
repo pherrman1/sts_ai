@@ -68,11 +68,6 @@ void runCapturedFixtureChecks(int argc, char **argv) {
         std::ifstream input(path);
         if(!input)throw std::runtime_error("cannot read captured Runic Dome fixture: "+path);
         json observation; input >> observation;
-        setenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX");
-        if(legacy.ok || legacy.reason!="silver_runic_dome_occupant_schema")
-            throw std::runtime_error("captured Runic Dome legacy refusal changed: "+path+": "+legacy.reason);
         one_combat::advisor::SilverImportContext context;
         const auto imported=one_combat::advisor::importSilverRoot(observation,context);
         if(!imported.ok)throw std::runtime_error("captured Runic Dome import: "+path+": "+imported.reason);
@@ -91,11 +86,6 @@ void runCapturedFixtureChecks(int argc, char **argv) {
         std::ifstream input(path);
         if(!input)throw std::runtime_error("cannot read captured Runic Dome Writhing Mass fixture: "+path);
         json observation; input >> observation;
-        setenv("STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX");
-        if(legacy.ok || legacy.reason!="silver_runic_dome_monster_power_domain")
-            throw std::runtime_error("captured Runic Dome Writhing Mass legacy refusal changed: "+legacy.reason);
         one_combat::advisor::SilverImportContext context;
         const auto imported=one_combat::advisor::importSilverRoot(observation,context);
         if(!imported.ok)throw std::runtime_error("captured Runic Dome Writhing Mass import: "+imported.reason);
@@ -125,11 +115,6 @@ void runCapturedFixtureChecks(int argc, char **argv) {
         std::ifstream input(path);
         if(!input)throw std::runtime_error("cannot read captured Runic Dome Byrd grounding fixture: "+path);
         json observation; input >> observation;
-        setenv("STS_SILVER_BYRD_GROUNDING_QUEUE","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_SILVER_BYRD_GROUNDING_QUEUE");
-        if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-            throw std::runtime_error("captured Runic Dome Byrd grounding legacy refusal changed: "+legacy.reason);
         one_combat::advisor::SilverImportContext context;
         const auto imported=one_combat::advisor::importSilverRoot(observation,context);
         if(!imported.ok)throw std::runtime_error("captured Runic Dome Byrd grounding import: "+imported.reason);
@@ -168,11 +153,6 @@ void runCapturedFixtureChecks(int argc, char **argv) {
                 {"choiceIndex",combat["cardSelect"]["liveChoices"].size()+1}});
         combat["pendingActionQueue"]=json::array({producerCleanupJson(combat["curCardQueueItem"]),
             json{{"kind","STASIS_RETURN"},{"slot",0}}});
-        setenv("STS_SILVER_STASIS_RETURN_QUEUE","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_SILVER_STASIS_RETURN_QUEUE");
-        if(legacy.ok || legacy.reason!="silver_unmapped_stasis")
-            throw std::runtime_error("captured Stasis Headbutt legacy refusal changed: "+legacy.reason);
         one_combat::advisor::SilverImportContext context;
         const auto imported=one_combat::advisor::importSilverRoot(observation,context);
         if(!imported.ok)throw std::runtime_error("captured Stasis Headbutt import: "+imported.reason);
@@ -195,11 +175,6 @@ void runCapturedFixtureChecks(int argc, char **argv) {
         std::ifstream input(path);
         if(!input)throw std::runtime_error("cannot read captured Shield and Spear fixture: "+path);
         json observation; input >> observation;
-        setenv("STS_IMPORTER_BACK_ATTACK_FIX","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_IMPORTER_BACK_ATTACK_FIX");
-        if(legacy.ok || legacy.reason!="silver_unmapped_monster_power")
-            throw std::runtime_error("captured Shield and Spear legacy refusal changed: "+legacy.reason);
         one_combat::advisor::SilverImportContext context;
         const auto imported=one_combat::advisor::importSilverRoot(observation,context);
         if(!imported.ok)throw std::runtime_error("captured Shield and Spear import: "+imported.reason);
