@@ -551,9 +551,6 @@ double g_cardNNSkip = 0.0;       // env STS_CARD_NN_SKIP: skip iff best P(win) m
 // Direct paired action-value model (offered cards + skip), optionally with the
 // full map graph. Unlike marginal value models, it learns its own skip action.
 bool   g_cardAction = false;     // env STS_CARD_ACTION=1 (CA server op)
-// Datagen exploration: softmax temperature over card marginals (final-floor
-// units; higher = more spread). The uniform-floor prob is datagen2's `epsilon`.
-double g_dgTemp = 2.0;   // env STS_DG_TEMP (swept: 1-2 good spread+quality, >=3 over-randomizes)
 // Per-fight combat sim budget by difficulty (env STS_SIMS_NORMAL/ELITE/BOSS; <=0 or
 // unset = use the run's base sims). Deaths cluster at elites/bosses, so we can search
 // those deep and skimp on trivial hallway fights for the same win% at far less compute.
@@ -3148,57 +3145,8 @@ static bool envSwitch(const char *name, bool fallback) {
     std::exit(2);
 }
 
-// Shared OOC stepping helpers, moved here from the deleted counterfactual_gen.cpp
-// (advanceOocToNextBattle) and ooc_factor_eval.cpp (stepCounterfactualAuditSource)
-// when their research modes were removed; declared in one_combat/driver_shared.h.
-bool advanceOocToNextBattle(GameContext &gc, int sims, std::uint64_t agentSeed,
-                                   PathHistory path, std::ostringstream *failureTrace) {
-    search::ScumSearchAgent2 agent;
-    agent.simulationCountBase = sims;
-    agent.rng = std::default_random_engine(agentSeed);
-    t_curPath = &path;
-    using RT = search::GameAction::RewardsActionType;
-    for (int steps = 0; steps < 180 && gc.outcome == GameOutcome::UNDECIDED; ++steps) {
-        path.update(gc);
-        const int beforeScreen=(int)gc.screenState,beforeEvent=(int)gc.curEvent,beforeHp=gc.curHp;
-        std::uint32_t executed=UINT32_MAX;
-        if(failureTrace)search::g_onGameActionExecute=[&](std::uint32_t bits,const GameContext*target){if(target==&gc&&executed==UINT32_MAX)executed=bits;};
-        const bool inRemoveSelect = gc.screenState == ScreenState::CARD_SELECT
-                                    && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
-        if (gc.screenState == ScreenState::BATTLE) {
-            if(failureTrace)search::g_onGameActionExecute={};
-            t_curPath = nullptr;
-            return true;
-        } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
-            search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
-        } else if (gc.screenState == ScreenState::REWARDS) {
-            auto &r = gc.info.rewardsContainer;
-            if      (r.goldRewardCount > 0) search::GameAction(RT::GOLD, 0).execute(gc);
-            else if (r.relicCount > 0)      search::GameAction(RT::RELIC, 0).execute(gc);
-            else if (r.potionCount > 0)     search::GameAction(RT::POTION, 0).execute(gc);
-            else if (g_collectKeys && r.emeraldKey) search::GameAction(RT::KEY, 0).execute(gc);
-            else if (g_collectKeys && r.sapphireKey) search::GameAction(RT::KEY, 0).execute(gc);
-            else if (r.cardRewardCount == 0) search::GameAction(RT::SKIP).execute(gc);
-            else                            one_combat::serverCardRewardPolicy(gc);
-        } else if (gc.screenState == ScreenState::SHOP_ROOM) {
-            one_combat::shopVPolicy(gc);
-        } else if (inRemoveSelect) {
-            one_combat::removeSelectVPolicy(gc);
-        } else if (g_restWin && gc.screenState == ScreenState::REST_ROOM && one_combat::restWinPolicy(gc)) {
-            // handled by the deployed rest policy
-        } else if (g_restWin && gc.screenState == ScreenState::CARD_SELECT
-                   && gc.info.selectScreenType == CardSelectScreenType::UPGRADE) {
-            one_combat::upgradeSelectWinPolicy(gc);
-        } else {
-            agent.stepOutOfCombatPolicy(gc);
-        }
-        if(failureTrace){search::g_onGameActionExecute={};*failureTrace<<" step="<<steps<<":screen="<<beforeScreen<<",event="<<beforeEvent<<",actionBits="<<executed<<",hp="<<beforeHp<<">"<<gc.curHp<<",finalScreen="<<(int)gc.screenState<<",outcome="<<(int)gc.outcome;}
-    }
-    if(failureTrace)search::g_onGameActionExecute={};
-    t_curPath = nullptr;
-    return false;
-}
-
+// Shared OOC source stepping helper, moved here from the deleted ooc_factor_eval.cpp
+// when its research modes were removed; declared in one_combat/driver_shared.h.
 void stepCounterfactualAuditSource(GameContext &gc,
                                            search::ScumSearchAgent2 &agent) {
     using RT=search::GameAction::RewardsActionType;
@@ -3736,10 +3684,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     one_combat::configureVPathPolicyFromEnvironment();
-    if (const char *d = std::getenv("STS_DG_TEMP")) {         // datagen softmax temperature (card marginals)
-        g_dgTemp = std::atof(d);
-        std::cout << "[datagen softmax temp = " << g_dgTemp << "]\n";
-    }
     // ADR-0019: Searcher3 was removed. Reject a request for it instead of
     // silently running another searcher; STS_SEARCHER3=0 stays accepted.
     if (const char *d = std::getenv("STS_SEARCHER3"); d && std::atoi(d) != 0) {
