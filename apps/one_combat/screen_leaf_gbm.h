@@ -30,5 +30,4 @@ private:
 };
 constexpr const char *kDefaultScreenGbmModel = "models/candidates/screen_leaf_gbm_v1.trees";
 constexpr const char *kScreenGbmAnchor = "models/candidates/v_win_x2b_trees.txt";
-int screenLeafGbmParity(const std::string &model, const std::string &input);
 }

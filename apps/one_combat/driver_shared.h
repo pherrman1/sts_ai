@@ -275,21 +275,6 @@ CombatEvalLabel combatEvalTerminal(const BattleContext &bc, MonsterEncounter enc
                                          int hooks, int healthBefore, int healthAfter,
                                          bool allowInitializationTerminal = false);
 
-struct OocPrefixCheckpoint {
-    int prefixFight = 0;
-    bool survived = false;
-    double continuationValue = 0.0;
-    double floorValue = 0.0;
-    double hp = 0.0;
-    double qProduct = 0.0;
-    double denseValue = 0.0;
-    std::uint64_t silverSimulations = 0;
-    std::uint64_t combatDecisions = 0;
-    double cpuMs = 0.0;
-    double wallMs = 0.0;
-    bool valid = false;
-};
-
 std::string actionDescription(const search::GameAction &action, const GameContext &gc);
 
 bool advanceOocToNextBattle(GameContext &gc, int sims, std::uint64_t agentSeed,
@@ -316,11 +301,6 @@ void oocCounterfactualPilotGen(int nSeeds, const std::string &outPrefix,
                                int futures, int statesPerSeed = 1, int cardRewardBosses = 1,
                                int generation = 1, const std::string &typeList = {},
                                const std::string &targetPath = {}, int futureStart = 0, int asc = 0);
-// Combat-strength card probe: replays the ooccfpilotgen GEN=2 source runs to
-// their sampled card rewards and writes CTM expectations per option and act
-// encounter. Research only; changes no gameplay.
-void cardStrengthProbe(int nSeeds, const std::string &outPrefix, long long seedOffset,
-                       const std::string &teacherPath, int asc, int silverReps = 0, bool nextAct = false);
 namespace one_combat {
 void resampleCounterfactualFuture(GameContext &gc, std::mt19937_64 &rng);
 }
@@ -328,26 +308,6 @@ void resampleCounterfactualFuture(GameContext &gc, std::mt19937_64 &rng);
 // Bounded #347 Stage 1 replay on the fixed 128-seed #334 pilot cohort.
 void bossHeadroom347Gen(int nSeeds, int sims, int asc, const std::string &outPrefix,
                         long long seedOffset, const std::string &teacherPath);
-// #347 boss-entry budget rescue pilot: one selected #417 source per process
-// (reconstruct, capture the boss entry, control parity, 4 planner seeds at
-// flat exact 10k and 40k). Returns 0 when every validity check passes.
-int bossRescue347(int nEntries, const std::string &selectionPath, const std::string &stateId,
-                  const std::string &outPrefix);
-int bossRescue347SelfTest(int nSeeds, std::uint64_t seed, int sims);
-// #400 Stage 1: every fight of each source trajectory replayed under a fixed
-// grid of Silver search constants (control must reproduce the source fight).
-void silverParamScreen400Gen(int nSeeds, int sims, int asc, const std::string &outPrefix,
-                             long long seedOffset, const std::string &teacherPath);
-const std::vector<std::pair<std::string, search::NativeSilverSearchParams>> &silverParamScreen400Arms();
-// Learned-stop replay A/B: every fight of each exact-10k source trajectory
-// replayed under flat 10k (control), #199 adaptive, and learned stopping.
-void silverStopReplayGen(int nSeeds, int sims, int asc, const std::string &outPrefix,
-                         long long seedOffset, const std::string &teacherPath);
-// Research-only (turndomgen, apps/one_combat/turn_dominance.cpp): plays whole
-// runs as bestbench does and writes, for every searched Silver root, which root
-// edges reach only dominated end-of-turn states through deterministic lines.
-void turnDominanceGen(int nSeeds, int sims, int asc, long long seedOffset, const std::string &outPath,
-                      long long maxExecs, int maxSnapshots);
 // CTM vs low-sim Silver forecasts on the same fight entries (ctmsilvergen).
 void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long long seedOffset,
                          const std::string &teacherPath, int replicates);
@@ -362,19 +322,11 @@ void silverSynthGen(int nSeeds, int sims, int asc, const std::string &outPrefix,
 // fight rows at SIMS with the STS_SILVER_ROOT_PRIOR MLP as tree prior.
 void silverAzGen(int nSeeds, int sims, int asc, const std::string &outPrefix, long long seedOffset,
                  const std::string &variant, int treeMinVisits, int rootBonus);
-// One encounter only (silverazfocusgen): REPLICATES recorded copies of its first
-// fight per run at SIMS, other fights unrecorded at OTHER_SIMS; a boss is forced.
-void silverAzFocusGen(int nSeeds, int sims, int asc, const std::string &outPrefix, long long seedOffset,
-                      const std::string &encounter, int replicates, int otherSims, int treeMinVisits, int rootBonus);
-// Paired online check of two MLP tree priors on one encounter (silverfocusevalgen, §469).
 void act4Replay(int nStates, const std::string &statesPath, const std::string &outPrefix, long long seedOffset,
                 const std::string &simsList, int replicates);
 // AIVAT replay baseline: recorded real fights re-played under the process's real-combat config (fight_replay.cpp).
 int fightReplay(int nRows, const std::string &rowsPath, const std::string &outPath, std::uint64_t seedBase,
                 int replicates);
-void silverFocusEvalGen(int nSeeds, int asc, const std::string &outPrefix, long long seedOffset,
-                        const std::string &encounter, int replicates, int otherSims, int armSims, int treeMinVisits,
-                        const std::string &priorA, const std::string &priorB);
 // Offline harness for the silversynthgen corpus (apps/one_combat/silver_synth_replay.cpp):
 // sparse combat features of its rows and child states, and root search replay.
 void silverSynthFeatures(const std::string &outPrefix);
@@ -433,9 +385,6 @@ void activeLizardPairTransitionGen(int nPairs, int sims, int asc,
 
 int activeLizardTransitionSelfTest();
 
-void counterfactualSurrogateAuditGen(int nSeeds,int sims,int asc,const std::string&outfile,
-                                            std::uint64_t seedOffset,const std::string&teacherPath);
-
 void evalCardRewardPolicy(GameContext &gc, bool allowSkip = true);
 
 OocCounterfactualResult evaluateStrategicBranch(
@@ -473,22 +422,6 @@ extern std::atomic<int> g_trainingInvalidRuns;
 
 std::string joinLegalActions(const std::vector<search::GameAction> &actions,
                                     const GameContext &gc);
-
-void oocBudgetEvaluate(const std::string &manifestFile,
-                              const std::string &outFile,
-                              const std::vector<int> &schedule,
-                              int futures, int futureStart,
-                              const std::string &side,
-                              const std::string &specFile,
-                              int shardIndex, int shardCount,
-                              int workIndex, int workCount);
-
-void oocFactorEvaluate(const std::string &manifestFile,
-                              const std::string &outFile, int referenceSims,
-                              int futures, int futureStart, int expectedDecisions,
-                              bool marginalTradeoff = false,
-                              bool boundedK3 = false,
-                              bool semanticFullRun = false);
 
 int oocPolicyParitySelfTest(std::uint64_t seed, int sims, int asc);
 
@@ -569,12 +502,6 @@ void strategicGen2(int nSeeds, int sims, int asc, const std::string &outFile, lo
 
 std::string strategicHeader();
 
-// potionpriceprobe (research): paired-continuation resource prices.
-// fightsAhead == kPriceProbeActHorizon continues each copy until the current act's boss fight ends.
-constexpr int kPriceProbeActHorizon = -1;
-void potionPriceProbe(int nSeeds, std::uint64_t seedStart, int sims, int asc,
-                      const std::string &outFile, int statesPerRun, int fightsAhead,
-                      int hpDelta, bool allStates = false, const std::string &extra = "");
 namespace one_combat {
 // fightendpairgen (research): paired fight-end continuations to the run end (fight_end_pairs.cpp).
 void fightEndPairGen(int nSeeds, std::uint64_t seedStart, int sims, int asc, const std::string &outFile,
@@ -594,26 +521,3 @@ struct EncounterOption {
 };
 
 std::vector<EncounterOption> possibleEncounterOptions(const GameContext &gc);
-
-int sampleCardSoftmax(const std::vector<double> &marg, double temp, double uniformEps,
-                             std::default_random_engine &ex);
-
-std::vector<double> vQueryMarginals(GameContext &gc, int rIdx);
-
-void dataGen2(int nSeeds, int sims, int asc, double epsilon, const std::string &outfile,
-                     long long seedOffset = 0, const std::string &restOut = "",
-                     int restCfSims = 0, int restCfFutures = 1, int restCfStride = 1,
-                     const std::string &cardOut = "", int cardCfSims = 0,
-                     int cardCfFights = 3, int cardCfFutures = 1, int cardCfStride = 1,
-                     int cardCfMaxPerRun = 0, std::uint64_t cardCfFutureSalt = 0,
-                     int cardCfAdaptiveMaxFutures = 0, double cardCfAdaptiveGap = 5.0);
-
-void e2cGen(int nSeeds, int sims, int asc, const std::string &outfile,
-                   long long seedOffset = 0);
-
-void oocNextCombatGen(int nSeeds, int outerSims, int asc, const std::string &outfile,
-                             std::uint64_t seedOffset, int branchSims, int futures);
-
-void pathCounterfactualGen(int nSeeds, int outerSims, int asc, const std::string &outfile,
-                                  std::uint64_t seedOffset, int branchSims, int futures,
-                                  std::uint64_t futureSalt = 0);

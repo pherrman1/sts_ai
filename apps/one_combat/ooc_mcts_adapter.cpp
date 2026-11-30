@@ -4765,16 +4765,6 @@ void requireLeafProbeTeacher(int ascension) {
     requireReplaySingleThread();
 }
 }
-nlohmann::json oocSelectiveSilverAuditSpec() {
-    if (!liveEnabled || !liveSamplerA20) throw std::runtime_error("audit spec requires automatic A20 stack");
-    const auto hybrid = std::dynamic_pointer_cast<const EntropicBrewFallbackCombatTransitionSampler>(liveSamplerA20);
-    if (!hybrid) throw std::runtime_error("audit spec requires calibrated hybrid");
-    const auto mcts = liveOocMctsSpecification();
-    struct EnabledScope { bool saved = liveEnabled; ~EnabledScope() { liveEnabled = saved; } } scope;
-    liveEnabled = false;
-    return {{"sourcePolicy", selectiveAuditSourcePolicy()}, {"ctmLoadedIdentity", hybrid->fastRuntime().identity()},
-        {"mcts", mcts}, {"mapScreenEnum", int(sts::ScreenState::MAP_SCREEN)}, {"silverSimulations", 2500}};
-}
 int oocSelectiveSilverAccountingSelfTest() {
     return selectiveSilverAccountingSelfTest([](const std::function<nlohmann::json()> &fn, int wall, int cpu) {
         return forkLeafReplay(fn, wall, cpu, 2 * 1024 * 1024);

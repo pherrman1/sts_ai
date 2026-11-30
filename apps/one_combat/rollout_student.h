@@ -41,10 +41,6 @@ private:
     std::vector<float> w0_, b0_, w2_, b2_, w4_, b4_;
 };
 
-// `one_combat rolloutstudentscore <weights.bin> <rows.jsonl> <out.jsonl>`: rows
-// carry {"record", "x2b"}; prints {"value"} or {"unsupported": true} per row.
-int rolloutStudentScoreCommand(int argc, char **argv);
-
 }  // namespace one_combat
 
 #endif
