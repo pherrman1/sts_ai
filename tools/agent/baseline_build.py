@@ -154,6 +154,7 @@ def run(args: argparse.Namespace) -> int:
                 "--build",
                 "--preset",
                 args.build_preset,
+                *(["--parallel", str(args.jobs)] if args.jobs else []),
                 "--target",
                 *(target for target, _name, _output in plans),
             ],
@@ -194,6 +195,12 @@ def parser() -> argparse.ArgumentParser:
     )
     result.add_argument("--configure-preset", default="linux-gcc-release")
     result.add_argument("--build-preset", default="linux-gcc-build")
+    result.add_argument(
+        "--jobs",
+        type=int,
+        help="parallel build jobs (overrides the build preset's jobs; the presets' "
+        "0 means unbounded make -j)",
+    )
     result.add_argument(
         "--output", type=Path, help="artifact path (single --target only)"
     )
