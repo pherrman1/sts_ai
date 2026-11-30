@@ -56,7 +56,7 @@ value nets, entity-aware models) were all rejected at gates or closed by evidenc
 - [vnet.md](vnet.md) — VNet is the deployed combat value model; PVNet is in the else-if
 - [policy-prior.md](policy-prior.md) — PVNet policy head vs GBM prior
 - [leaf-evaluation.md](../combat-search/leaf-evaluation.md) — PVNet value leaf at the blend site
-- [searcher3.md](../combat-search/searcher3.md) — PVNet consumed only by Searcher3 (value leaf) and Searcher2 (policy priors since 2026-08-05)
+- [searcher3.md](../historical/searcher3.md) — PVNet consumed only by Searcher3 (value leaf) and Searcher2 (policy priors since 2026-08-05)
 
 ## Current implementation
 

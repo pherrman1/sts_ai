@@ -1,0 +1,52 @@
+# Bench recipe: frozen-net A20 benchmark at 128 simulations per move (no training: --min-replay 1e12).
+# Source: X4's flags_common.txt as recorded in
+#   docs/experiments/evidence/amber_combat_gap_20261127/results/provenance.txt line 4 (ledger-06.md §880),
+# plus --ascension 20 (the bench condition of §858 and the §875 gates: A20, 128 sims, --rng-fix, enemy-token flags,
+# --min-replay 1e12). Unverified: the gate-bench wrapper bench_run.sh (§858) is not in the repo, so that its flags
+# equal this file is inferred, not checked.
+# Removed from the X4 line and given on the command line instead:
+#   --module-dir --device --out-dir --seed-base (benches: 160200000, runs 160200000-160200999) --hours (X4: 3)
+#   --init-net CKPT (the checkpoint under test) and --max-runs (1000 for the 1000-seed bench)
+#   --net (X4: 128x4, the 1.2M teacher; must match the checkpoint under test, e.g. --net 0.44M for the student)
+--ascension 20
+--utility amber2-root
+--merge-cards
+--no-fast-noise
+--rng-fix
+--parallel-nodes 4
+--q-rescale
+--c-scale 0.1
+--value-ema-halflife 20
+--value-ema-search
+--value-ema-moves full
+--hp-ema-search
+--w-soft-policy 8
+--chance-on-reveal
+--cross-combat
+--sim-help
+--eval-cache
+--report 30
+--force-keys on
+--malloc-trim
+--max-pending 0
+--attn-row-bounds
+--packed-heads
+--force-rewards
+--force-potions
+--ooc-canon
+--early-finish
+--window 1000
+--min-replay 1000000000000
+--keep-full 0
+--keep-fast 0
+--full-prob 0
+--fast-sims 128
+--fast-candidates 8
+--enemy-tokens
+--enemy-map-bias
+--enemy-gate-key
+--consequences
+--run-log-loopcount
+--map-tokens 48
+--intent-emb
+--select-many-bits

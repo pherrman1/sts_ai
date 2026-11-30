@@ -1,6 +1,6 @@
 # Leaf evaluation in combat search
 
-Last verified: 2026-11-16 for the value-net Q head leaf (V0 / V1 §812, V2 §813); 2026-10-23 for the native Silver learned leaf head (§655, §656) and the exact endgame study (§654); 2026-10-18 for the native Silver prior-playout headroom pilot (§540); 2026-10-17 for the native Silver blended-leaf gate (§525); 2026-08-11 otherwise.
+Last verified: 2026-11-30 for removed-code pointers (ADR-0019); 2026-11-16 for the value-net Q head leaf (V0 / V1 §812, V2 §813). Older scopes: git history.
 
 ## Purpose / research question
 
@@ -101,14 +101,16 @@ simulations end (§142).
 
 - [vnet.md](../combat-models/vnet.md) — full VNet evolution and deployment story
 - [pvnet-and-alternatives.md](../combat-models/pvnet-and-alternatives.md) — PVNet as alternative leaf evaluator
-- [searcher3.md](searcher3.md) — direct-eval vs rollout-dominant split varies by fight context (§117)
-- [belief-state.md](belief-state.md) — leaf evaluator sees determinized world from belief sample
+- [searcher3.md](../historical/searcher3.md) — direct-eval vs rollout-dominant split varies by fight context (§117)
+- [belief-state.md](../historical/belief-state.md) — leaf evaluator sees determinized world from belief sample
 
 ## Current implementation
 
-In the fair-S3 path, leaf evaluation at the blend site is **VNet-first** (if loaded),
-falling back to rollout. The PVNet leaf fires at the `else-if` clause. See
-`src/sim/search/BattleScumSearcher3.cpp` and the architecture page
+Historical: Searcher3 and `src/sim/search/BattleScumSearcher3.cpp` were removed
+by [ADR-0019](../../../../decisions/0019-remove-searcher3.md). In the fair-S3
+path, leaf evaluation at the blend site was **VNet-first** (if loaded), falling
+back to rollout, and the PVNet leaf fired at the `else-if` clause. For current
+combat search see the architecture page
 [`docs/knowledge-base/architecture/combat-search.md`](../../architecture/combat-search.md).
 
 ## Open questions
