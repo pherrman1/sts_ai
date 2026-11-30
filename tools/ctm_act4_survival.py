@@ -6,7 +6,7 @@
   export ROWS.jsonl OUT_DIR TREES.txt  CompactTreeNet text (x < thr -> yes) + parity.csv of TEST predictions
 
 ROWS are combat_transition_row_v2 Act-4 rows; BASE is `one_combat ctmscorerows` of the same rows with the deployed
-stack. The features mirror act4SurvivalFeatures in apps/one_combat/combat_transition_runtime.cpp; keep them in
+stack. The features mirror act4SurvivalFeatures in apps/one_combat/ctm_calibration.cpp; keep them in
 lockstep. The pre-registration is docs/experiments/evidence/ctm_act4_survival_20261018/PREREG.md.
 """
 import csv

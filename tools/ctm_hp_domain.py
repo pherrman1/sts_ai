@@ -11,7 +11,7 @@ A retrain whose envelope reaches max HP ~220 needs a wider, declared domain:
 classes keep their rows. New HP-head rows get zero weights and a large negative
 bias, so a widened model scores every old class as before until it is refit.
 New relic-delta embedding rows copy the nearest old edge row. The C++ runtime
-recomputes the domain SHA256 the same way (combat_transition_runtime.cpp).
+recomputes the domain SHA256 the same way (ctm_manifests.cpp).
 
     python tools/ctm_hp_domain.py declare --pre-cur-max 220 --pre-max-max 220
     python tools/ctm_hp_domain.py expand --hp HP.pt --relic RELIC.pt \\
