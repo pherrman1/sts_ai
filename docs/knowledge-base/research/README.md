@@ -1,6 +1,6 @@
 # Research knowledge graph
 
-Last verified: 2026-09-04 against the current working tree.
+Last verified: 2026-11-30 for the index (Searcher3 pages moved to historical/). Older scopes: git history.
 
 ## Purpose
 
@@ -61,9 +61,9 @@ graph TD
     VN --> LE
 ```
 
-- [Searcher3 ISMCTS](combat-search/searcher3.md) — overall Searcher3 story and current regime
-- [Belief state](combat-search/belief-state.md) — belief maintenance, filtering, collapse
-- [Particle budget](combat-search/particle-budget.md) — particle-count sensitivity
+- [Searcher3 ISMCTS](historical/searcher3.md) — historical (ADR-0019): overall Searcher3 story
+- [Belief state](historical/belief-state.md) — historical (ADR-0019): belief maintenance, filtering, collapse
+- [Particle budget](historical/particle-budget.md) — historical (ADR-0019): particle-count sensitivity
 - [Leaf evaluation](combat-search/leaf-evaluation.md) — rollout, VNet, utility alternatives
 - [Silver price-table leaf](combat-search/silver-price-table-leaf.md) — research flag: per-fight prices from a learned run-value model (§746 model A at Shield & Spear)
 - [VNet combat value](combat-models/vnet.md) — VNet evolution and deployment
@@ -77,6 +77,7 @@ graph TD
 - [One-year roadmap](one-year-roadmap.md) — 2026-11 to 2027-10 plan on 200 cores + one 8 GB GPU: phases ranked by Heart-kill gain per compute, first experiments X1-X7
 - [Cheap combat roadmap](combat-search/cheap-combat-roadmap.md) — keeping the Gumbel teacher's about 40% Heart at a PPO-sized CPU budget (about 100-140 s per run): what the evidence prices, ranked tracks, cheapest first experiment
 - [A20 PPO plan](a20-ppo-plan.md) — our own heart1-style A20 PPO in this engine: what the original did, what is missing, improvements, staged plan with a cheap first gate
+- [Historical pages](historical/README.md) — records of removed code paths and closed August lines (Searcher3, self-play loop, VNet shift, encounter marginalization summary, stale-implementation audit); not current guidance
 - [PPO and combat-leaf literature](ppo-and-combat-leaf-literature.md) — evidence on the PPO plan's choices and on a run-aware Silver leaf; ranked A/B-gated experiments
 - [A20 loss mining](a20-loss-mining.md) — where production A20 runs die, exchange rates (HP, potions) at bosses, ranked structural gaps with gates
 - [Search and learned value](search-and-value-literature.md) — literature on search + value in stochastic games mapped to four open problems; 19 ideas ranked by Heart-kill gain per compute, each with a falsifying test

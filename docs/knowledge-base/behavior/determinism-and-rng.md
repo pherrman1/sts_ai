@@ -1,7 +1,6 @@
 # Determinism and RNG
 
-Last verified: 2026-09-24 for Silver-only combat (ADR-0020) and the Searcher3 removal; 2026-09-20 for live OOC MCTS hypothetical noncombat futures; 2026-09-14 for supported-v1 RNG continuation;
-2026-08-02 against commit `6f7159f` and the current working tree (hidden-information boundary audit, plan 5.6.4 / spec §A.14).
+Last verified: 2026-11-30 for removed-code pointers (ADR-0020); 2026-09-24 for Silver-only combat and the Searcher3 removal. Older scopes: git history.
 
 ## Purpose
 
@@ -178,9 +177,10 @@ flowchart TD
   reuse, fixed in `da8c902`'s `BattleContext::init` reset block.
   `tools/verify/check_replay.py` probes repeated-seed CSV equality; `sec` legitimately
   differs between runs.
-- The self-play baseline cache includes the fixed native floor/win artifacts in
-  its key and treats deterministic outcomes as an assumption, not a proof
-  (`selfplay/loop.sh::baseline_cache_key`).
+- (Historical) the removed self-play loop's baseline cache included the fixed
+  native floor/win artifacts in its key and treated deterministic outcomes as an
+  assumption, not a proof (`selfplay/loop.sh::baseline_cache_key`, removed by
+  ADR-0020; see the [historical self-play loop page](../research/historical/selfplay-loop.md)).
 - `ScreenStateInfo` sentinel initialization and `BattleContext::init` resets
   reduce stale-copy behavior but do not establish whole-run determinism.
 
@@ -208,7 +208,6 @@ flowchart TD
 - `src/game/GameContext.cpp::setupEvent`, `chooseEventOption`
 - `apps/one_combat.cpp::detachedCounterfactualCopy`, `finishOocCounterfactual`,
   `runStrategicGenSeed2`, `resampleRemainingActEncounters`, `richRow`, `buildTokState`
-- `selfplay/loop.sh::baseline_cache_key`
 
 The optional `g_onBattleExitRaw` observer is instrumentation at the native
 RAW persistent-transfer boundary. It receives the same synchronized combat

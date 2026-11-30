@@ -32,9 +32,9 @@ infer that fixed-world leakage is beneficial.
 
 | When | Evidence | Result |
 | --- | --- | --- |
-| 2026-08-10 | [Encounter-marg final summary](../../encounter-marg-final-summary-2026-08-10.md) | Phase A-D complete: bugs fixed, M0/M1 trained, 64-seed gate |
-| 2026-08-10 | [Phase A diagnostic](../../encounter-marg-final-summary-2026-08-10.md) | 57.9% best-action changes; 10.8% V4 reversals → PROMOTE to training |
-| 2026-08-10 | [Phase D gate](../../encounter-marg-final-summary-2026-08-10.md) | 500-seed pilot: M0 7.8% vs M1 10.9% (+3.1pp, CI crosses zero) |
+| 2026-08-10 | [Encounter-marg final summary](../historical/encounter-marg-final-summary-2026-08-10.md) | Phase A-D complete: bugs fixed, M0/M1 trained, 64-seed gate |
+| 2026-08-10 | [Phase A diagnostic](../historical/encounter-marg-final-summary-2026-08-10.md) | 57.9% best-action changes; 10.8% V4 reversals → PROMOTE to training |
+| 2026-08-10 | [Phase D gate](../historical/encounter-marg-final-summary-2026-08-10.md) | 500-seed pilot: M0 7.8% vs M1 10.9% (+3.1pp, CI crosses zero) |
 | 2026-08-15 | [ledger-06 §168](../../../experiments/ledger-06.md) | 2,000-seed: M0 26.6% vs M1 25.0% (−1.6pp, CI crosses zero) → NULL |
 | 2026-08-15 | [ledger-06 §169](../../../experiments/ledger-06.md) | Corrective Act-3 gate (same result) + V4 calibration 37.5% (V4−M1 +12.5pp) |
 

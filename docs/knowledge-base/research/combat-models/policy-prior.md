@@ -43,7 +43,7 @@ at 2.7× cpu.
 
 ## Relationships
 
-- [searcher3.md](../combat-search/searcher3.md) — prior is used inside PUCT selection
+- [searcher3.md](../historical/searcher3.md) — prior is used inside PUCT selection
 - [pvnet-and-alternatives.md](pvnet-and-alternatives.md) — PVNet provides both policy+value heads
 - [leaf-evaluation.md](../combat-search/leaf-evaluation.md) — rollout policy interacts with prior
 
