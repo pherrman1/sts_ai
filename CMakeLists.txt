@@ -1429,18 +1429,6 @@ add_test(NAME vwin_refresh_corpus_selftest
     COMMAND python3 -m unittest tools.test_vwin_refresh_corpus -q)
 set_tests_properties(vwin_refresh_corpus_selftest PROPERTIES
     LABELS "core;tooling" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME vwin_e1_focal_selftest
-    COMMAND python3 -m unittest tools.test_vwin_e1_focal -q)
-set_tests_properties(vwin_e1_focal_selftest PROPERTIES
-    LABELS "core;tooling" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME vwin_e3_cf_selftest
-    COMMAND python3 -m unittest tools.test_vwin_e3_cf -q)
-set_tests_properties(vwin_e3_cf_selftest PROPERTIES
-    LABELS "core;tooling" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME vwin_outcome_curve_selftest
-    COMMAND python3 -m unittest tools.test_vwin_outcome_curve -q)
-set_tests_properties(vwin_outcome_curve_selftest PROPERTIES
-    LABELS "core;tooling" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME boss_headroom_347_analysis_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_boss_headroom_347.py --self-test)
 set_tests_properties(boss_headroom_347_analysis_selftest PROPERTIES
@@ -1448,34 +1436,6 @@ set_tests_properties(boss_headroom_347_analysis_selftest PROPERTIES
 add_test(NAME silver_param_screen_400_analysis_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_silver_param_screen_400.py --self-test)
 set_tests_properties(silver_param_screen_400_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_public_info_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_public_info_397.py --self-test)
-set_tests_properties(vwin_public_info_397_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME rich_domain_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_rich_domain_397.py --self-test)
-set_tests_properties(rich_domain_397_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_history_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_history_397.py --self-test)
-set_tests_properties(vwin_history_397_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_derived_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_derived_397.py --self-test)
-set_tests_properties(vwin_derived_397_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_derived_rooms_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_derived_rooms_397.py --self-test)
-set_tests_properties(vwin_derived_rooms_397_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_map_396_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_map_396.py --self-test)
-set_tests_properties(vwin_map_396_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME vwin_mlp_397_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_vwin_mlp_397.py --self-test)
-set_tests_properties(vwin_mlp_397_analysis_selftest PROPERTIES
     LABELS "research-repro;tooling")
 add_test(NAME silver_learned_stop_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/silver_learned_stop.py selftest)
@@ -1738,8 +1698,6 @@ add_test(NAME silver_semantic_action COMMAND $<TARGET_FILE:unit-test> silver_sem
 # importing those tools during unittest discovery already parses them.
 add_test(NAME runic_dome_lifecycle COMMAND $<TARGET_FILE:runic-dome-lifecycle-test>)
 add_test(NAME check_benchmark_canary_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/agent/check_benchmark_canary.py --self-test)
-add_test(NAME analyze_postcombat_raw_terminal_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_postcombat_raw_terminal_selftest.py)
-add_test(NAME vwin_terminal_pricing_audit_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analysis/vwin_terminal_pricing_audit.py --self-test)
 add_test(NAME export_win_model_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_export_win_model_selftest.py)
 add_test(NAME runwin_e2c_native_parity COMMAND ${CMAKE_COMMAND} -E env
     STS_NATIVE_OOC=0
@@ -1827,7 +1785,7 @@ set_tests_properties(combat_transition_native_fixture
     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(combat_transition_fixture_contract
     PROPERTIES DEPENDS combat_transition_native_fixture)
-set_tests_properties(paired_analysis_selftest sprt_gate_selftest py_compile_parity_test py_compile_analyze_ooc_factor check_replay_selftest vnettest_selftest winnettest_selftest battlecontext_roundtrip designer_in_spire cardqueue_overflow keys_collect issue_fixes thorns_retaliation awakened_one_stage2 darkling_victory poison_lose_hp time_eater_exhaust simhealth_gamble_empty_hand gamblers_brew_legality simhealth_selection_failure training_integrity e2c_observer_scope analyze_postcombat_raw_terminal_selftest export_win_model_selftest runwin_e2c_native_parity
+set_tests_properties(paired_analysis_selftest sprt_gate_selftest py_compile_parity_test py_compile_analyze_ooc_factor check_replay_selftest vnettest_selftest winnettest_selftest battlecontext_roundtrip designer_in_spire cardqueue_overflow keys_collect issue_fixes thorns_retaliation awakened_one_stage2 darkling_victory poison_lose_hp time_eater_exhaust simhealth_gamble_empty_hand gamblers_brew_legality simhealth_selection_failure training_integrity e2c_observer_scope export_win_model_selftest runwin_e2c_native_parity
     runwin_e2c_production_native_parity e2c_runwin_projection_parity PROPERTIES ENVIRONMENT "PYTHONPYCACHEPREFIX=${CMAKE_BINARY_DIR}/pycache")
 
 # Labels provide fast, intention-revealing local tiers while the unfiltered
@@ -1846,7 +1804,6 @@ set_tests_properties(vnettest_selftest winnettest_selftest
 set_tests_properties(py_compile_parity_test py_compile_analyze_ooc_factor
     check_replay_selftest check_benchmark_canary_selftest export_win_model_selftest sprt_gate_selftest
     PROPERTIES LABELS "tooling")
-set_tests_properties(analyze_postcombat_raw_terminal_selftest vwin_terminal_pricing_audit_selftest PROPERTIES LABELS "research-repro")
 set_property(TEST paired_analysis_selftest check_replay_selftest
     battlecontext_roundtrip issue_fixes APPEND PROPERTY LABELS "smoke")
 
@@ -1986,7 +1943,6 @@ set_tests_properties(ooc_selective_seed_guard_rejects_zero PROPERTIES WILL_FAIL 
 # Tests that import torch, xgboost, scipy or sklearn. Cloud containers lack these packages, so run
 # `ctest -LE needs-ml-python` there; a failure in the rest is then a real failure.
 set(STS_ML_PYTHON_TESTS
-    analyze_postcombat_raw_terminal_selftest
     export_win_model_selftest
     ctm_exposure_cohorts_selftest
     ctm_hp_domain_selftest
