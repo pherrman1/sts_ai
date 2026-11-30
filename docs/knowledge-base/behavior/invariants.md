@@ -1,6 +1,6 @@
 # Important invariants
 
-Last verified: 2026-11-03 for combat-abort and UNDECIDED-exit loss accounting; 2026-11-02 for post-victory actions and the removed empty-pile loss (`post_victory_heal`, `empty_pile_loss`); 2026-09-24 for the Searcher2/3 and self-play removals; 2026-09-20 against the current working tree.
+Last verified: 2026-11-30 for removed-code pointers (ADR-0020); 2026-11-03 for combat-abort and UNDECIDED-exit loss accounting. Older scopes: git history.
 
 ## Purpose
 
@@ -209,17 +209,14 @@ Operational assumptions that are not enforced by types or tests:
 - (Historical) the removed self-play meta arm disabled native OOC for meta
   gates (`STS_NATIVE_OOC=0`); candidate use was evidenced by env plus server
   port liveness, not a per-decision query log.
-- `VALUE_MARGIN` is clamped unless `VALUE_MARGIN_LATENCY=1`; the checked-in
-  `config.env` snapshot predates the latency gate.
+- (Historical) the removed loop clamped `VALUE_MARGIN` unless
+  `VALUE_MARGIN_LATENCY=1`; see the [historical self-play loop page](../research/historical/selfplay-loop.md).
 
 ## Open questions
 
 - Which remaining invariants should become unit, parity, or integration tests
   next?
 - Should model artifacts embed schema version and feature hashes?
-- Should self-play refuse startup when state/current/binary/model preconditions
-  are inconsistent? (Bootstrap repair exists; a required precondition audit is
-  not complete.)
 
 ## Relevant code
 
@@ -227,9 +224,7 @@ Operational assumptions that are not enforced by types or tests:
 - `src/combat/BattleContext.cpp::init`, `afterMonsterTurns`
 - `src/sim/search/Action.cpp::isValidAction`, `execute`
 - `src/sim/search/GameAction.cpp::isValidAction`, `execute`
-- `src/sim/search/ScumSearchAgent2.cpp::playoutBattleFair`
 - `src/sim/search/SimHealth.cpp::reportSimHealthFailure`
 - `src/sim/search/CombatValueNet.cpp::combatFeatureNames`
 - `apps/one_combat.cpp::vFeatCsv`, `main`
-- `selfplay/loop.sh::gate_stats`, promotion block
 - `paired_analysis.py::load`

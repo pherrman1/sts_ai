@@ -63,7 +63,7 @@ The default path since 2026-08-07 includes:
 
 - [belief-state.md](belief-state.md) — belief maintenance diagnostics and filtering
 - [particle-budget.md](particle-budget.md) — particle-count utilization
-- [leaf-evaluation.md](leaf-evaluation.md) — rollout and learned leaf behavior under S3
+- [leaf-evaluation.md](../combat-search/leaf-evaluation.md) — rollout and learned leaf behavior under S3
 - [policy-prior.md](../combat-models/policy-prior.md) — GBM prior inside PUCT
 
 ## Current implementation
