@@ -28,7 +28,8 @@ the token-state calibration gap is not matchup-information-driven.
 ## 1. R6 contract — one-ply Q gates for shop / TREASURE / boss relic
 
 Goal: complete the one-ply gate coverage (plan Phase D + round-4 follow-up 1)
-on the **deployed V3 net** (`selfplay/models/ooc_strategic.native`,
+on the **deployed V3 net** (`selfplay/models/ooc_strategic.native`, removed
+2026-11-30 in PR #1227,
 `OocStrategicNet`). No datagen, no retrain — the §73 sample-all Tier-B labels
 and `strategicCands` already cover these screens.
 
@@ -58,6 +59,8 @@ Verification: `./build/test`, 8-seed smoke (flags-on output differs from off,
 gates fire, no crash). Benchmark is the orchestrator's job.
 
 ## 2. R7 contract — Q-calibration isolation trainer (train_strategic_qiso.py)
+
+The trainer `train_strategic_qiso.py` was removed 2026-11-30 (PR #1226), see git history.
 
 Goal (§75 follow-up 1): decide whether the V4 net's deployed shortfall is
 Q-head calibration (Q MAE 16.2 vs V3's 14.3) or the token state encoder.
@@ -91,6 +94,8 @@ encoder + V3 head contract**.
   export this round** (export/gate follow-up is conditional on a win).
 
 ## 3. R8 contract — PPO/GAE trainer (train_strategic_ppo.py)
+
+The trainer `train_strategic_ppo.py` was removed 2026-11-30 (PR #1226), see git history.
 
 Goal (plan Phase-A item 5): A/B a PPO-style policy loss against the CE+Q
 training, on the same dataset and head contract.

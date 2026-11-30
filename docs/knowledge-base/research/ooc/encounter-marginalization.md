@@ -63,9 +63,9 @@ infer that fixed-world leakage is beneficial.
 ## Current implementation
 
 `apps/one_combat.cpp::strategicMargGen` produces the M0/M1 CSV rows.
-`tools/convert_marg_to_trainer.py` converts diagnostic CSVs to trainer format.
-`tools/reconstruct_marg_csv.py` deterministically reconstructs the malformed
-legacy raw CSV (unquoted richState) into the 40-column schema.
+The converter `tools/convert_marg_to_trainer.py` (diagnostic CSV to trainer
+format) and `tools/reconstruct_marg_csv.py` (reconstruction of the malformed
+legacy raw CSV) were removed 2026-11-30 (PR #1224), see git history.
 
 See [`docs/knowledge-base/evaluation/current-research.md`](../../evaluation/current-research.md)
 for the active research routing and next-steps.

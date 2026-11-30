@@ -13,15 +13,17 @@ manual checks, model-load diagnostics, and tracing boundaries.
 `-Wno-shift-count-overflow` and `-fopenmp`; Release adds `-O3 -flto`, while
 Debug uses its normal assertion-enabled flags without forced optimization or
 LTO. It recursively gathers `src/*.cpp` into the `sts_core_objects` OBJECT
-library, which is reused by the native executables `main`, `one_combat`,
-`parity_test`, `unit-test`, and `small-test`. When Python development headers
+library, which is reused by the native executables such as `one_combat`,
+`parity_test`, and `unit-test`. When Python development headers
 are present, a separate hidden/PIC `sts_core_pic_objects` collection supplies
 the shared Python module; native Release executables therefore retain non-PIC
 LTO inputs. The resulting targets are:
 
 - pybind11 module `slaythespire` (only when CPython development headers are
   found; otherwise skipped with a warning);
-- executables `main`, `one_combat`, `parity_test`, `test`, and `small-test`.
+- executables including `one_combat`, `parity_test`, and `test` (target
+  `unit-test`); `main` and `small-test` were removed 2026-11-30 (PR #1229),
+  see git history.
 
 `json` and `pybind11` are real gitlinks after the 2026-08-02 restoration
 (`json` at `2222d386`, `pybind11` at `63d627c5`). `json` is the header-only
@@ -483,7 +485,7 @@ uv sync --locked --extra ml              # PyTorch, XGBoost
 uv sync --locked --extra research        # CatBoost, Optuna
 uv sync --locked --all-extras            # every maintained tooling group
 uv run --extra analysis python paired_analysis.py --self-test
-uv run --extra ml python train_combat_pvnet.py --help
+uv run --extra ml python -c 'import torch, xgboost'
 ```
 
 Use `uv run` for direct maintained Python commands so they execute against the
@@ -521,7 +523,8 @@ git diff --check
 
 Results: the lock was consistent; the isolated sync installed NumPy 2.5.2;
 the `paired_analysis.py` self-test passed; the Release preset built `main`,
-`one_combat`, `parity_test`, `test`, `small-test`, and `slaythespire`; the
+`one_combat`, `parity_test`, `test`, `small-test`, and `slaythespire` (`main`
+and `small-test` removed 2026-11-30, PR #1229); the
 serialized Debug preset built the same targets; CTest passed all 27 tests; the
 doctor reported all checks passed; and `git diff --check` was clean. Both builds
 reported pre-existing narrowing warnings in `apps/one_combat.cpp` and
@@ -632,7 +635,6 @@ Useful focused checks after the relevant target exists:
 
 ```bash
 ./build/test
-./build/small-test isbattleover
 bash tools/seed_guard.sh ./build/one_combat bestbench 1000 8 0
 ctest --test-dir build --output-on-failure
 python3 -m py_compile paired_analysis.py
@@ -708,7 +710,6 @@ larger-run authorization; historical cloud commands are provenance only.
 - `CMakePresets.json`; `pyproject.toml`; `uv.lock`
 - `.gitmodules`; `.gitignore`
 - `tools/agent/doctor.sh`
-- `apps/main.cpp::main`
 - `apps/one_combat.cpp::main`, `runTraceRun`, `bestBench`
 - `apps/test.cpp::main`
 - `apps/parity_test.cpp::main`; `parity_test.py`
