@@ -1444,7 +1444,7 @@ Stage-A B reference files.
 
 `one_combat ooccfpilotgen N_SEEDS OUT_PREFIX SEED_OFFSET TEACHER.json FUTURES
 [STATES_PER_SEED] [CARD_BOSSES] [GEN] [TYPES] [TARGET.json|-] [FUTURE_START]`
-(`apps/one_combat/combat_datasets.cpp::oocCounterfactualPilotGen`). It is
+(`apps/one_combat/datasets/vwin_refresh.cpp::oocCounterfactualPilotGen`). It is
 seed-guarded, and the launcher is
 `docs/experiments/evidence/ooc_cf_pilot_20261007/run_corpus.sh`. The source
 run and the per-type reservoir are those of `vwinrefreshgen` with K=1. Each

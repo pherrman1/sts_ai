@@ -58,7 +58,17 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/differential_replay_native.cpp
     apps/one_combat/run_trace.cpp
     apps/one_combat/semantic_pilot.cpp
-    apps/one_combat/combat_datasets.cpp
+    apps/one_combat/datasets/teacher_spec.cpp
+    apps/one_combat/datasets/whole_combat_gen.cpp
+    apps/one_combat/datasets/vwin_collector.cpp
+    apps/one_combat/datasets/combat_eval_gen.cpp
+    apps/one_combat/datasets/vwin_refresh.cpp
+    apps/one_combat/datasets/vwin_refresh_selftests.cpp
+    apps/one_combat/datasets/boss_research_347.cpp
+    apps/one_combat/datasets/ctm_silver_compare.cpp
+    apps/one_combat/datasets/ctm_transition_gen.cpp
+    apps/one_combat/datasets/active_lizard_gen.cpp
+    apps/one_combat/datasets/endgame_root_gen.cpp
     apps/one_combat/ritual_writhing_setup.cpp
     apps/one_combat/silver_synth_gen.cpp
     apps/one_combat/silver_synth_replay.cpp
