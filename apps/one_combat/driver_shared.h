@@ -45,7 +45,6 @@
 #include "game/Map.h"
 #include "sim/util/BestBenchMeta.h"
 #include "ooc_test_state.h"
-#include "ooc_checkpoint_net.h"
 #include "ooc_strategic_net.h"
 #include "ooc_strategic_tok_net.h"
 #include "combat_model_diagnostics.h"
@@ -88,7 +87,6 @@ using one_combat::richHeader;
 using one_combat::richIdxMap;
 using one_combat::richRow;
 using one_combat::richStateHeader;
-using one_combat::oocActionNNPolicy;
 using one_combat::oocOnePlyCardRewardPolicy;
 using one_combat::oocOnePlyRestPolicy;
 using one_combat::oocOnePlyUpgradeSelectPolicy;
@@ -97,7 +95,6 @@ using one_combat::oocOnePlyShopPolicy;
 using one_combat::oocOnePlyTreasurePolicy;
 using one_combat::oocOnePlyBossRelicPolicy;
 using one_combat::oocOnePlyMapPolicy;
-using one_combat::oocMapRouteSearchPolicy;
 
 using namespace sts;
 
@@ -275,8 +272,6 @@ CombatEvalLabel combatEvalTerminal(const BattleContext &bc, MonsterEncounter enc
                                          int hooks, int healthBefore, int healthAfter,
                                          bool allowInitializationTerminal = false);
 
-std::string actionDescription(const search::GameAction &action, const GameContext &gc);
-
 void combatEvalGen(int nSeeds, int sims, int asc, const std::string &outfile,
                           long long seedOffset, const std::string &teacherPath,
                           const std::string &runoutPath = {});
@@ -417,9 +412,6 @@ extern std::atomic<int> g_trainingHealthFailures;
 extern std::atomic<int> g_trainingInvalidBranches;
 extern std::atomic<int> g_trainingInvalidRuns;
 
-std::string joinLegalActions(const std::vector<search::GameAction> &actions,
-                                    const GameContext &gc);
-
 int oocPolicyParitySelfTest(std::uint64_t seed, int sims, int asc);
 
 void stepFrozenV4Ooc(GameContext &gc, search::ScumSearchAgent2 &agent);
@@ -508,9 +500,3 @@ void strategicMargGen(int nSeeds, int outerSims,
                              int H, int maxPerRun, const std::string &outFile,
                              long long seedOffset);
 
-struct EncounterOption {
-    MonsterEncounter encounter = MonsterEncounter::INVALID;
-    double probability = 0.0;
-};
-
-std::vector<EncounterOption> possibleEncounterOptions(const GameContext &gc);

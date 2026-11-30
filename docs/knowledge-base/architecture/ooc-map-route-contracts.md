@@ -63,7 +63,9 @@ falsified on the current nets.
   `STS_CPSI_NN`/`STS_OOC_MAP_ROUTE`/`STS_OOC_MAP_ROUTE_HORIZON`). Significant
   damage at m1.0 (−10.2pp) and m5.0 (−20.3pp), neutral at m0.5 (−1.6pp wins,
   +2.0pp floor significant — deeper routes without win conversion). The
-  margin signature (worse the more it fires) mirrors §91/M1.
+  margin signature (worse the more it fires) mirrors §91/M1. The route search
+  and `STS_OOC_MAP_ROUTE`/`_HORIZON` were removed 2026-11-30 (setting them
+  stops `one_combat` at startup); `STS_CPSI_NN` stays.
 - Conclusion: the heuristic pathing stays the map layer; both direct NN
   overrides are falsified on the current nets. Open levers, in order:
   (a) M3 — map DAG message-passing encoder (plan 5.3.2), held-out on the

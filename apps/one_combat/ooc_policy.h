@@ -14,14 +14,12 @@
 #include "run_features.h"
 #include "ooc_v4_encoding.h"
 
-struct OocCheckpointNet;
 struct OocStrategicNet;
 struct OocStrategicTokNet;
 namespace sts::search { struct CombatCpsiNet; }
 
 // These are loaded and configured by the integration driver.  The policy
 // module reads the same instances; ownership stays in one_combat.cpp.
-extern OocCheckpointNet g_oocCheckpointNet;
 extern OocStrategicNet g_oocStrategicNet;
 extern OocStrategicTokNet g_oocStrategicTokNet;
 extern sts::search::CombatCpsiNet g_cpsiNet;
@@ -125,7 +123,6 @@ double vStateWinNativeFeatures(const std::vector<float> &raw);
 std::string vSendRecv(const std::string &request);
 std::string mapGraphCsv(const GameContext &gc, bool rooms);
 std::string mapSpecialCsv(const GameContext &gc);
-int nativeWinCardPick(GameContext &gc, int rIdx);
 bool winNetOk();
 bool nativeWinPolicyAvailable();
 bool nativeFloorPolicyAvailable();
@@ -157,22 +154,17 @@ bool inCardRewardFallback();
 void serverCardRewardPolicy(GameContext &);
 bool restWinPolicy(GameContext &);
 void upgradeSelectWinPolicy(GameContext &);
-bool eventVPolicy(GameContext &);
 void shopVPolicy(GameContext &);
 void bossRelicVPolicy(GameContext &);
 void pathVPolicy(GameContext &);
 int chooseMapAction(const GameContext &);
-bool restVPolicy(GameContext &);
-void upgradeSelectVPolicy(GameContext &);
 void removeSelectVPolicy(GameContext &);
 void neowVPolicy(GameContext &);
 bool configurePathActionPolicyFromEnvironment();
 void configureVPathPolicyFromEnvironment();
 bool vPathPolicyEnabled();
-void configureRestVPolicyFromEnvironment();
 void resetPathPolicyState();
 
-bool oocActionNNPolicy(GameContext &);
 bool oocOnePlyCardRewardPolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocOnePlyRestPolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocOnePlyUpgradeSelectPolicy(GameContext &, const ScumSearchAgent2 &);
@@ -181,7 +173,6 @@ bool oocOnePlyShopPolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocOnePlyTreasurePolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocOnePlyBossRelicPolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocOnePlyMapPolicy(GameContext &, const ScumSearchAgent2 &);
-bool oocMapRouteSearchPolicy(GameContext &, const ScumSearchAgent2 &);
 bool oocGbmRankerEnabled();
 bool oocGbmRankerPolicy(GameContext &, const PathHistory &);
 

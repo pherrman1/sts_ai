@@ -1,6 +1,6 @@
 # Out-of-combat policy
 
-Last verified: 2026-10-24 for the A20 CTM HP-head fine-tune default (ADR-0059); 2026-10-23 for the A20 CTM calibration default (ADR-0058) and the A20 leaf calibration default (M0, ADR-0057); 2026-10-19 for the `GAP_STOP` default (ADR-0053) and the paired A20 A/B of `GAP_STOP` and `LEARNED_STOP`; 2026-10-18 for the opt-in learned OOC stop (`LEARNED_STOP`); 2026-10-18 for default unsupported-edge pruning in OOC MCTS (#633); 2026-10-18 for the Act-4 CTM survival model, its A20 A/B (§534) and A20 default (ADR-0048); 2026-10-17 for the card-select student (§524) and its default options (ADR-0047); 2026-10-17 for the A20 limit of the ADR-0044 rollback; 2026-10-17 for the heart1 distillation capture (STS_OOC_HEART1_CAPTURE) and student inputs; 2026-10-17 for the ADR-0044 Ritual-refit A0 CTM default; 2026-10-17 for the heart1full prior default and its rollout/live fallbacks; 2026-10-17 for the opt-in Act-4 Silver route and the opt-in Silver fallback for CTM-refused combats and the Silver resolver redraw; 2026-10-16 for the CTM input encoding v2 option; 2026-10-16 for optional heart1 rollout scoring/CPU allowance (§493), the §492 evaluation recovery and Heart/key rules; 2026-10-15 for the sibling-leaf capture (§489) and the 64-rollout leaf value net (§490); 2026-10-15 for V4 policy-head rollouts (§487); 2026-10-14 for the default optional Ruby Recall filter (ADR-0034); 2026-10-14 for `LEAF_COMBATS=0` vs 3 on the current defaults (§472, §475); 2026-10-14 for bounded leaf replay and conditional target repeats (#507); 2026-10-14 for the A20 CTM stack default (ADR-0033) and manifest boss calibration (§470); 2026-10-14 for the greedy rollout shop default (ADR-0032); 2026-10-14 for bounded leaf replay (#507) and the shop deck-size playing-strength check (§463); 2026-10-13 for bounded observational leaf capture (#507), the shop deck-size default (ADR-0030), the greedy rollout shop option and shop removal prior split; 2026-10-13 for the research-candidate exposure override (§443, #514); 2026-10-12 for the OOC MCTS public X2-B win-model default (ADR-0029) and the public-futures fallback default (ADR-0028); 2026-10-12 for the CTM encoder memo (§439); 2026-10-11 for `LEAF_COMBATS=5` (§430); 2026-10-09 for the #418 pathb-r2 production CTM stack; 2026-10-08 for default ascending fallback REMOVE ordering; 2026-10-08 for the CTM escape capability; 2026-10-07 for the CTM research-candidate mode; 2026-09-28 for opt-in equivalent-outcome merging (#384), final-card reward continuation and search skip/leave equivalence; 2026-09-27 for the qualified default CTM stack when OOC MCTS is enabled; 2026-09-26 for the fail-closed depth safety cap; 2026-09-25 for opt-in authoritative semantic-prior capture; 2026-09-20 for semantic MCTS, source-prior projection and sampled noncombat outcomes; 2026-09-15 for qualified V2 combat support; 2026-09-14 for opt-in MCTS controls and continuation-limit accounting; 2026-09-10 against the current working tree (semantic OOC
+Last verified: 2026-11-30 for the removal of the closed Gen-1 V-net-era OOC arms (checkpoint/action NN, M2 route search, B1 shop beam, card/shop win, card NN, path/event/rest V, potion saving, every-OOC act-fight probe); 2026-10-24 for the A20 CTM HP-head fine-tune default (ADR-0059); 2026-10-23 for the A20 CTM calibration default (ADR-0058) and the A20 leaf calibration default (M0, ADR-0057); 2026-10-19 for the `GAP_STOP` default (ADR-0053) and the paired A20 A/B of `GAP_STOP` and `LEARNED_STOP`; 2026-10-18 for the opt-in learned OOC stop (`LEARNED_STOP`); 2026-10-18 for default unsupported-edge pruning in OOC MCTS (#633); 2026-10-18 for the Act-4 CTM survival model, its A20 A/B (§534) and A20 default (ADR-0048); 2026-10-17 for the card-select student (§524) and its default options (ADR-0047); 2026-10-17 for the A20 limit of the ADR-0044 rollback; 2026-10-17 for the heart1 distillation capture (STS_OOC_HEART1_CAPTURE) and student inputs; 2026-10-17 for the ADR-0044 Ritual-refit A0 CTM default; 2026-10-17 for the heart1full prior default and its rollout/live fallbacks; 2026-10-17 for the opt-in Act-4 Silver route and the opt-in Silver fallback for CTM-refused combats and the Silver resolver redraw; 2026-10-16 for the CTM input encoding v2 option; 2026-10-16 for optional heart1 rollout scoring/CPU allowance (§493), the §492 evaluation recovery and Heart/key rules; 2026-10-15 for the sibling-leaf capture (§489) and the 64-rollout leaf value net (§490); 2026-10-15 for V4 policy-head rollouts (§487); 2026-10-14 for the default optional Ruby Recall filter (ADR-0034); 2026-10-14 for `LEAF_COMBATS=0` vs 3 on the current defaults (§472, §475); 2026-10-14 for bounded leaf replay and conditional target repeats (#507); 2026-10-14 for the A20 CTM stack default (ADR-0033) and manifest boss calibration (§470); 2026-10-14 for the greedy rollout shop default (ADR-0032); 2026-10-14 for bounded leaf replay (#507) and the shop deck-size playing-strength check (§463); 2026-10-13 for bounded observational leaf capture (#507), the shop deck-size default (ADR-0030), the greedy rollout shop option and shop removal prior split; 2026-10-13 for the research-candidate exposure override (§443, #514); 2026-10-12 for the OOC MCTS public X2-B win-model default (ADR-0029) and the public-futures fallback default (ADR-0028); 2026-10-12 for the CTM encoder memo (§439); 2026-10-11 for `LEAF_COMBATS=5` (§430); 2026-10-09 for the #418 pathb-r2 production CTM stack; 2026-10-08 for default ascending fallback REMOVE ordering; 2026-10-08 for the CTM escape capability; 2026-10-07 for the CTM research-candidate mode; 2026-09-28 for opt-in equivalent-outcome merging (#384), final-card reward continuation and search skip/leave equivalence; 2026-09-27 for the qualified default CTM stack when OOC MCTS is enabled; 2026-09-26 for the fail-closed depth safety cap; 2026-09-25 for opt-in authoritative semantic-prior capture; 2026-09-20 for semantic MCTS, source-prior projection and sampled noncombat outcomes; 2026-09-15 for qualified V2 combat support; 2026-09-14 for opt-in MCTS controls and continuation-limit accounting; 2026-09-10 against the current working tree (semantic OOC
 decision coverage and reward continuation).
 Previously verified 2026-08-09 (key collection
 gated behind STS_COLLECT_KEYS=1, default off; BEST banner includes keys=collect/skip).
@@ -1432,10 +1432,9 @@ candidate weight by the number of candidates sharing its primitive, so removal
 gets the mass V4 gave it, not that mass times the number of distinct cards
 (same for smith targets; verified 2026-10-13).
 
-A successfully loaded `STS_OOC_CHECKPOINT_NN=<path>` enables the compact native
-checkpoint-distilled action network in acts 1–3 before ordinary policy layers
-(`apps/ooc_checkpoint_net.h::OocCheckpointNet`;
-`apps/one_combat/ooc_policy.cpp::oocActionNNPolicy`). A successfully loaded
+The compact checkpoint-distilled action network (`STS_OOC_CHECKPOINT_NN`,
+§67) and the next-combat action NN (`STS_OOC_ACTION_NN`, §66m) were removed
+2026-11-30; setting either stops `one_combat` at startup. A successfully loaded
 `STS_OOC_STRATEGIC_NN=<path>` enables the Phase-5 one-ply card-reward gate.
 Since round 3 (`OOC_STRAT_V3`), each legal reward action is scored **directly
 with the Q(s,a) head** on the pre-decision state
@@ -1503,7 +1502,7 @@ net is opt-in**.
 `STS_OOC_STRATEGIC_GATE=regret` (default **off**) replaces the margin rule
 `best − second ≥ m` with the regret rule **Qmax(s) − Q(a_heur) > ε** for every
 one-ply gate (`oocOnePlyCardRewardPolicy` … `oocOnePlyBossRelicPolicy`,
-`oocOnePlyMapPolicy`) and the M2 route search (`oocMapRouteSearchPolicy`);
+`oocOnePlyMapPolicy`) and, until its removal on 2026-11-30, the M2 route search (§93);
 `STS_OOC_STRATEGIC_GATE_EPS` (default 0.03) sets ε. `a_heur` is the action the
 **live fallback chain of the screen** would take (the code path that would run
 if the gate returned false — for SHOP that is `shopVPolicy` under bestbench,
@@ -1587,22 +1586,18 @@ defaults byte-parity with the §104 numbers) move neither `dist_top1` nor
 K=6 deep targets (5.7.1b) are not run for that reason (truncation is the
 weak lever per the §105 L0 probe).
 
-## Checkpoint-oracle live-policy levers (2026-08-05, opt-in, falsified)
+## Checkpoint-oracle live-policy levers (2026-08-05, falsified, removed 2026-11-30)
 
-`STS_ACT_FIGHT_PROBE_TERM_WIN=w` adds a terminal pricing term to the capped
-all-OOC checkpoint objective (`apps/one_combat.cpp::checkpointedActFightUtility`):
-on the final scored checkpoint, each option's post-fight branch state is
-priced by the native win GBM (`g_winNet.predict(richFeatureVec(local))`,
-P(win) units, scale-compatible with the HP-safety sigmoid) and blended by `w`.
-`STS_ACT_FIGHT_PROBE_MARGIN=m` gates the oracle
-(`apps/one_combat.cpp::actFightProbeAllOocPolicy`): it overrides a decision
-only when `best − second ≥ m`, else control falls through to the ordinary
-policy stack. Both default off; unset behavior is byte-identical. §111
-falsifies both as a live full-run policy on the §107 stack: the ungated oracle
-lost 0/13 paired seeds and the m=0.15 arm −4.50 (SE 2.33) at n=62; the
-HP-safety/win argmax replaces the margin-gated one-ply Q stack on every gated
-decision and is net-negative, and the terminal term cannot rescue it. The
-oracle machinery remains an offline teacher/ranker tool (§66k/§66l/§67).
+The every-OOC checkpoint oracle (`STS_ACT_FIGHT_PROBE_ALL_OOC` with
+`_CHECKPOINT_SIMS`, `_MAX_CHECKPOINTS`, `_ENCOUNTER_NN`, `_TERM_WIN`, `_LOG`,
+`_PARALLEL`) was removed from `one_combat` on 2026-11-30; setting any of those
+names stops `one_combat` at startup. §111 falsified it as a live full-run
+policy on the §107 stack: the ungated oracle lost 0/13 paired seeds and the
+m=0.15 margin arm −4.50 (SE 2.33) at n=62, and the terminal win-pricing term
+did not rescue it. The card-only draft oracle (`STS_ACT_FIGHT_PROBE_DRAFT`,
+§65) and its knobs, including `STS_ACT_FIGHT_PROBE_MARGIN`, stay; the
+`finishOocCounterfactual` predicted-fight path (`predictCheckpointFight`) also
+stays. See git history before 2026-11-30 for the removed code.
 
 ## Strategic model design (semi-Markov decomposition)
 
@@ -1823,7 +1818,6 @@ flowchart LR
   `apps/one_combat.cpp::vFeatCsv`, `richIdxMap`, `main`,
   `oocOnePlyCardRewardPolicy`, `runStrategicGenSeed`, `runStrategicGenSeed2`,
   `strategicGen2`, `buildTokState`, `tokEntity`
-- `apps/ooc_checkpoint_net.h::OocCheckpointNet`
 - `apps/ooc_strategic_net.h::OocStrategicNet`
 - `apps/ooc_strategic_tok_net.h::OocStrategicTokNet` (V4 token net, opt-in)
 - `train_strategic.py`, `export_strategic.py`, `v_server.py::H.handle`, `RAW`
@@ -1973,9 +1967,8 @@ The enabled flag enters teacher identity. Optional
 `STS_OOC_CARD_WIN_RANK_TRACE=1` records existing predictions and semantic card
 actions without additional evaluations or RNG draws.
 
-This differs from legacy `STS_CARD_WIN`, whose native feature-edit path bypasses
-the public scenario wrapper. That old flag must not be enabled in the controlled
-fair campaign. Neither path models every acquisition effect: offered upgrades,
+This differs from the legacy `STS_CARD_WIN` arm (removed 2026-11-30), whose
+native feature-edit path bypassed the public scenario wrapper. Neither path models every acquisition effect: offered upgrades,
 eggs and other card-acquisition relics remain existing feature approximations.
 The historical broad win-head comparison (§24) did not confirm a gain; a binary
 win target alone does not establish better current-policy action rankings.

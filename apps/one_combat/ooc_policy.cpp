@@ -16,7 +16,6 @@
 #include <unordered_set>
 
 #include "game/Map.h"
-#include "../ooc_checkpoint_net.h"
 #include "../ooc_strategic_net.h"
 #include "../ooc_strategic_tok_net.h"
 #include "sim/search/CombatCpsiNet.h"
@@ -31,7 +30,6 @@ static double sigmoid(double z) { return 1.0 / (1.0 + std::exp(-z)); }
 // These settings and counters belong to the fallback path policy.  The driver
 // only supplies environment configuration and resets the per-run state through
 // the narrow entry points below; the policy implementation owns the state.
-static int g_pathGraph = 0;
 static int g_pathAction = 0;
 static int g_pathActionMax = -1;
 static double g_pathActionMargin = 0.0;
@@ -40,17 +38,9 @@ static thread_local int t_pathActionUses = 0;
 static int g_vPath = 0;
 static double g_vPathK = 0.4;
 static thread_local double t_pathAggr = 0.0;
-static double g_restVThreshold = 0.15;
 
 bool configurePathActionPolicyFromEnvironment() {
     bool enabled = false;
-    if (const char *d = std::getenv("STS_PATH_GRAPH")) {
-        g_pathGraph = std::atoi(d) != 0;
-        if (g_pathGraph) {
-            enabled = true;
-            std::cout << "[model-driven pathing via full-map graph NN ON]\n";
-        }
-    }
     if (const char *d = std::getenv("STS_PATH_ACTION")) {
         g_pathAction = std::atoi(d) != 0;
         if (const char *m = std::getenv("STS_PATH_ACTION_MAX"))
@@ -82,13 +72,6 @@ bool vPathPolicyEnabled() {
     return g_vPath != 0;
 }
 
-void configureRestVPolicyFromEnvironment() {
-    if (const char *d = std::getenv("STS_REST_V_THRESH")) {
-        g_restVThreshold = std::atof(d);
-        std::cout << "[rest-V heal threshold = " << g_restVThreshold << "]\n";
-    }
-}
-
 void resetPathPolicyState() {
     t_pathActionUses = 0;
     t_pathAggr = 0.0;
@@ -114,56 +97,6 @@ void restoreOocPolicyThreadState(const OocPolicyThreadState &state) {
     t_matchAndKeepWant = state.matchAndKeepWant;
 }
 
-bool oocActionNNPolicy(GameContext &gc) {
-    if (!g_oocActionNN || gc.act < 1 || gc.act > 3) return false;
-    auto actions = search::GameAction::getAllActionsInState(gc);
-    actions.erase(std::remove_if(actions.begin(), actions.end(), [&](const auto &action) {
-        return !search::isSupportedAutonomousOocAction(gc, action);
-    }), actions.end());
-    if (actions.empty()) return false;
-
-    // Native checkpoint-distilled inference (no server)
-    if (g_oocCheckpointNet.ok) {
-        const std::vector<float> state = richFeatureVec(gc);
-        double best = -1e100;
-        int bestIdx = -1;
-        for (int i = 0; i < (int)actions.size(); ++i) {
-            const double score = g_oocCheckpointNet.predict(
-                state.data(), actions[i].bits, (int)gc.screenState, gc.act);
-            if (score > best) { best = score; bestIdx = i; }
-        }
-        if (bestIdx < 0) return false;
-        actions[bestIdx].execute(gc);
-        return true;
-    }
-
-    // Server fallback
-    std::ostringstream req;
-    req << "OA;";
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        if (i) req << ',';
-        req << actions[i].bits;
-    }
-    req << ';' << (int)gc.screenState << ';' << gc.act << ';' << vFeatCsv(gc) << '\n';
-    const std::string resp = vTransact(req.str());
-    std::istringstream in(resp);
-    double best = -1e100;
-    int bestIdx = -1;
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        std::string tok;
-        if (!(in >> tok)) break;
-        const auto comma = tok.find(',');
-        if (comma == std::string::npos) break;
-        const double pwin = std::atof(tok.substr(0, comma).c_str());
-        const double hpFrac = std::atof(tok.substr(comma + 1).c_str());
-        const double score = 10.0 * pwin + hpFrac * gc.maxHp;
-        if (score > best) { best = score; bestIdx = i; }
-    }
-    if (bestIdx < 0) return false;
-    actions[bestIdx].execute(gc);
-    return true;
-}
-
 // Wave B regret gate (Step 5): per-screen deployed-default heuristic runners
 // used to identify a_heur. Each mirrors the deployed-default OOC policy the
 // datagen uses (runStrategicGenSeed), so the "heuristic" comparison arm and the
@@ -185,8 +118,7 @@ static void regretHeurUpgrade(GameContext &pre, search::ScumSearchAgent2 &agent)
 // SHOP is the critical case: bestbench forces shopV=true, so the live fallback
 // is shopVPolicy, not stepOutOfCombatPolicy's relic-buy-or-random.
 static void regretHeurEvent(GameContext &pre, search::ScumSearchAgent2 &agent) {
-    if (g_eventV && pre.curEvent != Event::NEOW) eventVPolicy(pre);
-    else agent.stepOutOfCombatPolicy(pre);
+    agent.stepOutOfCombatPolicy(pre);
 }
 static void regretHeurShop(GameContext &pre, search::ScumSearchAgent2 &agent) {
     if (t_shopV) shopVPolicy(pre);
@@ -669,213 +601,9 @@ bool oocOnePlyMapPolicy(GameContext &gc, const search::ScumSearchAgent2 &agent) 
                           g_oocStrategicGateEps, regretHeurMap, agent);
 }
 
-// Candidate identity and entity encodings are policy-owned; datagen callers
-// use the same concrete functions through the public module contract.
-// ---------------------------------------------------------------------------
-// M2: short-horizon map route search (plan 5.6.2, spec A.11 "map routes").
-//
-// For each legal child node of the visible map DAG, expand the downstream
-// graph HORIZON rows deep (2..5). Each room on a route is priced with the
-// C_psi combat outcome surrogate (CombatCpsiNet): fights return P(death) and
-// E[hp/maxHp | win]; rests heal a fixed 30% of max HP; shops/treasures/events
-// pass through unchanged (v1 limitation). Encounters for hypothetical fights
-// are sampled from the act's visible pool (strong monsters / elites) with a
-// LOCAL RNG-free expectation — never the run's true future encounter list
-// (spec A.14). A route's value = survival-probability × strategic V-head at
-// the leaf state (map position advanced to the leaf node, HP updated). The
-// best route per child is the max over its downstream paths; the child is
-// executed only when its margin over the runner-up meets the gate, else
-// chooseMapAction runs. This replaces the M1 one-ply Q gate for map decisions
-// when enabled.
-// ---------------------------------------------------------------------------
-struct RouteCpsiCache {
-    bool loaded = false;
-    float pDeath = 1.f;   // P(death) from the sampled encounter pool
-    float hpFrac = 1.f;   // E[hp/maxHp | win]
-};
-
-// Pool-average C_psi expectation for one room type. Row-14 nodes hold the
-// last real rooms of the act (elites/hallways); the forced boss fight at
-// y==14 is not expanded by this search (the leaf V prices the remaining run).
-bool routeCpsiExpect(const GameContext &gc, Room room,
-                            RouteCpsiCache &out) {
-    if (!g_cpsiNet.loaded()) return false;
-    const int act = gc.act;
-    if (room == Room::MONSTER) {
-        // Weighted pool expectation: the act's strong pool with its visible
-        // weights (MonsterEncounterPool::strongWeights) — the conditional
-        // distribution a player knows, never the run's true encounter list.
-        const int poolSize = (int)MonsterEncounterPool::strongCount[act - 1];
-        double pd = 0, hp = 0, wsum = 0;
-        for (int i = 0; i < poolSize; ++i) {
-            const double w = MonsterEncounterPool::strongWeights[act - 1][i];
-            float scalar[search::kCpsiScalars];
-            float deck[search::kCpsiCards];
-            float relics[search::kCpsiRelics];
-            float potions[search::kCpsiPotions];
-            search::buildCpsiEntry(gc, scalar, deck, relics, potions);
-            search::CpsiOut r;
-            g_cpsiNet.predict(scalar, deck, relics, potions,
-                              (int)MonsterEncounterPool::strongEnemies[act - 1][i], r);
-            pd += w * r.death; hp += w * r.hp; wsum += w;
-        }
-        out.pDeath = (float)(pd / wsum);
-        out.hpFrac = (float)(hp / wsum);
-        return true;
-    }
-    if (room == Room::ELITE) {
-        // Elites are drawn uniformly (rollElite: 1/3 each).
-        double pd = 0, hp = 0;
-        for (int i = 0; i < 3; ++i) {
-            float scalar[search::kCpsiScalars];
-            float deck[search::kCpsiCards];
-            float relics[search::kCpsiRelics];
-            float potions[search::kCpsiPotions];
-            search::buildCpsiEntry(gc, scalar, deck, relics, potions);
-            search::CpsiOut r;
-            g_cpsiNet.predict(scalar, deck, relics, potions,
-                              (int)MonsterEncounterPool::elites[act - 1][i], r);
-            pd += r.death; hp += r.hp;
-        }
-        out.pDeath = (float)(pd / 3);
-        out.hpFrac = (float)(hp / 3);
-        return true;
-    }
-    return false;
-}
-
-// Leaf value of a route: the per-screen value head on the state advanced to
-// the leaf node with the route's expected HP (V3 rich state; token-net glob
-// when the token net is loaded). The leaf is a MAP_SCREEN successor state
-// (the next decision is another map choice), so the MAP head prices it.
-// Mutates only curMapNodeX/Y/curHp and restores them (no deep copy per leaf).
-double mapRouteLeafValue(GameContext &gc, int leafX, int leafY,
-                                double hpFrac) {
-    const int saveX = gc.curMapNodeX, saveY = gc.curMapNodeY, saveHp = gc.curHp;
-    gc.curMapNodeX = leafX;
-    gc.curMapNodeY = leafY;
-    gc.curHp = (int)std::llround(hpFrac * gc.maxHp);
-    double v;
-    if (g_oocStrategicTokNet.ok) {
-        const TokState ts = buildTokState(gc, t_curPath ? *t_curPath : t_emptyPath);
-        v = g_oocStrategicTokNet.predictValue(ts.glob, (int)ScreenState::MAP_SCREEN);
-    } else {
-        v = g_oocStrategicNet.predictValue(richFeatureVec(gc).data(),
-                                           (int)ScreenState::MAP_SCREEN);
-    }
-    gc.curMapNodeX = saveX; gc.curMapNodeY = saveY; gc.curHp = saveHp;
-    return v;
-}
-
-// Best route value from node (x,y) looking down `depth` more rows, given the
-// survival prob and HP fraction carried so far. Max over downstream paths
-// (mirrors chooseMapAction's bottom-up DP over the visible DAG). The C_psi
-// expectation per node is memoized in cache[7*15] (state-independent within
-// the decision: the entry state used is the CURRENT pre-decision state, an
-// explicit v1 approximation documented in the wave contract).
-double mapRouteSearch(GameContext &gc, int x, int y, int depth,
-                             double survival, double hpFrac,
-                             RouteCpsiCache cache[7 * 15]) {
-    const Map &map = *gc.map;
-    const MapNode &n = map.getNode(x, y);
-    if (depth <= 0 || y >= 14) {
-        return survival * std::max(0.0, mapRouteLeafValue(gc, x, y, hpFrac));
-    }
-    double nextSurvival = survival, nextHp = hpFrac;
-    switch (n.room) {
-        case Room::MONSTER:
-        case Room::ELITE: {
-            RouteCpsiCache &cpsi = cache[y * 7 + x];
-            if (!cpsi.loaded) {
-                cpsi.loaded = routeCpsiExpect(gc, n.room, cpsi);
-                if (!cpsi.loaded) {
-                    cpsi.pDeath = 0.f;      // C_psi missing: price the fight as free
-                    cpsi.hpFrac = 1.f;
-                }
-            }
-            nextSurvival = survival * (1.0 - cpsi.pDeath);
-            nextHp = hpFrac * cpsi.hpFrac;
-            break;
-        }
-        case Room::REST:
-            nextHp = std::min(1.0, hpFrac + 0.30);   // base campfire heal
-            break;
-        default:
-            break;                                    // SHOP/TREASURE/EVENT pass through
-    }
-    if (nextSurvival <= 1e-9 || nextHp <= 0.0) return 0.0;
-
-    double bestChild = -1e100;
-    for (int i = 0; i < n.edgeCount; ++i) {
-        const double v = mapRouteSearch(gc, n.edges[i], y + 1, depth - 1,
-                                        nextSurvival, nextHp, cache);
-        if (v > bestChild) bestChild = v;
-    }
-    if (n.edgeCount == 0) {
-        // Dead-end node: the route stops here (leaf).
-        return nextSurvival * std::max(0.0, mapRouteLeafValue(gc, x, y, nextHp));
-    }
-    return bestChild;
-}
-
-// M2: short-horizon map route search (plan 5.6.2). Requires a loaded C_psi
-// surrogate AND a strategic net (V3 or V4) for the leaf. Encounters come from
-// the act's visible pool via expectation, so no hidden future information is
-// used. Margin-gated like every other gate.
-bool oocMapRouteSearchPolicy(GameContext &gc, const search::ScumSearchAgent2 &agent) {
-    if ((!g_oocStrategicNet.ok && !g_oocStrategicTokNet.ok) || !g_cpsiNet.loaded()) return false;
-    if (!g_oocMapRoute) return false;
-    if (gc.screenState != ScreenState::MAP_SCREEN || gc.curMapNodeY == 14) return false;
-    if (gc.act < 1 || gc.act > 3) return false;
-    std::vector<search::GameAction> actions = search::GameAction::getAllActionsInState(gc);
-    if (actions.empty()) return false;
-    const int depth = std::max(2, std::min(5, g_oocMapRouteHorizon));
-    const double margin = g_oocStrategicMarginMap >= 0.0 ? g_oocStrategicMarginMap : g_oocStrategicMargin;
-    std::vector<double> q(actions.size(), -1e100);   // per-route scores for the regret gate
-
-    const double baseHpFrac = gc.maxHp > 0 ? (double)gc.curHp / gc.maxHp : 1.0;
-    RouteCpsiCache cache[7 * 15];   // shared across children: the C_psi entry
-                                    // state is always the current pre-decision
-                                    // state (documented v1 approximation)
-    double best = -1e100, second = -1e100;
-    int bestIdx = -1;
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        const int childX = actions[i].getIdx1();
-        const int childY = gc.curMapNodeY + 1;
-        const double v = mapRouteSearch(gc, childX, childY, depth, 1.0, baseHpFrac, cache);
-        q[i] = v;
-        if (v > best) { second = best; best = v; bestIdx = i; }
-        else if (v > second) second = v;
-    }
-    return regretGateTail(gc, actions, q, bestIdx, best, second, margin,
-                          g_oocStrategicGateEps, regretHeurMap, agent);
-}
-
 // Live fallback policy family.  Model loading, feature construction, and the
 // transport seams remain driver-owned; these functions own the decisions made
 // by the ordinary OOC chain.
-// V(deck, hp+healAmt) - V(deck, hp), in expected-final-floor units (0 on error).
-static double vQueryHeal(GameContext &gc, int healAmt) {
-    std::string req = "H;" + std::to_string(healAmt) + ";"
-                    + vFeatCsv(gc) + "\n";
-    const std::string resp = vTransact(req);
-    return resp.empty() ? 0.0 : std::atof(resp.c_str());
-}
-
-// Index (into candIds) of the deck's most-valued card to upgrade (0 on error).
-static int vQueryUpgrade(GameContext &gc, const std::vector<int> &candIds) {
-    std::string req = "U;";
-    for (size_t i = 0; i < candIds.size(); ++i) {
-        if (i) req += ',';
-        req += std::to_string(candIds[i]);
-    }
-    req += ";" + vFeatCsv(gc) + "\n";
-    const std::string resp = vTransact(req);
-    int idx = resp.empty() ? 0 : std::atoi(resp.c_str());
-    if (idx < 0 || idx >= (int)candIds.size()) idx = 0;
-    return idx;
-}
-
 // Direct paired counterfactual rest-vs-smith model. Returns false when no
 // server-side model is deployed, preserving the win-rate marginal fallback.
 static bool vQueryRestCounterfactual(GameContext &gc, double *delta) {
@@ -916,8 +644,7 @@ void serverCardRewardPolicy(GameContext &gc) {
     while (r.cardRewardCount > 0) {
         const int rIdx = r.cardRewardCount - 1;
         const double bossW = (g_bossV && rowsToHardFight(gc) <= g_bossDraftRows) ? g_bossVW : -1.0;
-        const int idx = (winNetOk() && g_cardWin && bossW < 0.0) ? nativeWinCardPick(gc, rIdx)
-                                                                  : vQuery(gc, rIdx, bossW);
+        const int idx = vQuery(gc, rIdx, bossW);
         search::GameAction(RT::CARD, rIdx, idx).execute(gc);
     }
 }
@@ -951,7 +678,6 @@ void neowVPolicy(GameContext &gc) {
 void pathVPolicy(GameContext &gc) {
     const Map &map = *gc.map;
     std::vector<int> cands;
-    const int childRow = gc.curMapNodeY + 1;
     if (gc.curMapNodeY < 0) {
         for (const MapNode &n : map.nodes[0]) if (n.edgeCount > 0) cands.push_back(n.x);
     } else {
@@ -959,84 +685,32 @@ void pathVPolicy(GameContext &gc) {
         for (int i = 0; i < n.edgeCount; ++i) cands.push_back(n.edges[i]);
     }
     if (cands.empty()) { search::GameAction(chooseMapAction(gc)).execute(gc); return; }
-    if (g_pathAction) {
-        const int heuristic = chooseMapAction(gc);
-        std::ostringstream req;
-        req << "PA;";
-        for (int i = 0; i < (int)cands.size(); ++i) { if (i) req << ','; req << cands[i]; }
-        req << ';' << heuristic << ';' << mapGraphCsv(gc, true) << ';' << mapGraphCsv(gc, false) << ';'
-            << mapSpecialCsv(gc) << ';' << vFeatCsv(gc);
-        int chosen = -1; double advantage = -1e9;
-        const std::string response = vSendRecv(req.str());
-        std::sscanf(response.c_str(), "%d %lf", &chosen, &advantage);
-        const bool capacity = g_pathActionMax < 0 || t_pathActionUses < g_pathActionMax;
-        if (g_pathActionTrace) {
-            #pragma omp critical(path_action_trace)
-            std::cerr << "[path-action] seed=" << gc.seed << " pos=" << gc.curMapNodeX << ','
-                      << gc.curMapNodeY << " heuristic=" << heuristic << " chosen=" << chosen
-                      << " advantage=" << advantage << " uses=" << t_pathActionUses
-                      << " capacity=" << capacity << " response='" << response << "'\n";
-        }
-        if (capacity && advantage >= g_pathActionMargin
-            && std::find(cands.begin(), cands.end(), chosen) != cands.end()) {
-            search::GameAction(chosen).execute(gc);
-            if (chosen != heuristic) ++t_pathActionUses;
-            return;
-        }
-        search::GameAction(heuristic).execute(gc);
+    // Only STS_PATH_ACTION enables this policy now (STS_PATH_V and STS_PATH_GRAPH were removed
+    // 2026-11-30, §41/§62), so the paired route-action endpoint always decides.
+    const int heuristic = chooseMapAction(gc);
+    std::ostringstream req;
+    req << "PA;";
+    for (int i = 0; i < (int)cands.size(); ++i) { if (i) req << ','; req << cands[i]; }
+    req << ';' << heuristic << ';' << mapGraphCsv(gc, true) << ';' << mapGraphCsv(gc, false) << ';'
+        << mapSpecialCsv(gc) << ';' << vFeatCsv(gc);
+    int chosen = -1; double advantage = -1e9;
+    const std::string response = vSendRecv(req.str());
+    std::sscanf(response.c_str(), "%d %lf", &chosen, &advantage);
+    const bool capacity = g_pathActionMax < 0 || t_pathActionUses < g_pathActionMax;
+    if (g_pathActionTrace) {
+        #pragma omp critical(path_action_trace)
+        std::cerr << "[path-action] seed=" << gc.seed << " pos=" << gc.curMapNodeX << ','
+                  << gc.curMapNodeY << " heuristic=" << heuristic << " chosen=" << chosen
+                  << " advantage=" << advantage << " uses=" << t_pathActionUses
+                  << " capacity=" << capacity << " response='" << response << "'\n";
+    }
+    if (capacity && advantage >= g_pathActionMargin
+        && std::find(cands.begin(), cands.end(), chosen) != cands.end()) {
+        search::GameAction(chosen).execute(gc);
+        if (chosen != heuristic) ++t_pathActionUses;
         return;
     }
-    int bestX = cands[0]; double bestV = -1e18;
-    for (int x : cands) {
-        double v;
-        if (g_pathGraph) {
-            std::string req = "PG;" + std::to_string(x) + ';' + mapGraphCsv(gc, true) + ';'
-                            + mapGraphCsv(gc, false) + ';' + mapSpecialCsv(gc) + ';' + vFeatCsv(gc);
-            v = 0.5;
-            std::sscanf(vSendRecv(req).c_str(), "%lf", &v);
-        } else {
-            const int oX = gc.curMapNodeX, oY = gc.curMapNodeY;
-            gc.curMapNodeX = x; gc.curMapNodeY = childRow;
-            v = vStateWin(gc);
-            gc.curMapNodeX = oX; gc.curMapNodeY = oY;
-        }
-        if (v > bestV) { bestV = v; bestX = x; }
-    }
-    search::GameAction(bestX).execute(gc);
-}
-
-bool eventVPolicy(GameContext &gc) {
-    auto actions = search::GameAction::getAllActionsInState(gc);
-    if (actions.empty()) return false;
-    int best = 0; double bestV = -1e18;
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        GameContext g2 = gc;
-        g2.map = std::make_shared<Map>(*gc.map);
-        actions[i].execute(g2);
-        const double v = vStateWin(g2);
-        if (v > bestV) { bestV = v; best = i; }
-    }
-    actions[best].execute(gc);
-    return true;
-}
-
-bool restVPolicy(GameContext &gc) {
-    const bool canRest  = !gc.hasRelic(RelicId::COFFEE_DRIPPER);
-    const bool canSmith = !gc.relics.has(RelicId::FUSION_HAMMER) && gc.deck.getUpgradeableCount() > 0;
-    if (!(canRest && canSmith)) return false;
-    const int healAmt = (int)std::lround(0.30 * gc.maxHp)
-                      + (gc.hasRelic(RelicId::REGAL_PILLOW) ? 15 : 0);
-    const double healGain = vQueryHeal(gc, healAmt);
-    search::GameAction(healGain >= g_restVThreshold ? 0 : 1, 0).execute(gc);
-    return true;
-}
-
-void upgradeSelectVPolicy(GameContext &gc) {
-    std::vector<int> ids;
-    for (int i = 0; i < gc.info.toSelectCards.size(); ++i)
-        ids.push_back((int)gc.info.toSelectCards[i].card.getId());
-    const int idx = ids.empty() ? 0 : vQueryUpgrade(gc, ids);
-    search::GameAction(idx, 0).execute(gc);
+    search::GameAction(heuristic).execute(gc);
 }
 
 bool restWinPolicy(GameContext &gc) {

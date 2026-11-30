@@ -456,7 +456,7 @@ models for play (ADR-0020); only the parity tools use these libraries.
   `finishOocCounterfactual`) and `stepFrozenV4Ooc` (`strategicmarggen`,
   `oocfactoreval`) all play `deployedOocPolicyStep`
   (`apps/one_combat/run_driver.cpp`): `runFullRunOocPolicyStep` with shop
-  value on and rest value from `STS_REST_V`, the step `bestbench` plays with
+  value on and rest value off (`STS_REST_V` was removed 2026-11-30), the step `bestbench` plays with
   live OOC MCTS off. Opt-in `STS_OOC_STRATEGIC_*` V4 gates and the other
   opt-in layers apply wherever their env flags are set. Inside a
   `finishOocCounterfactual` branch the act-fight and boss-draft oracles stand
