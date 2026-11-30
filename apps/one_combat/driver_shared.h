@@ -499,4 +499,3 @@ int fightEndPairSelfTest(int argc, char **argv);
 void strategicMargGen(int nSeeds, int outerSims,
                              int H, int maxPerRun, const std::string &outFile,
                              long long seedOffset);
-

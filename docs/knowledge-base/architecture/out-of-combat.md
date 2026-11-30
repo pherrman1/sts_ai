@@ -1747,7 +1747,7 @@ Phase-5 architecture and recorded in `docs/knowledge-base/decisions/2026-08-02-s
 
 ```mermaid
 flowchart LR
-    START["runFullRunOOC evaluates layers in order"] --> OPT["Opt-in action networks / evaluators<br/>(OocCheckpointNet acts 1-3, one-ply Q gates)"]
+    START["runFullRunOOC evaluates layers in order"] --> OPT["Opt-in action networks / evaluators<br/>(one-ply Q gates)"]
     OPT -->|"no override qualifies"| MAP["Map"]
     MAP -->|"no override qualifies"| REW["Rewards"]
     REW -->|"no override qualifies"| SHOP["Shop"]
@@ -1782,8 +1782,9 @@ flowchart LR
   missing win tree can silently reintroduce server calls on win-rest screens.
 - `v_server.py` documents the implemented 1,017-value `RAW` layout and links
   `apps/one_combat.cpp::vFeatCsv` as the schema owner.
-- `OocCheckpointNet::load` and `OocStrategicNet::load` validate header/dims and
-  every payload read; truncated files fail load (issue 08, closed).
+- `OocStrategicNet::load` validates header/dims and every payload read;
+  truncated files fail load (issue 08, closed; the `OocCheckpointNet` loader was
+  removed 2026-11-30).
 - `runtrace` is not a wrapper around `runFullRunOOC`: it prints a diagnostic
   header, skips server-only draft logging when no server is reachable, but still
   omits some fallthrough policy layers and its event/treasure scores are

@@ -201,7 +201,8 @@ Operational assumptions that are not enforced by types or tests:
   INVALID_LIVE_ACTION); issue 87 GAMBLE/empty-hand and the same
   EXHAUST_MANY/empty-hand class are caught; deeper simulator invariants remain
   review-enforced.
-- `OocCheckpointNet::load` and `OocStrategicNet::load` check every payload read;
+- `OocStrategicNet::load` checks every payload read (the `OocCheckpointNet`
+  loader was removed 2026-11-30);
   truncated files fail load and the net is not used (issue 08, closed).
 - `tools/verify/check_replay.py` probes repeated-seed CSV equality, but fair multi-thread
   replay is not bit-identical across invocations and no automated guarantee

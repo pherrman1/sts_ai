@@ -86,6 +86,33 @@ static void tr_logDraft(GameContext &gc) {
         std::string resp = vSendRecv(req);
         std::vector<double> marg; { std::istringstream is(resp); double v; while (is >> v) marg.push_back(v); }
 
+        // One-ply strategic scores for each card option + the CARD(rIdx,5) skip:
+        // Q(s,a) directly (Tier-B, §72), or V(s') of the successor when
+        // STS_OOC_STRATEGIC_Q=0 (V2 behaviour). Kept unchanged when the checkpoint-NN
+        // display that printed them was removed (2026-11-30): it runs on the kept
+        // g_oocStrategicNet gate, so its removal is a follow-up of its own.
+        std::vector<double> oneplyScores;
+        if (g_oocStrategicNet.ok) {
+            using RT = search::GameAction::RewardsActionType;
+            const std::vector<float> state = richFeatureVec(gc);
+            auto score = [&](const search::GameAction &a) {
+                if (g_oocStrategicQ) {
+                    int actionType, c1, c2, c3, cand1, cand2, cand3;
+                    strategicCands(gc, a, actionType, c1, c2, c3, cand1, cand2, cand3);
+                    const int cats[6] = {c1, c2, c3, cand1, cand2, cand3};
+                    return g_oocStrategicNet.predictActionValue(state.data(), a.bits,
+                                                                cats, actionType, (int)gc.screenState);
+                }
+                GameContext probe = gc;
+                a.execute(probe);
+                return g_oocStrategicNet.predictValue(richFeatureVec(probe).data(),
+                                                      (int)probe.screenState);
+            };
+            for (int i = 0; i < cr.size(); ++i)
+                oneplyScores.push_back(score(search::GameAction(RT::CARD, rIdx, i)));
+            oneplyScores.push_back(score(search::GameAction(RT::CARD, rIdx, 5)));
+        }
+
         std::string line = "         draft options [skip if <" + std::to_string(g_cardSkipThresh) + "]: ";
         int best = -1; double bestv = -1e18;
         for (int i = 0; i < cr.size(); ++i) {

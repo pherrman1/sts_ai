@@ -6,6 +6,12 @@ Purpose: single concise reference for all `STS_*` and related env vars consumed
 by `one_combat`. Code is authoritative; this page routes readers to the right
 parse site.
 
+Removed names fail closed even when set to `0`: frozen evidence profiles (for
+example `docs/experiments/evidence/ironclad_a0_overnight_20261008/fair_profiles.json`)
+pin some 2026-11-30 removals such as `STS_CARD_WIN`, `STS_SHOP_WIN`,
+`STS_PATH_V`, `STS_EVENT_V`, `STS_REST_V` and `STS_OOC_SHOP_BEAM` to `"0"`;
+replaying them verbatim on a current binary exits 2, so unset those names.
+
 ## Active / current-default configuration
 
 These control the default executing configuration; they are always parsed.
