@@ -75,7 +75,7 @@ def validate_teacher(teacher: dict, allow_learned_stop: bool = False) -> None:
                     "STS_SILVER_EXACT_ROOT_BUDGETS": "1",
                     "STS_SILVER_REUSE_CAP_MODE": "allocated", "STS_SILVER_ADAPTIVE": "0",
                     "STS_SILVER_VNET_LEAF_DIRECT": "0"}
-    # Budget policy mirrors the C++ teacher check (combat_datasets.cpp):
+    # Budget policy mirrors the C++ teacher check (apps/one_combat/datasets/teacher_spec.cpp):
     # absent/"flat_exact" is the frozen exact-10k contract; "learned_stop"
     # (ADR-0026) must pin its stop model and run without exact root budgets.
     # Like the C++ check, only consumers that opt in (the CTM corpus check)

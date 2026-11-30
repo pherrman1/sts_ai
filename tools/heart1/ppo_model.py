@@ -1,4 +1,4 @@
-"""Self-contained torch mirror of the native heart1 forward (apps/one_combat/heart1_policy.cpp) for PPO.
+"""Self-contained torch mirror of the native heart1 forward (apps/one_combat/heart1_net.cpp) for PPO.
 
 No silverbot import: the record featurisation and the transformer follow Net::forwardRecord token by token, so a
 checkpoint in the native .bin format loads here, trains, and exports back to .bin for the C++ actors.
@@ -43,7 +43,7 @@ FOUGHT_ROWS = 80
 MAX_FOUGHT = 32   # native kMaxFoughtEncounters (#946): only the first 32 fought encounters are embedded
 RUN_COUNTERS = 2
 
-# include/constants/Rooms.h Room enum order (heart1_policy.cpp reads static_cast<int>(Room::ELITE / REST)).
+# include/constants/Rooms.h Room enum order (heart1_net.cpp reads static_cast<int>(Room::ELITE / REST)).
 ROOMS = ["SHOP", "REST", "EVENT", "ELITE", "MONSTER", "TREASURE", "BOSS", "BOSS_TREASURE", "NONE", "INVALID"]
 
 O = "obs_embed.component_embeddings."
@@ -241,7 +241,7 @@ def _rounded_percent(num, den):
 
 
 def deck_aggregates(rec):
-    """x3_deck inputs (mirror of heart1_policy.cpp deckAggregates): attacks, skills, powers, starter
+    """x3_deck inputs (mirror of heart1_commands.cpp deckAggregates): attacks, skills, powers, starter
     Strikes+Defends, exhausting cards, drawing cards, upgraded share (percent), mean energy cost of cards with
     cost >= 0 (x100), deck size, curses; integers clamped to [-1, 999]."""
     cards = _cards()
