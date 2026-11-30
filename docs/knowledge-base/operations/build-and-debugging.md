@@ -1,6 +1,6 @@
 # Build and debugging
 
-Last verified: 2026-11-30 for removed-code pointers (ADR-0019) and CTest labels; 2026-10-08 for the actual CI trigger and label selection. Older scopes: git history.
+Last verified: 2026-11-30 for the behaviour-identity tool, the `amber_compat_v1` fixture and `sp_profile.py`; 2026-11-30 for removed-code pointers (ADR-0019) and CTest labels; 2026-10-08 for the actual CI trigger and label selection. Older scopes: git history.
 
 ## Purpose
 
@@ -406,6 +406,71 @@ the build and printed after the build (with `if: always`) for measurement.
 After pushing, inspect CI with a nonblocking `gh run view` or `gh pr checks`
 query. Do not use an unbounded foreground `--watch`; poll at a bounded interval
 so the session remains responsive while a run is queued or executing.
+
+### Behaviour-identity and compatibility checks
+
+These checks show that a refactor leaves play, training and saved formats
+unchanged. They are not part of the CI gate; run them when a change touches
+code the Gen-2 self-play stack or `one_combat` reaches.
+
+`tools/agent/behaviour_identity.py` builds two commits from `git archive`
+(`tools/agent/baseline_build.py`, Release preset, cached under
+`build/baselines/<sha12>/`), runs a fixed matrix of deterministic
+configurations through `tools/seed_guard.sh` in a pinned environment,
+canonicalises the outputs with no tolerances and compares them. Usage:
+`--base REF --head REF [--tiers ...] [--jobs N]` compares two commits;
+`--self-check [--head REF]` runs the tiers twice at one commit and requires
+identity (its default tiers are `S,A1,A2,B-live`). The report goes to
+`build/identity/<base12>_<head12>/` unless `--out` is given. Exit status: 0
+when every tier that ran is identical (skipped tiers are listed as SKIPPED),
+1 on a mismatch or failure, 2 on a usage error. The seed blocks are fixed
+constants in the script (Gen-2 runs 171,000,000 + k; `bestbench` seed offset
+995000, 4 seeds per ascension); no option changes them.
+
+| Tier | Covers |
+|---|---|
+| `S` | `az_bench_native` surface (classes, methods, docstrings, an empty `RunDriver`'s `stats()` keys); with torch also `selfplay.py --help` and the parsed live argv |
+| `A1` | `az-eval-cache-test`, every `add_test` of that commit that runs it |
+| `A2` | `az-identity` live (A0 and A20), bench and leaf configurations on a row-hash fake net |
+| `B-live`, `B-bench`, `B-leaf`, `B-train`, `D` | need the compat fixture below; without it they are SKIPPED, never passed. `B-live`/`B-bench`/`B-leaf` play self-play from the fixture checkpoint, `B-train` hashes the weights after training on the fixture replay, `D` runs `tests/test_amber_compat.py` |
+| `C` | `one_combat bestbench` at A0 and A20; runs only when the diff touches `src/`, `include/`, `apps/one_combat*`, `CMakeLists.txt`, `cmake/` or a submodule, or when `--tiers` names it |
+
+Typical runtime (PR #1241, `--self-check --tiers S,B-live,B-bench,B-leaf,B-train,D --jobs 3`,
+cached builds): about 8 to 10 minutes in total, with `B-live` about 2 minutes
+per side, `B-bench` about 1 minute, `B-leaf` and `B-train` about 25 s and `S`
+and `D` about 5 s. The first Release build of an uncached commit comes on top.
+The runtimes of `A1`, `A2` and `C` are **Unverified**.
+
+The checkpoint / replay / manifest compatibility fixture
+`tests/fixtures/amber_compat_v1/` (about 7 MB: `ckpt.pt`, a compact replay
+window, `fights.states`, `fights_index.jsonl`, `status.json` and
+`MANIFEST.json` with sha256 of every file, producing commit, argv, env and the
+decoded expectations) is a short CPU self-play run of the live 0.44M recipe.
+`tests/test_amber_compat.py` (CTest `az_py_amber_compat`, labels
+`integration`, `needs-ml-python`, `az-fast`) loads the checkpoint strictly,
+round-trips the optimizer and explore state, checks the replay layout and
+digests, runs a deterministic resume-and-train digest and the
+`explain.load_net` loader; it plays no games and exits 77 (CTest: skipped)
+without torch or `az_bench_native`. `tools/agent/make_compat_fixture.py
+--module-dir DIR` writes the fixture, `--compare` regenerates it in a temp
+directory and compares the structure only (trained values depend on thread
+timing), and `--expect-only` recomputes the manifest expectations of the
+committed files. A deliberate format change must regenerate the fixture in the
+same change.
+
+`tools/az_bench/sp_profile.py --config NAME` runs `selfplay.py` from a
+checked-in profile `tools/az_bench/profiles/NAME.args` (one option per line;
+current profiles: `live_0p44m_s875`, `bench_a20_128`, `leaf_rollout_probe`).
+Machine and path options (`--module-dir`, `--device`, `--out-dir`,
+`--seed-base`, `--hours`, `--resume`, `--init-net`, ...) are refused inside a
+profile and stay on the command line, which takes precedence for valued
+options. The expanded argv is checked against `selfplay.py`'s parser and one
+provenance line is appended to `<out-dir>/profile_provenance.jsonl`; `--print`
+prints the command without running it. Seed-driving runs still go through
+`tools/seed_guard.sh`. Test: `tests/test_sp_profile.py` (`az_py_*`).
+
+The known flaky tests are listed in `AGENTS.md` (Verification tiers); a
+timeout or failure there is reported as pre-existing.
 
 ### Decision-bearing research run preflight
 

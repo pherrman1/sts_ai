@@ -126,7 +126,8 @@ flowchart TD
   order is nondeterministic.
 - Strategic datagen modes reproduce bit-identically across separate
   invocations (verified 2026-08-02 for `strategicgen2`, `fairgen`, and
-  `oocnextgen` on 2-3 seeds with the build2 `one_combat` binary): branch RNG
+  `oocnextgen` on 2-3 seeds with the build2 `one_combat` binary; `fairgen` and
+  `oocnextgen` no longer exist on main, `oocnextgen` was removed 2026-11-30): branch RNG
   derives only from public values (run seed, decision index, future index)
   plus the copied stream states, and branches never feed back into the live
   run.
