@@ -81,7 +81,6 @@ int testSilverGumbelBoundaryObserver();
 int testSilverGumbelLearnedStop();
 int testSilverOrderDominance();
 int testSilverGumbelRoot();
-int testSilverRiskVeto();
 int testSilverHiddenInfoDecisionInvariance();
 int testSilverLossCeiling();
 int testSilverIncenseHeartPhase();

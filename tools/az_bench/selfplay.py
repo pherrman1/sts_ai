@@ -16,9 +16,9 @@ keeping trained samples <= --replay-ratio x generated samples, and copies its we
 --utility amber (2026-11-17, default floor-hp): Amber Eye's early H = 1/56 [(floor - 1) + sum_{f >= floor} E[HP_f] / 255]
 instead of H = E[HP at the end of the floor] / max HP (apps/az_bench/az_run_driver.h, Utility). The net gets a 56-scalar
 per-floor HP head (E[HP_f] / 255), trained by masked MSE (--w-hp-floor) on the HP at the end of every floor from the
-sample's floor on (0 after a death); a keyless act 3 victory keeps its HP. --keyless-hp fixes only that last point for
-the default utility. --init-net CKPT starts a new run from a checkpoint's weights (heads of another shape, e.g. the
-1-scalar per-floor head, start fresh; new optimizer and counters).
+sample's floor on (0 after a death); a keyless act 3 victory keeps its HP. --init-net CKPT starts a new run from a
+checkpoint's weights (heads of another shape, e.g. the 1-scalar per-floor head, start fresh; new optimizer and
+counters).
 
 --value-ema-halflife H > 0 (2026-11-17, default 0 = off: the outcome label is the final outcome) replaces the outcome
 target by an exponentially weighted average along the run, as Amber Eye's "combination of the search result and an
@@ -36,7 +36,7 @@ KataGo): a second action MLP on the same action vectors e_a, trained in training
 raised to 1/4 and renormalised over the legal actions (full-move samples), with loss weight W (KataGo: 8). Inference
 never computes it. --init-net from a checkpoint without the head starts the head fresh.
 
---explore-amber (2026-11-17, default off; not with --explore-c) is Amber Eye's exploration ("Exploration"): an item
+--explore-amber (2026-11-17, default off) is Amber Eye's exploration ("Exploration"): an item
 (card / option / relic / shop choice) played in fewer than --pick-target of the finished runs is under target; a root
 offering one gets a full search in which every under-target item stays a candidate through every halving; after the
 search each under-target item (random order) is played instead with probability min(1, c exp(-m / T)), T =
@@ -44,7 +44,7 @@ search each under-target item (random order) is played instead with probability 
 of policy logits"), c per item by bisection over all finished runs
 so that it would have been played in --pick-target of them (az_run_driver.h RunConfig::exploreAmber, amberExploreC).
 Choices where the page is silent (Philipp 2026-11-17): no separate bias, rate counted once per run, all item classes,
-samples keep the search policy. Like --explore-c, the counts live in the process (not restored on --resume).
+samples keep the search policy. The counts live in the process (restored on --resume only with --explore-resume).
 
 --value-ema-search (2026-11-17, default off; needs --value-ema-halflife H) makes D_t search-backed, as Amber Eye: the
 search backs up the outcome distribution alongside the scalar utility (RunConfig::searchEmaLambda in
@@ -1312,8 +1312,6 @@ def main(argv=None):
                          "in combat F + 0.5 H, by the evaluated state's kind, both / 1.5 (same net and heads as amber, so a run can "
                          "switch from amber to amber2 on resume); amber2-root = the same two utilities, picked once per search by "
                          "the root's kind (no jump at fight boundaries with --cross-combat)")
-    ap.add_argument("--keyless-hp", action="store_true",
-                    help="floor-hp: a keyless act 3 victory keeps H = HP / max HP (amber always does)")
     ap.add_argument("--w-hp-floor", type=float, default=1.0, help="loss weight of the per-floor HP head (amber)")
     ap.add_argument("--init-net", help="start from this checkpoint's weights (mismatched heads fresh; new counters)")
     ap.add_argument("--init-counters", help="with --init-net: take the counters (step, trained, seeds_used, runs_done, "
@@ -1350,29 +1348,18 @@ def main(argv=None):
                     help="token (index) ring slots per window sample")
     ap.add_argument("--replay-actions-per-sample", type=int, default=12,
                     help="action ring slots per window sample")
-    ap.add_argument("--explore-c", type=float, default=0.0, help="pick-rate exploration strength (0 = off)")
     ap.add_argument("--pick-target", type=float, default=0.01, help="pick-rate target per item and run")
     ap.add_argument("--explore-amber", action="store_true",
                     help="Amber Eye exploration (RunConfig::exploreAmber): under-target items stay search candidates "
                          "and are played with probability min(1, c exp(-m / T)), c per item by bisection to hit "
-                         "--pick-target of runs; not with --explore-c")
+                         "--pick-target of runs")
     ap.add_argument("--explore-temp", type=float, default=4.0, help="T of --explore-amber (Amber Eye: 4)")
-    ap.add_argument("--explore-per-offer", action="store_true",
-                    help="with --explore-amber: the --pick-target rate counts the runs that OFFERED the item, not all "
-                         "runs, so rarely offered items are no longer forced at every offer (2026-11-19, default off; "
-                         "a deviation from Amber Eye's text, Philipp)")
-    ap.add_argument("--explore-gap-search", action="store_true",
-                    help="with --explore-amber: the gap m is taken in the search's final root score (Gumbel + logit + "
-                         "sigma(Q)) instead of the net's prior logits (2026-11-19, default off; Philipp decides)")
-    ap.add_argument("--explore-deck-only", action="store_true",
-                    help="with --explore-amber: only cards, relics and potions are pick-rate items; event / campfire "
-                         "options are never forced (2026-11-19, default off; Philipp decides)")
     ap.add_argument("--explore-resume", action="store_true",
                     help="with --resume: load the checkpoint's pick-rate exploration state (saved in every checkpoint "
                          "of a run with exploration since 2026-11-21) instead of starting it empty; refused when the "
                          "state is of the other item rule (--explore-clean-keys) (default off)")
     ap.add_argument("--explore-clean-keys", action="store_true",
-                    help="with --explore-amber / --explore-c: a pick-rate item is the choice itself (card, relic, "
+                    help="with --explore-amber: a pick-rate item is the choice itself (card, relic, "
                          "potion, event option, Neow bonus + drawback, rest option; reward / shop / boss kinds apart), "
                          "without the shop slot, price and affordability that made nearly every shop offer its own "
                          "item (2026-11-21, default off = the first rule)")
@@ -1412,17 +1399,6 @@ def main(argv=None):
     ap.add_argument("--sim-help", action="store_true",
                     help="Amber Eye's simulator help: reward gold taken automatically, forced positions skipped also "
                          "inside the search, buying Prismatic Shard banned")
-    ap.add_argument("--max-backup", type=int, default=0, metavar="M",
-                    help="search (2026-11-25, default 0 = off, mean backup as in Amber Eye / mctx): max backup. An "
-                         "edge's Q is its child's backed value (chance edges: visit-weighted mean over outcomes) and a "
-                         "node's backed value is the max Q over its edges with >= M visits (none: the mean). Read by "
-                         "selection, the root's completed Q and the policy target; value targets stay means "
-                         "(az_run_driver.h RunConfig::maxBackup)")
-    ap.add_argument("--max-targets", action="store_true",
-                    help="search targets (2026-11-25, default off; needs --max-backup and --value-ema-search): the "
-                         "outcome / HP search targets and the scalar search value come from the max-backed tree "
-                         "(decision nodes: the max-Q edge's result, chance edges: visit-weighted mixture) instead of "
-                         "the mean leaves; --root-target tree = the root's max-Q edge (RunConfig::maxTargets)")
     ap.add_argument("--stall-log", action="store_true",
                     help="diagnostic (2026-11-21, default off; play and training unchanged): append one JSON record per "
                          "run ended by a stall guard (a loss: fight past --max-fight-moves decisions, run past 50,000 "
@@ -1675,8 +1651,6 @@ def main(argv=None):
         ap.error("--value-ema-search needs --value-ema-halflife > 0")
     if args.hp_ema_search and not args.value_ema_search:
         ap.error("--hp-ema-search needs --value-ema-search")
-    if args.max_targets and not (args.max_backup > 0 and args.value_ema_search):
-        ap.error("--max-targets needs --max-backup M > 0 and --value-ema-search")
     if args.root_target != "tree" and not args.value_ema_search:
         ap.error("--root-target policy/pick needs --value-ema-search")
     if args.hp_ema_search and not (args.chance_on_reveal or args.cross_combat or args.sim_help):
@@ -1886,9 +1860,8 @@ def main(argv=None):
         hp_weight_combat=args.hp_weight_combat, hp_weight_ooc=args.hp_weight_ooc, keep_full=args.keep_full,
         keep_fast=args.keep_fast, search_seed=args.seed + counters["step"], max_fight_moves=args.max_fight_moves,
         test_max_hp=args.test_max_hp, max_pending=args.max_pending,
-        explore_c=args.explore_c, pick_target=args.pick_target, c_visit=args.c_visit, c_scale=args.c_scale,
+        pick_target=args.pick_target, c_visit=args.c_visit, c_scale=args.c_scale,
         fast_noise=not args.no_fast_noise, q_rescale=args.q_rescale, utility=3 if args.utility == "amber2-root" else 2 if amber2 else 1 if amber else 0,
-        keyless_hp=args.keyless_hp,
         eval_cache=args.eval_cache, eval_cache_cap=args.eval_cache_cap, merge_cards=args.merge_cards,
         chance_on_reveal=args.chance_on_reveal, cross_combat=args.cross_combat, sim_help=args.sim_help,
         explore_amber=args.explore_amber, explore_temp=args.explore_temp,
@@ -1904,9 +1877,6 @@ def main(argv=None):
         **({"eval_cache_gen": True} if args.eval_cache_gen else {}),
         **({"lazy_leaf_state": True} if args.lazy_leaf_state else {}),
         **({"leaf_rollout_lambda": args.leaf_rollout_lambda} if args.leaf_rollout_lambda > 0 else {}),
-        **({"explore_per_offer": True} if args.explore_per_offer else {}),
-        **({"explore_gap_search": True} if args.explore_gap_search else {}),
-        **({"explore_deck_only": True} if args.explore_deck_only else {}),
         **({"explore_clean_keys": True} if args.explore_clean_keys else {}),
         **({"aux_fights": True} if args.aux_fights else {}),
         **({"enemy_tokens": True} if args.enemy_tokens else {}),
@@ -1918,17 +1888,15 @@ def main(argv=None):
         **({"stall_log": True} if args.stall_log else {}),
         **({"death_log": True} if args.death_log else {}),
         **({"root_target": {"policy": 1, "pick": 2}[args.root_target]} if args.root_target != "tree" else {}),
-        **({"max_backup": args.max_backup} if args.max_backup else {}),
-        **({"max_targets": True} if args.max_targets else {}),
         **({"fight_roots": fight_states} if fight_states else {}),
         **({"probe_roots": probe_states, "probe_one_per_edge": True} if probe_states else {}),
         **({"fight_dump_copies": args.fight_dump_copies} if args.fight_dump else {}))
-    explore_on = args.explore_amber or args.explore_c > 0
+    explore_on = args.explore_amber
     if args.explore_resume:
         # the checkpoint's pick-rate state (items' picks / offers / gap logs, finished runs): without it every item
         # counts as under target again after a restart
         if not explore_on:
-            raise SystemExit("--explore-resume needs --explore-amber or --explore-c")
+            raise SystemExit("--explore-resume needs --explore-amber")
         if explore_blob is None:
             print("# --explore-resume: the checkpoint has no explore_state, exploration starts empty", flush=True)
         else:

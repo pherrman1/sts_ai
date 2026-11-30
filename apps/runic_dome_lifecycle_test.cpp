@@ -495,7 +495,9 @@ void testReplacementEpochsAndSplitChildren() {
                       && f.knowledge.pendingAttackPredicates[slot].empty(),
                   "birth must reset observer state before the first child roll");
         }
-        check(f.bc.monsters.extraRollMoveOnTurn[1], "second split child keeps native extra-roll timing");
+        // The split draws no extra roll for the second child (the legacy STS_SLIME_SPLIT_RNG_FIX=0 path that set
+        // this bit was removed 2026-11-30).
+        check(!f.bc.monsters.extraRollMoveOnTurn[1], "second split child has no extra roll queued");
     }
     LiveFixture boss(MonsterEncounter::SLIME_BOSS, 0xD101u);
     const auto generation = boss.bc.monsters.arr[0].occupantGeneration;

@@ -64,7 +64,6 @@ flag name.
 | `--hp-weight-combat` | `1.0` | — | live default |  |  |  |
 | `--hp-weight-ooc` | `1.0` | — | live default |  |  |  |
 | `--utility` | `floor-hp` | `amber2-root` | live (§875) | L A |  | H of the search: floor-hp = E[HP end of floor] / max HP; amber = Amber Eye's per-floor H, U = F + H; amber2 = Amber Eye's later utility (2026-11-20... |
-| `--keyless-hp` | off | — | off, never adopted |  | floor-hp utility only (help); live uses amber2-root; no ledger entry for the flag | floor-hp: a keyless act 3 victory keeps H = HP / max HP (amber always does) |
 | `--w-hp-floor` | `1.0` | — | live default |  |  | loss weight of the per-floor HP head (amber) |
 | `--init-net` | — | — | bench/probe |  | bench and probe scripts in `evidence/amber_combat_gap_20261127/`, `evidence/leaf_rollout_mix_20261129/`; §861, §877-§880 | start from this checkpoint's weights (mismatched heads fresh; new counters) |
 | `--init-counters` | — | — | bench/probe |  | §875 stage 3 (init-counters ckpt_1828683) and the distillation recipe | with --init-net: take the counters (step, trained, seeds_used, runs_done, ascension, ...) from this checkpoint, so run seeds, the replay window (--... |
@@ -82,15 +81,11 @@ flag name.
 | `--replay-hp-runs` | `0.125` | — | live default | L A |  | --compress-targets: HP run ring slots per window sample (runs with fewer samples evict early) |
 | `--replay-tokens-per-sample` | `48` | — | live default | L A |  | token (index) ring slots per window sample |
 | `--replay-actions-per-sample` | `12` | `8` | live (§875) | L A |  | action ring slots per window sample |
-| `--explore-c` | `0.0` | — | off, never adopted |  | first pick-rate exploration rule, superseded by --explore-amber (mutually exclusive, cpp 1213); no ledger-06 mention | pick-rate exploration strength (0 = off) |
 | `--pick-target` | `0.01` | `0.01` | live (§875) |  |  | pick-rate target per item and run |
 | `--explore-amber` | off | on | live (§875) |  |  | Amber Eye exploration (RunConfig::exploreAmber): under-target items stay search candidates and are played with probability min(1, c exp(-m / T)), c... |
 | `--explore-temp` | `4.0` | — | live default |  |  | T of --explore-amber (Amber Eye: 4) |
-| `--explore-per-offer` | off | — | off, negative result |  | live 2026-11-19..21; §830: forces 0.061 picks/run (0.008% of moves vs Amber's 0.2%); replaced by all-runs rule + --explore-clean-keys (§830/§831) | with --explore-amber: the --pick-target rate counts the runs that OFFERED the item, not all runs, so rarely offered items are no longer forced at e... |
-| `--explore-gap-search` | off | — | off, never adopted |  | help: '2026-11-19, default off; Philipp decides'; no ledger entry, never live | with --explore-amber: the gap m is taken in the search's final root score (Gumbel + logit + sigma(Q)) instead of the net's prior logits (2026-11-19... |
-| `--explore-deck-only` | off | — | off, never adopted |  | help: '2026-11-19, default off; Philipp decides'; no ledger entry, never live | with --explore-amber: only cards, relics and potions are pick-rate items; event / campfire options are never forced (2026-11-19, default off; Phili... |
 | `--explore-resume` | off | on | live (§875) |  |  | with --resume: load the checkpoint's pick-rate exploration state (saved in every checkpoint of a run with exploration since 2026-11-21) instead of... |
-| `--explore-clean-keys` | off | on | live (§875) |  |  | with --explore-amber / --explore-c: a pick-rate item is the choice itself (card, relic, potion, event option, Neow bonus + drawback, rest option; r... |
+| `--explore-clean-keys` | off | on | live (§875) |  |  | with --explore-amber: a pick-rate item is the choice itself (card, relic, potion, event option, Neow bonus + drawback, rest option; r... |
 | `--eval-cache` | off | on | live (§875) |  |  | per-run evaluation cache: a leaf whose net input this run already had evaluated with the current inference weights reuses that result (exact; RunCo... |
 | `--eval-cache-cap` | `1024` | — | live default |  |  | cache entries per run (emptied when full) |
 | `--lazy-leaf-state` | off | on | live (§875) |  |  | search RAM: release a tree node's game state once its evaluation is handled and rebuild it from its parent when the node is expanded (same games; n... |
@@ -104,8 +99,6 @@ flag name.
 | `--chance-on-reveal` | off | on | live (§875) |  |  | Amber Eye: an out-of-combat search edge is a chance edge only when its step reveals hidden information (an RNG draw, a pre-shuffled pool / encounte... |
 | `--cross-combat` | off | on | live (§875) |  |  | Amber Eye: one search over combat and out-of-combat states (fight starts and won fights are expanded instead of being net-valued leaves) |
 | `--sim-help` | off | on | live (§875) |  |  | Amber Eye's simulator help: reward gold taken automatically, forced positions skipped also inside the search, buying Prismatic Shard banned |
-| `--max-backup` | `0` | — | off, negative result |  | §865 BUILT; §866 NEGATIVE (max vs mean backup at 64 sims), default kept | search (2026-11-25, default 0 = off, mean backup as in Amber Eye / mctx): max backup. |
-| `--max-targets` | off | — | off, never adopted |  | §867 BUILT, never benched; needs --max-backup which §866 found NEGATIVE | search targets (2026-11-25, default off; needs --max-backup and --value-ema-search): the outcome / HP search targets and the scalar search value co... |
 | `--stall-log` | off | on | live (§875) |  |  | diagnostic (2026-11-21, default off; play and training unchanged): append one JSON record per run ended by a stall guard (a loss: fight past --max-... |
 | `--death-log` | — | — | bench/probe |  | bench and probe scripts in `evidence/amber_combat_gap_20261127/`, `evidence/leaf_rollout_mix_20261129/`; §861, §877-§880 | diagnostic (2026-11-25, default off; play and training unchanged): append one JSON record per finished run (wins too) to PATH: result, end cause, a... |
 | `--fight-roots` | '' | — | bench/probe |  | bench and probe scripts in `evidence/amber_combat_gap_20261127/`, `evidence/leaf_rollout_mix_20261129/`; §861, §877-§880 | research (2026-11-27, default off): comma-separated one_combat expertfights state dumps (STS_EXPERT_FIGHTS_DUMP=1, <out>.states); every dumped figh... |
@@ -199,6 +192,22 @@ entry / `counters.ema_updates` from a `--weight-ema` run) still resume: the keys
 | `--fused-net` | §818, 0.82x the compiled path | `tools/az_bench/fused_net.py`, `fused_net_bench.py`, `tests/test_fused_net.py` removed; metrics key `fused_long_rows` (only with the flag) gone |
 | `--widening-c`, `--widening-alpha` | §862 BUILT, §863 NEGATIVE | flags only: `RunConfig::wideningC/Alpha` and the `RunDriver(widening_c=, widening_alpha=)` kwargs keep Silver's constants |
 | `--weight-ema` | §850 BUILT, not tested live | `weight_ema_update` removed; metrics key `weight_ema_updates` (only with the flag) gone |
+
+Removed on 2026-11-30 together with their native code (refactor package w4aznat; last commit with them:
+`aa7ed8627`): the `selfplay.py` flag, the `RunDriver(...)` kwarg, the `az-run-driver` option, the `RunConfig`
+field and the search code each one gated. Passing one fails (argparse "unrecognized arguments", pybind
+"incompatible constructor arguments", `az-run-driver` "unknown argument"). Old checkpoints that carry their keys
+in `args` still resume. The explore-state blob (`RunDriver::exploreState`) keeps its layout, including the
+per-item offered-run counts that only `--explore-per-offer` read.
+
+| Flag | Evidence | Notes |
+| --- | --- | --- |
+| `--max-backup` | §865 BUILT, §866 NEGATIVE | max backup in the run driver's search; per-edge / per-node backed values removed |
+| `--max-targets` | §867 BUILT, never benched; needed `--max-backup` | max-backed search targets removed |
+| `--explore-per-offer` | §830 / §831, replaced by the all-runs rule + `--explore-clean-keys` | the `offers_` counts stay in the explore state |
+| `--explore-gap-search`, `--explore-deck-only` | never live, no ledger entry | `--explore-amber` variants |
+| `--explore-c` | first pick-rate rule, superseded by `--explore-amber`, never benched | `--explore-clean-keys` and `--explore-resume` now need `--explore-amber` |
+| `--keyless-hp` | `--utility floor-hp` only; the live run uses `amber2-root`; no ledger entry | utilities `amber*` keep a keyless act 3 victory's HP as before |
 
 ## Invariants and assumptions
 

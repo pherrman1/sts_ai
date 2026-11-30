@@ -2,7 +2,7 @@
 // training samples (labels filled, policy a distribution over the sample's actions, action sources / targets inside
 // the row). Smoke test and CPU-side throughput probe.
 //
-// usage: az-run-driver [--workers 2] [--games 4] [--runs 8] [--batch 64] [--seed 0] [--seed-base 1] [--fast] [--asc 20] [--sims N] [--const-value] [--test-hp HP] [--max-fight-moves 400] [--explore-c C] [--explore-amber] [--pick-target T] [--no-fast-noise] [--q-rescale] [--c-scale S] [--utility floor-hp|amber|amber2|amber2-root] [--keyless-hp] [--chance-on-reveal] [--cross-combat] [--sim-help] [--max-pending N] [--force-keys] [--savescum] [--compact-samples] [--parallel-nodes P] [--candidates C] [--aux-fights] [--enemy-tokens] [--consequences] [--stall-log PATH] [--death-log PATH] [--test-relic ENUM_NAME]...
+// usage: az-run-driver [--workers 2] [--games 4] [--runs 8] [--batch 64] [--seed 0] [--seed-base 1] [--fast] [--asc 20] [--sims N] [--const-value] [--test-hp HP] [--max-fight-moves 400] [--explore-amber] [--pick-target T] [--no-fast-noise] [--q-rescale] [--c-scale S] [--utility floor-hp|amber|amber2|amber2-root] [--chance-on-reveal] [--cross-combat] [--sim-help] [--max-pending N] [--force-keys] [--savescum] [--compact-samples] [--parallel-nodes P] [--candidates C] [--aux-fights] [--enemy-tokens] [--consequences] [--stall-log PATH] [--death-log PATH] [--test-relic ENUM_NAME]...
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -103,12 +103,8 @@ int main(int argc, char **argv) {
             cfg.testRelics.push_back(static_cast<RelicId>(id));
         }
         else if (a == "--max-fight-moves") cfg.maxMovesPerFight = std::stoi(next());
-        else if (a == "--explore-c") cfg.exploreC = std::stod(next());
         else if (a == "--pick-target") cfg.pickTarget = std::stod(next());
         else if (a == "--explore-amber") cfg.exploreAmber = true;
-        else if (a == "--explore-per-offer") cfg.explorePerOffer = true;
-        else if (a == "--explore-gap-search") cfg.exploreGapSearch = true;
-        else if (a == "--explore-deck-only") cfg.exploreDeckOnly = true;
         else if (a == "--explore-clean-keys") cfg.exploreCleanKeys = true;
         else if (a == "--no-fast-noise") cfg.fastNoise = false;
         else if (a == "--q-rescale") cfg.qRescale = true;
@@ -122,7 +118,6 @@ int main(int argc, char **argv) {
             else if (u == "floor-hp") cfg.utility = azbench::Utility::FLOOR_HP;
             else { std::fprintf(stderr, "--utility floor-hp|amber|amber2|amber2-root\n"); return 2; }
         }
-        else if (a == "--keyless-hp") cfg.keylessHp = true;
         else if (a == "--chance-on-reveal") cfg.chanceOnReveal = true;
         else if (a == "--cross-combat") cfg.crossCombat = true;
         else if (a == "--sim-help") cfg.simHelp = true;
@@ -408,7 +403,7 @@ int main(int argc, char **argv) {
     if (!cfg.savescum && (s.savescumRuns != 0 || s.savescumChecks != 0)) return 1;
     if (cfg.crossCombat != (s.treeFightStarts > 0 && s.treeFightExits > 0)) return 1;
     if (cfg.simHelp != (s.autoGold > 0)) return 1;
-    const bool explore = cfg.exploreC > 0 || cfg.exploreAmber;
+    const bool explore = cfg.exploreAmber;
     if (cfg.exploreAmber)
         std::printf("amber exploration: attempts %lld c0 %lld cinf %lld natural %lld natural_unplayed %lld moves %lld\n",
                     static_cast<long long>(s.exploreAttempts), static_cast<long long>(s.exploreCZero),
@@ -426,8 +421,6 @@ int main(int argc, char **argv) {
         }
         std::printf("\n");
         if (fSum != s.forcedPicks || aSum != s.exploreAttempts) return 1;   // the classes partition the totals
-        if (cfg.exploreDeckOnly && (s.exploreAttemptsByClass[1] + s.exploreAttemptsByClass[4] + s.exploreAttemptsByClass[5]
-                                    + s.exploreAttemptsByClass[6] + s.exploreAttemptsByClass[7]) != 0) return 1;
     }
     if (s.exploreNaturalUnplayed != 0) return 1;   // an item logged as picked by the search must have been played
     if (explore && (s.forcedPicks == 0 || s.exploreRoots == 0)) return 1;   // exploration must act

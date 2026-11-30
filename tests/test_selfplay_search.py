@@ -19,8 +19,8 @@ from selfplay_testlib import HAVE_TORCH, MODULES, load, torch
 class SelfplaySmoke(unittest.TestCase):
     def test_soft_policy_and_explore_amber_run(self):
         """--w-soft-policy trains the soft head in a real run (loss logged, head in the checkpoint; the inference copy
-        and the EMA / eval calls take the 4 usual outputs); --explore-amber explores and forces picks in the same run
-        and is refused together with --explore-c."""
+        and the EMA / eval calls take the 4 usual outputs); --explore-amber explores and forces picks in the same run;
+        the removed --explore-c (2026-11-30) is refused."""
         sp = load()
         common = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
                   "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
@@ -46,7 +46,7 @@ class SelfplaySmoke(unittest.TestCase):
             self.assertEqual(ex["natural_unplayed"], 0)   # only items the search played count as natural
             # c = 0 needs natural >= need while the item counts as under target: only a cross-thread read race
             self.assertLessEqual(ex["c_zero"], max(1, ex["attempts"] // 20))
-        with tempfile.TemporaryDirectory() as d, self.assertRaises(Exception):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
             sp.main(common + ["--out-dir", d, "--seed-base", "950", "--explore-amber", "--explore-c", "0.5"])
         # --explore-clean-keys (2026-11-21) reaches the driver: the run explores, and without an exploration rule
         # the driver refuses it.

@@ -59,7 +59,6 @@ namespace {
         c.hpWeightCombat = c.hpWeightOoc = 1.0;
         c.maxMovesPerFight = 400;
         c.pickTarget = 0.01;
-        c.exploreC = 0;
         c.exploreT = 4.0;
         c.wideningC = 3.7028;
         c.wideningAlpha = 0.52389;

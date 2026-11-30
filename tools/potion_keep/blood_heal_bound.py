@@ -4,7 +4,7 @@
   blood_heal_bound.py <in.csv.gz> <out.csv.gz>
 
 The legacy engine healed int(0.4 * maxHp) per in-combat Blood Potion without Sacred Bark; the fixed engine
-heals int(0.2 * maxHp) (STS_BLOOD_POTION_HEAL_FIX). Subtracts the full difference from postHp in every fight
+heals int(0.2 * maxHp) (unconditional since 2026-11-30). Subtracts the full difference from postHp in every fight
 where a Blood Potion was drunk (held at the start, fewer at the end), as if the legacy heal were never capped
 at max HP. Refitting the output with fit_keep_values.py gives a lower bound for the HP part of the value;
 the old fit is the upper bound. Prints drink rates and the share of drinking fights that end at max HP.

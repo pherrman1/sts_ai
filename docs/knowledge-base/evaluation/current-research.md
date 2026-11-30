@@ -57,8 +57,9 @@ entries; the ledger is authoritative.
   term at Baalorlord's fight starts is undecided by the fixed rule (§879).
 - **Negative or no-change probes (defaults kept).** Chance widening C 1.0 / alpha 0.5 (§863), max backup (§866),
   EMA half-life 10 vs 20 (§868), gradient accumulation × LR (§869), heads audit (§871). Built default-off since
-  §864: `--root-target` (§864), `--max-backup` (§865), `--max-targets` (§867), eval-cache / lazy leaf state
-  (§870); §872 is a kickstart fix.
+  §864: `--root-target` (§864), eval-cache / lazy leaf state (§870); §872 is a kickstart fix. `--max-backup`
+  (§865) and `--max-targets` (§867) were removed 2026-11-30 (see
+  [selfplay-py-flags.md](../operations/selfplay-py-flags.md#removed-flags)).
 
 ## One-year plan (2026-11 to 2027-10)
 

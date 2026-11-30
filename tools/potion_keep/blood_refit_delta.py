@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Blood Potion keep-value change from the heal fix, from paired potionpriceprobe copies.
 
-  blood_refit_delta.py DIR      (DIR/f1-s<seed>.csv with STS_BLOOD_POTION_HEAL_FIX=1, DIR/f0-s<seed>.csv with =0)
+  blood_refit_delta.py DIR      (DIR/f1-s<seed>.csv with the fixed heal, DIR/f0-s<seed>.csv with the legacy heal;
+                                the STS_BLOOD_POTION_HEAL_FIX switch that produced them was removed 2026-11-30)
 
 Each probe run (EXTRA addpot:BLOOD_POTION, FIGHTS_AHEAD=1) plays every sampled battle-start state twice: base
 and with one Blood Potion added. Value per state = (hp_add - hp_base) + 53 * (survived_add - survived_base),

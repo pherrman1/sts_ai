@@ -200,7 +200,7 @@ class SelfplaySmoke(unittest.TestCase):
             # Resume: 8 more runs with the seeds after the first 24.
             # Resume as the continuation does: pick-rate exploration on.
             rc = sp.main(common + ["--out-dir", d, "--seed-base", "500", "--max-runs", "32", "--resume", ck,
-                                   "--explore-c", "0.5", "--pick-target", "0.2"])
+                                   "--explore-amber", "--pick-target", "0.2"])
             self.assertEqual(rc, 0)
             with open(os.path.join(d, "metrics.jsonl")) as f:
                 last = [json.loads(l) for l in f][-1]
@@ -235,11 +235,14 @@ class SelfplaySmoke(unittest.TestCase):
             self.assertNotIn("ema", blob)
             self.assertEqual(blob["counters"]["lr_anneal"], [0, 10, 0.25])
             for key in ("weight_ema", "check_enemy_gate", "pin_inference", "copy_stream", "fused_net",
-                        "widening_c", "widening_alpha"):
+                        "widening_c", "widening_alpha", "max_backup", "max_targets", "explore_per_offer",
+                        "explore_gap_search", "explore_deck_only", "explore_c", "keyless_hp"):
                 self.assertNotIn(key, blob["args"])
             # The removed flags' keys as an older checkpoint holds them.
             blob["args"].update(weight_ema=0.99, check_enemy_gate=0, pin_inference="", copy_stream=False,
-                                fused_net=False, widening_c=None, widening_alpha=None)
+                                fused_net=False, widening_c=None, widening_alpha=None, max_backup=0,
+                                max_targets=False, explore_per_offer=False, explore_gap_search=False,
+                                explore_deck_only=False, explore_c=0.0, keyless_hp=False)
             blob["ema"] = [t.float().clone() + 1.0 for t in blob["net"].values()]
             blob["counters"]["ema_updates"] = 7
             old = os.path.join(d, "old_keys.pt")
@@ -258,14 +261,14 @@ class SelfplaySmoke(unittest.TestCase):
 
     def test_amber_utility_run_and_init_net(self):
         """--utility amber trains the per-floor HP head on the driver's labels; --init-net starts it from a floor-hp
-        checkpoint (per-floor head fresh, the rest copied); --keyless-hp runs with the default utility."""
+        checkpoint (per-floor head fresh, the rest copied)."""
         sp = load()
         common = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
                   "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
                   "--pack-threads", "1", "--min-replay", "50", "--train-batch", "32", "--window", "5000",
                   "--report", "1", "--sync-steps", "2", "--max-runs", "16"]
         with tempfile.TemporaryDirectory() as d0, tempfile.TemporaryDirectory() as d1:
-            self.assertEqual(sp.main(common + ["--out-dir", d0, "--seed-base", "700", "--keyless-hp"]), 0)
+            self.assertEqual(sp.main(common + ["--out-dir", d0, "--seed-base", "700"]), 0)
             ck0 = sorted(glob.glob(os.path.join(d0, "ckpt_*.pt")), key=os.path.getmtime)[-1]
             self.assertEqual(tuple(torch.load(ck0)["net"]["hp_floor.2.weight"].shape)[0], 1)
             self.assertEqual(sp.main(common + ["--out-dir", d1, "--seed-base", "800", "--utility", "amber",

@@ -561,8 +561,6 @@ namespace sts::azbench {
         bool realOk = false;             // savescum combat node: realBits is a valid action of the real fight
         std::uint8_t vn = 0;             // parallelNodes: virtual losses (simulations in flight through this edge)
         std::uint64_t base = 0;          // chance: randomness base
-        double mq = 0;                   // RunConfig::maxBackup: the edge's backed Q (valid when hasMq)
-        bool hasMq = false;
         std::vector<int> outcomes;
         std::vector<std::int32_t> outcomeN;
     };
@@ -585,8 +583,6 @@ namespace sts::azbench {
         float value = 0;
         std::int32_t n = 0;
         double w = 0;
-        double mv = 0;                       // RunConfig::maxBackup: the node's backed value (valid when hasMv)
-        bool hasMv = false;
         std::vector<float> dist;             // searchEmaLambda > 0: outcome distribution of the node's value [57]
         // searchEmaHp (RunConfig): the node's floor and the HP with which its path left each floor from the search
         // root's on (passed[i] = floor rootFloor + i); what its value says about the HP at the end of the root's
@@ -747,8 +743,7 @@ namespace sts::azbench {
 
         // Mean value of an edge. parallelNodes: a simulation in flight through it (vn) is a virtual loss, a visit of
         // value 0 (the lowest utility) until its answer is backed up; vn is 0 whenever the root is read.
-        // RunConfig::maxBackup: the edge's backed Q mq replaces its mean (hasMq is only ever set with it on).
-        double edgeW(const RunEdge &e) { return e.hasMq ? e.mq * e.n : e.w; }
+        double edgeW(const RunEdge &e) { return e.w; }
         double q01(const RunEdge &e, double fallback) { return e.n + e.vn ? edgeW(e) / (e.n + e.vn) : fallback; }
 
         // Completed Q of every edge of node into q (completedQValues in az_run_driver.h).
@@ -817,7 +812,7 @@ namespace sts::azbench {
             }
             double H;
             if (usesAmberH(cfg.utility)) H = amberTerminalH(win, alive, floor, hp);
-            else H = (win || (alive && cfg.keylessHp)) ? std::clamp(static_cast<double>(hp) / std::max(1, maxHp), 0.0, 1.0) : 0.0;
+            else H = win ? std::clamp(static_cast<double>(hp) / std::max(1, maxHp), 0.0, 1.0) : 0.0;
             return static_cast<float>((F + w * H) / (1.0 + w));
         }
 
@@ -1072,8 +1067,7 @@ namespace sts::azbench {
         std::lock_guard<std::mutex> l(exploreM_);
         ExploreItem &it = exploreItems_[key];
         if (it.stamp != games) {   // recomputed once per new finished run
-            const double base = cfg_.explorePerOffer ? static_cast<double>(it.hist.runs) : static_cast<double>(games);
-            it.c = amberExploreC(it.hist, cfg_.pickTarget * base, cfg_.exploreT);
+            it.c = amberExploreC(it.hist, cfg_.pickTarget * static_cast<double>(games), cfg_.exploreT);
             it.stamp = games;
         }
         return it.c;
@@ -1180,12 +1174,8 @@ namespace sts::azbench {
         for (int i = 0; i < kPickBuckets; ++i) picks_[i].store(0);
         offers_.reset(new std::atomic<std::uint32_t>[kPickBuckets]);
         for (int i = 0; i < kPickBuckets; ++i) offers_[i].store(0);
-        if (cfg_.explorePerOffer && !cfg_.exploreAmber)
-            throw std::invalid_argument("run driver: explorePerOffer needs exploreAmber");
-        if (cfg_.exploreCleanKeys && !cfg_.exploreAmber && !(cfg_.exploreC > 0))
-            throw std::invalid_argument("run driver: exploreCleanKeys needs exploreAmber or exploreC");
-        if ((cfg_.exploreGapSearch || cfg_.exploreDeckOnly) && !cfg_.exploreAmber)
-            throw std::invalid_argument("run driver: exploreGapSearch / exploreDeckOnly need exploreAmber");
+        if (cfg_.exploreCleanKeys && !cfg_.exploreAmber)
+            throw std::invalid_argument("run driver: exploreCleanKeys needs exploreAmber");
         if (!cfg_.encodeCombat) cfg_.encodeCombat = search::amberEncodeCombat;
         if (!cfg_.encodeGame) cfg_.encodeGame = search::amberEncodeGame;
         if (cfg_.utility != Utility::FLOOR_HP && cfg_.utility != Utility::AMBER && !isAmber2(cfg_.utility))
@@ -1198,16 +1188,12 @@ namespace sts::azbench {
             throw std::invalid_argument("run driver: searchEmaHp needs Amber's search rules (chanceOnReveal, crossCombat or simHelp)");
         if (cfg_.rootTarget < 0 || cfg_.rootTarget > 2)
             throw std::invalid_argument("run driver: rootTarget 0 (tree), 1 (policy) or 2 (pick)");
-        if (cfg_.maxTargets && !(cfg_.maxBackup > 0 && cfg_.searchEmaLambda > 0))
-            throw std::invalid_argument("run driver: maxTargets needs maxBackup > 0 and searchEmaLambda > 0");
         if (cfg_.rootTarget != 0 && !(cfg_.searchEmaLambda > 0))
             throw std::invalid_argument("run driver: rootTarget needs searchEmaLambda > 0");
         if (cfg_.gamesPerWorker > 0xffff) throw std::invalid_argument("run driver: at most 65535 runs per worker");
         if (cfg_.workers > kMaxWorkers) throw std::invalid_argument("run driver: at most 64 workers");
         if (cfg_.parallelNodes < 0 || cfg_.parallelNodes > 255)
             throw std::invalid_argument("run driver: parallelNodes 0 (off) .. 255");
-        if (cfg_.exploreAmber && cfg_.exploreC > 0)
-            throw std::invalid_argument("run driver: exploreAmber and exploreC are exclusive");
         if (cfg_.exploreAmber && !(cfg_.exploreT > 0 && cfg_.pickTarget > 0))
             throw std::invalid_argument("run driver: exploreAmber needs exploreT > 0 and pickTarget > 0");
         if (!cfg_.fightRoots.empty()) {
@@ -1219,7 +1205,7 @@ namespace sts::azbench {
         if (!cfg_.probeRoots.empty()) {
             if (!(cfg_.searchEmaLambda > 0) || !cfg_.searchEmaHp)
                 throw std::invalid_argument("run driver: probeRoots need searchEmaLambda > 0 and searchEmaHp");
-            if (cfg_.savescum || !cfg_.heartArms.empty() || cfg_.exploreAmber || cfg_.exploreC > 0)
+            if (cfg_.savescum || !cfg_.heartArms.empty() || cfg_.exploreAmber)
                 throw std::invalid_argument("run driver: probeRoots exclude savescum, heartArms and exploration");
             for (const auto &r : cfg_.probeRoots)
                 if (!r) throw std::invalid_argument("run driver: null probe root");
@@ -1485,7 +1471,6 @@ namespace sts::azbench {
             n.value = 0;
             n.n = 0;
             n.w = 0;
-            n.hasMv = false;
             n.dist.clear();
             n.hpHot = -1;
             n.passed.clear();
@@ -1618,7 +1603,7 @@ namespace sts::azbench {
                 cfg.encodeGame(*node.gc, gacts, fl.tokens);
                 if (cfg.enemyTokens) search::amberAppendEncounterTokens(*node.gc, fl.tokens);
                 if (cfg.mergeCards) search::amberMergeCards(fl.tokens);
-                if (ni == 0 && (cfg.exploreC > 0 || cfg.exploreAmber)) {
+                if (ni == 0 && cfg.exploreAmber) {
                     // Pick-rate items of the root's actions: hash of the source token's ids.
                     g.rootKeys.assign(gacts.size(), -1);
                     g.rootClass.assign(gacts.size(), 7);
@@ -1630,7 +1615,7 @@ namespace sts::azbench {
                             || a.srcSeg == search::kAmberNoSeg) continue;
                         // Item class (Stats::forcedByClass order): a CARD token is a card reward / offer, or on a
                         // card-select screen a deck edit; an OPTION by its kind one-hot (f 12-28, AmberGameEncoder.cpp
-                        // OptKind). exploreDeckOnly keeps the acquisitions only: cards, relics, potions.
+                        // OptKind).
                         const auto seg = static_cast<AmberTokenType>(a.srcSeg);
                         std::int8_t cls = 7;
                         if (seg == AmberTokenType::CARD) {
@@ -1652,7 +1637,6 @@ namespace sts::azbench {
                                 default: cls = 6; break;
                             }
                         }
-                        if (cfg.exploreDeckOnly && cls != 0 && cls != 2 && cls != 3) continue;
                         if (k < static_cast<int>(g.rootClass.size())) g.rootClass[k] = cls;
                         const auto &tok = fl.tokens.at(static_cast<AmberTokenType>(a.srcSeg), a.srcIdx);
                         // exploreItemHash (az_run_driver.h): the first rule, or exploreCleanKeys.
@@ -1727,8 +1711,8 @@ namespace sts::azbench {
         const bool emaOn = cfg.searchEmaLambda > 0;
         const bool hpOn = cfg.searchEmaHp;                    // floor HP distribution targets from the search
         const bool hpfOn = hpOn && usesAmberH(cfg.utility);   // ... and per-floor HP targets
-        // per-root-edge sums of the leaves (rootTarget), or with maxTargets the per-edge backed results
-        const bool edgeSums = emaOn && (cfg.rootTarget != 0 || cfg.maxTargets);
+        // per-root-edge sums of the leaves (rootTarget)
+        const bool edgeSums = emaOn && cfg.rootTarget != 0;
         auto hpClass = [](int hp) { return std::clamp(hp, 0, kHpClasses - 1); };
         // searchEmaHp: the HP entries of a run-ending node. Death (alive false): HP 0 on its floor and after; a
         // keyless victory: hp on its floor, 0 after; a Heart kill (win): hp on its floor and after (as endRun's
@@ -1749,7 +1733,7 @@ namespace sts::azbench {
         auto setHpDeath = [&](Run &g, Node &cn) { setHpEnd(g, cn, false, false, 0); };
         auto setHpGameEnd = [&](Run &g, Node &cn) {   // an out-of-combat node whose game is over (cn.gc)
             const bool win = heartWin(*cn.gc);
-            setHpEnd(g, cn, win, win || (keylessVictory(*cn.gc) && (cfg.keylessHp || usesAmberH(cfg.utility))), cn.gc->curHp);
+            setHpEnd(g, cn, win, win || (keylessVictory(*cn.gc) && usesAmberH(cfg.utility)), cn.gc->curHp);
         };
         // searchEmaHp: the HP entries of a node the net evaluated (resHpd / resHpf are its result).
         auto setHpEval = [&](Run &g, Node &n, const Flight &fl) {
@@ -1828,92 +1812,7 @@ namespace sts::azbench {
                     if (p.outcome >= 0) e.outcomeN[p.outcome] += 1;
                 }
             }
-            if (cfg.maxBackup > 0) {   // backed values bottom-up along the path (RunConfig::maxBackup)
-                auto nodeQ = [&](const Node &c) { return c.hasMv ? c.mv : c.w / c.n; };
-                for (auto it = path.rbegin(); it != path.rend(); ++it) {
-                    Node &n = g.pool[it->node];
-                    if (it->edge >= 0) {
-                        RunEdge &e = n.edges[it->edge];
-                        if (e.chance) {   // expectation over the visited outcomes
-                            double s = 0, wt = 0;
-                            for (std::size_t o = 0; o < e.outcomes.size(); ++o) {
-                                const Node &c = g.pool[e.outcomes[o]];
-                                if (e.outcomeN[o] <= 0 || c.n <= 0) continue;
-                                s += e.outcomeN[o] * nodeQ(c);
-                                wt += e.outcomeN[o];
-                            }
-                            e.hasMq = wt > 0;
-                            if (e.hasMq) e.mq = s / wt;
-                        } else if (e.child >= 0 && g.pool[e.child].n > 0) {
-                            e.mq = nodeQ(g.pool[e.child]);
-                            e.hasMq = true;
-                        }
-                    }
-                    double best = -std::numeric_limits<double>::infinity();
-                    for (const auto &e : n.edges)
-                        if (e.hasMq && e.n >= cfg.maxBackup) best = std::max(best, e.mq);
-                    n.hasMv = best > -std::numeric_limits<double>::infinity();
-                    if (n.hasMv) n.mv = best;
-                }
-            }
             ++g.spent;
-        };
-
-        // RunConfig::maxTargets: the edge of node with the max backed Q among edges with >= maxBackup visits (first
-        // on ties; -1: none), and the backed search result of a node / edge added with weight a into dist [57], hpd
-        // [256] (searchEmaHp), hpf [56] (per-floor HP) and *ehp (expected floor HP), each if non-null.
-        auto maxQEdge = [&](const Node &n) {
-            int b = -1;
-            for (int i = 0; i < static_cast<int>(n.edges.size()); ++i) {
-                const RunEdge &e = n.edges[i];
-                if (e.hasMq && e.n >= cfg.maxBackup && (b < 0 || e.mq > n.edges[b].mq)) b = i;
-            }
-            return b;
-        };
-        std::function<void(Run &, int, double, double *, double *, double *, double *)> addBackedNode;
-        auto addBackedEdge = [&](Run &g, const RunEdge &e, double a, double *dist, double *hpd, double *hpf, double *ehp) {
-            if (!e.chance) {
-                if (e.child >= 0 && g.pool[e.child].n > 0) addBackedNode(g, e.child, a, dist, hpd, hpf, ehp);
-                return;
-            }
-            double wt = 0;
-            for (std::size_t o = 0; o < e.outcomes.size(); ++o)
-                if (e.outcomeN[o] > 0 && g.pool[e.outcomes[o]].n > 0) wt += e.outcomeN[o];
-            if (wt <= 0) return;
-            for (std::size_t o = 0; o < e.outcomes.size(); ++o)
-                if (e.outcomeN[o] > 0 && g.pool[e.outcomes[o]].n > 0)
-                    addBackedNode(g, e.outcomes[o], a * e.outcomeN[o] / wt, dist, hpd, hpf, ehp);
-        };
-        addBackedNode = [&](Run &g, int ni, double a, double *dist, double *hpd, double *hpf, double *ehp) {
-            const Node &n = g.pool[ni];
-            const int b = maxQEdge(n);
-            if (b >= 0) { addBackedEdge(g, n.edges[b], a, dist, hpd, hpf, ehp); return; }
-            double sumN = 0;
-            for (const auto &e : n.edges) if (e.hasMq) sumN += e.n;
-            const double own = a / (1.0 + sumN);
-            if (n.dist.size() != static_cast<std::size_t>(kOutcomeClasses))
-                throw std::logic_error("run driver: maxTargets node without an outcome distribution");
-            for (int c = 0; c < kOutcomeClasses; ++c) dist[c] += own * n.dist[c];
-            if (hpd || ehp) {
-                if (n.hpHot >= 0) {
-                    if (hpd) hpd[n.hpHot] += own;
-                    if (ehp) *ehp += own * n.hpHot;
-                } else {
-                    if (n.hpd.size() != static_cast<std::size_t>(kHpClasses))
-                        throw std::logic_error("run driver: maxTargets node without a floor HP distribution");
-                    for (int c = 0; c < kHpClasses; ++c) {
-                        if (hpd) hpd[c] += own * n.hpd[c];
-                        if (ehp) *ehp += own * c * static_cast<double>(n.hpd[c]);
-                    }
-                }
-            }
-            if (hpf) {
-                if (n.hpfv.size() != static_cast<std::size_t>(kFloors))
-                    throw std::logic_error("run driver: maxTargets node without per-floor HP values");
-                for (int f = 0; f < kFloors; ++f) hpf[f] += own * n.hpfv[f];
-            }
-            for (const auto &e : n.edges)
-                if (e.hasMq && e.n > 0) addBackedEdge(g, e, a * e.n / (1.0 + sumN), dist, hpd, hpf, ehp);
         };
 
         // Labels of the current floor's samples once the floor is left (or the run ends).
@@ -2333,8 +2232,8 @@ namespace sts::azbench {
                 }
             }
             const bool win = heartWin(g.gc);
-            // A keyless act 3 victory is no death: with keylessHp / AMBER its floor keeps the HP (otherwise 0).
-            const bool alive = win || (keylessVictory(g.gc) && (cfg.keylessHp || usesAmberH(cfg.utility)));
+            // A keyless act 3 victory is no death: with AMBER its floor keeps the HP (otherwise 0).
+            const bool alive = win || (keylessVictory(g.gc) && usesAmberH(cfg.utility));
             if (cfg.deathLog && g.probe < 0) {
                 DeathLog d = std::move(g.dlog);
                 g.dlog = DeathLog{};
@@ -2845,23 +2744,20 @@ namespace sts::azbench {
                 f.path.push_back({r, -1, -1});
                 request(g, gi, r, f);
             }
-            if (!g.inBattle && (cfg.exploreC > 0 || cfg.exploreAmber)) {
+            if (!g.inBattle && cfg.exploreAmber) {
                 ++wk.st.oocRoots;
                 const double games = static_cast<double>(exploreGames());
                 bool under = false;
                 // Rates are over finished runs, after a warm-up of 1 / pickTarget runs (no item is under target before).
                 if (games * cfg.pickTarget >= 1.0) {
-                    if (cfg.exploreAmber) g.rootUnder.assign(g.rootKeys.size(), 0);
+                    g.rootUnder.assign(g.rootKeys.size(), 0);
                     for (std::size_t k = 0; k < g.rootKeys.size(); ++k) {
                         const int key = g.rootKeys[k];
                         if (key < 0) continue;
-                        // explorePerOffer: the rate is over the runs that offered the item, after 1 / pickTarget of them
-                        const double base = cfg.explorePerOffer
-                            ? static_cast<double>(offers_[key].load(std::memory_order_relaxed)) : games;
-                        if (base * cfg.pickTarget >= 1.0
-                            && picks_[key].load(std::memory_order_relaxed) < cfg.pickTarget * base) {
+                        if (games * cfg.pickTarget >= 1.0
+                            && picks_[key].load(std::memory_order_relaxed) < cfg.pickTarget * games) {
                             under = true;
-                            if (cfg.exploreAmber) g.rootUnder[k] = 1;
+                            g.rootUnder[k] = 1;
                         }
                     }
                 }
@@ -2980,12 +2876,7 @@ namespace sts::azbench {
                 for (auto &x : rtPi) { x = std::exp(x - mx); z += x; }
                 for (auto &x : rtPi) x /= z;
                 double wR = 0;
-                const int b = cfg.maxTargets && mode == 0 ? maxQEdge(root) : -1;
-                if (b >= 0) {   // tree under maxTargets: the root's max-Q edge
-                    for (int i = 0; i < k; ++i) rtW[i] = i == b ? 1.0 : 0.0;
-                } else {   // (tree without an edge with >= maxBackup visits: the visit mix, as addBackedNode)
-                    rootTargetWeights(k, rtLogit.data(), g.probeCnt.data(), rtPi.data(), pick, mode, cfg.qRescale, rtW.data(), wR);
-                }
+                rootTargetWeights(k, rtLogit.data(), g.probeCnt.data(), rtPi.data(), pick, mode, cfg.qRescale, rtW.data(), wR);
                 if (root.dist.size() != static_cast<std::size_t>(kOutcomeClasses))
                     throw std::logic_error("run driver: root without an outcome distribution");
                 for (int c = 0; c < kOutcomeClasses; ++c) dist[c] = wR * root.dist[c];
@@ -3003,12 +2894,6 @@ namespace sts::azbench {
                 for (int i = 0; i < k; ++i) {
                     const int c = g.probeCnt[i];
                     if (c <= 0 || rtW[i] == 0) continue;
-                    if (cfg.maxTargets) {
-                        double eh = 0;
-                        addBackedEdge(g, root.edges[i], rtW[i], dist, hpd, hpf, hpOn ? &eh : nullptr);
-                        ehp += eh;
-                        continue;
-                    }
                     const double a = rtW[i] / c;
                     const std::size_t e = static_cast<std::size_t>(i);
                     for (int j = 0; j < kOutcomeClasses; ++j) dist[j] += a * g.probeDist[e * kOutcomeClasses + j];
@@ -3065,7 +2950,7 @@ namespace sts::azbench {
                 r.pick = pick;
                 r.pickBits = root.edges[pick].bits;
                 r.rootN = root.n;
-                r.searchValue = cfg.maxTargets && root.hasMv ? root.mv : root.n ? root.w / root.n : root.value;
+                r.searchValue = root.n ? root.w / root.n : root.value;
                 r.sigma = sigma;
                 const double inv = 1.0 / std::max(1, root.n);
                 r.searchDist.assign(moveResult.begin(), moveResult.end());
@@ -3154,7 +3039,7 @@ namespace sts::azbench {
                 if (h.floorAt[slot] < 0) {
                     h.floorAt[slot] = g.gc.floorNum;
                     h.netValue[slot] = root.value;
-                    h.searchValue[slot] = static_cast<float>(cfg.maxTargets && root.hasMv ? root.mv : root.w / std::max(1, root.n));
+                    h.searchValue[slot] = static_cast<float>(root.w / std::max(1, root.n));
                     if (root.dist.size() == static_cast<std::size_t>(kOutcomeClasses)) {
                         double ef = 0;
                         for (int k = 0; k < kOutcomeClasses; ++k) ef += (k == 0 ? 57.0 : k) * root.dist[k];
@@ -3245,7 +3130,7 @@ namespace sts::azbench {
                 } else {
                     s.policy.clear();
                 }
-                s.searchValue = static_cast<float>(cfg.maxTargets && root.hasMv ? root.mv : root.n ? root.w / root.n : root.value);
+                s.searchValue = static_cast<float>(root.n ? root.w / root.n : root.value);
                 if (emaOn) {
                     // A chain move's own index; a move outside the chain: the next chain move's (not recorded yet).
                     const int chainMoves = static_cast<int>(g.moveDist.size() / kOutcomeClasses);
@@ -3256,33 +3141,11 @@ namespace sts::azbench {
                 ++wk.st.samplesPending;
                 pending_.fetch_add(1, std::memory_order_relaxed);
             }
-            if (!root.combat && cfg.exploreC > 0 && !g.rootKeys.empty()) {
-                const double games = static_cast<double>(exploreGames());
-                const bool warm = games * cfg.pickTarget >= 1.0;
-                int worst = -1;
-                double worstRate = cfg.pickTarget;
-                for (int k = 0; k < static_cast<int>(g.rootKeys.size()) && k < static_cast<int>(root.edges.size()); ++k) {
-                    const int key = g.rootKeys[k];
-                    if (key < 0) continue;
-                    const double rate = picks_[key].load(std::memory_order_relaxed) / games;
-                    if (rate < worstRate) { worstRate = rate; worst = k; }
-                }
-                if (warm && worst >= 0 && worst != pick
-                    && U(wk.rng) < std::min(1.0, cfg.exploreC * (1.0 - worstRate / cfg.pickTarget))) {
-                    pick = worst;
-                    ++wk.st.forcedPicks;
-                }
-                if (pick < static_cast<int>(g.rootKeys.size()) && g.rootKeys[pick] >= 0)
-                    picks_[g.rootKeys[pick]].fetch_add(1, std::memory_order_relaxed);
-            }
             if (!root.combat && cfg.exploreAmber && !g.rootKeys.empty()) {
                 const int k = std::min(static_cast<int>(g.rootKeys.size()), static_cast<int>(root.edges.size()));
-                // Gap in policy logits (the net's prior logits) below the search's pick, at least 1e-9;
-                // exploreGapSearch: in the search's root score (Gumbel + logit + sigma(completed Q)) instead.
+                // Gap in policy logits (the net's prior logits) below the search's pick, at least 1e-9.
                 const int searchPick = pick;
-                auto score = [&](int i) {
-                    return cfg.exploreGapSearch ? rootScore(g, root, i, sigma, q) : static_cast<double>(root.edges[i].logit);
-                };
+                auto score = [&](int i) { return static_cast<double>(root.edges[i].logit); };
                 const double top = score(searchPick);
                 auto gap = [&](int i) { return std::max(1e-9, top - score(i)); };
                 std::vector<int> under;
@@ -3637,7 +3500,6 @@ namespace sts::azbench {
             n.value = 0;
             n.n = 0;
             n.w = 0;
-            n.hasMv = false;
         };
 
         // RunConfig::lazyLeafState: the released state of node ni, rebuilt by redoing its step from its parent (which

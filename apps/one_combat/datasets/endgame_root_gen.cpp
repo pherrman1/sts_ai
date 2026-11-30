@@ -35,7 +35,7 @@ namespace {
                             {"haveUsedDiscoveryAction", root.haveUsedDiscoveryAction}}}};
     }
 
-    // Inverse of endgameRootState (exact_combat_solver.cpp has the same decoder).
+    // Inverse of endgameRootState (apps/exact_solver/exact_roots.cpp has the same decoder).
     BattleContext endgameRootRestore(const nlohmann::json &j) {
         const std::string hex = j.at("state");
         std::vector<std::uint8_t> bytes(hex.size() / 2);
