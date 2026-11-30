@@ -383,6 +383,12 @@ set_tests_properties(az_lazy_leaf_state PROPERTIES LABELS "core;smoke")
 add_test(NAME az_lazy_leaf_state_parallel COMMAND $<TARGET_FILE:az-eval-cache-test> --runs 3 --seed-base 1 --fast
          --amber-search --lazy --parallel-nodes 4 --ema 0.9 --ema-hp)
 set_tests_properties(az_lazy_leaf_state_parallel PROPERTIES LABELS "core;smoke")
+add_test(NAME az_leaf_rollout COMMAND $<TARGET_FILE:az-eval-cache-test> --runs 3 --seed-base 1 --fast
+         --utility amber --amber-search --leaf-rollout 0.5)
+set_tests_properties(az_leaf_rollout PROPERTIES LABELS "core;smoke")
+add_test(NAME az_leaf_rollout_parallel COMMAND $<TARGET_FILE:az-eval-cache-test> --runs 3 --seed-base 1 --fast
+         --amber-search --parallel-nodes 4 --ema 0.9 --ema-hp --leaf-rollout 0.5)
+set_tests_properties(az_leaf_rollout_parallel PROPERTIES LABELS "core;smoke")
 add_test(NAME az_run_driver_compact COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
     --test-hp 900 --utility amber --chance-on-reveal --cross-combat --sim-help --max-pending 0 --compact-samples)
 set_tests_properties(az_run_driver_compact PROPERTIES LABELS "core;smoke")

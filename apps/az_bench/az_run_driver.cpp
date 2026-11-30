@@ -22,6 +22,8 @@
 #include "sim/search/OocSemanticAction.h"
 #include "sim/search/RunGoal.h"
 #include "sim/search/SearchRng.h"
+#include "sim/search/SilverRolloutAgent.h"
+#include "sim/search/SilverRolloutCardTable.h"
 
 namespace sts::azbench {
 
@@ -648,6 +650,12 @@ namespace sts::azbench {
         std::array<float, kFloors> resHpf{};   // utility AMBER: E[HP_f] / 255
         std::array<float, kOutcomeClasses> resDist{};   // searchEmaLambda > 0: outcome softmax
         std::vector<float> resHpd;           // searchEmaHp: floor HP softmax [256]
+        // RunConfig::leafRolloutLambda: aux = this flight values a rollout's end state (no node, no path; handled with
+        // its leaf's flight); a leaf's flight: mixSlot = the slot of its end state's flight (-1 = none), or mixFixed
+        // with the end's exact value mixValue (a death or a run end).
+        bool aux = false, mixFixed = false;
+        int mixSlot = -1;
+        double mixValue = 0;
     };
 
     // Ticket of a request: worker << 26 | flight slot << 16 | run (with slot 0 the pre-parallelNodes ticket).
@@ -1301,6 +1309,10 @@ namespace sts::azbench {
             s.exploreNatural += p.exploreNatural; s.exploreNaturalUnplayed += p.exploreNaturalUnplayed;
             s.cacheHits += p.cacheHits;
             s.lazyDrops += p.lazyDrops; s.lazyRebuilds += p.lazyRebuilds;
+            s.leafRollouts += p.leafRollouts; s.leafRolloutDeaths += p.leafRolloutDeaths;
+            s.leafRolloutWins += p.leafRolloutWins; s.leafRolloutCapped += p.leafRolloutCapped;
+            s.leafRolloutActions += p.leafRolloutActions; s.leafRolloutEvals += p.leafRolloutEvals;
+            s.leafRolloutCpu += p.leafRolloutCpu;
             s.auxFights += p.auxFights;
             s.waves += p.waves; s.waveFlights += p.waveFlights; s.simCollisions += p.simCollisions;
             for (int k = 0; k < 2; ++k) {
@@ -1593,6 +1605,8 @@ namespace sts::azbench {
             if (g.nFlights == static_cast<int>(g.fl.size())) g.fl.push_back(std::make_unique<Flight>());
             Flight &f = *g.fl[g.nFlights];
             f.path.clear();
+            f.aux = f.mixFixed = false;
+            f.mixSlot = -1;
             return f;
         };
 
@@ -1714,6 +1728,29 @@ namespace sts::azbench {
             }
             outbox.push_back(static_cast<std::uint32_t>(wi) << (kTicketRunBits + kTicketSlotBits) |
                              static_cast<std::uint32_t>(slot) << kTicketRunBits | static_cast<std::uint32_t>(gi));
+        };
+
+        // RunConfig::leafRolloutLambda: requests a net evaluation of gc, a rollout's end state after a won fight, for
+        // the flight fl (the run's newest, newFlight): encoded as an out-of-combat node would be, never cached.
+        auto requestAux = [&](Run &g, int gi, const GameContext &gc, Flight &fl) -> int {
+            const int slot = g.nFlights++;
+            ++g.waiting;
+            const double t1 = cpuSeconds();
+            const auto acts = oocActions(gc, g.forceKeys);
+            cfg.encodeGame(gc, acts, fl.tokens);
+            if (cfg.enemyTokens) search::amberAppendEncounterTokens(gc, fl.tokens);
+            if (cfg.mergeCards) search::amberMergeCards(fl.tokens);
+            wk.st.encodeCpu += cpuSeconds() - t1;
+            wk.st.encodeCutOoc += fl.tokens.cut;
+            fl.combat = false;
+            fl.maxHp = static_cast<float>(std::max(1, gc.maxHp));
+            fl.floor = gc.floorNum;
+            fl.node = -1;
+            fl.aux = true;
+            fl.hit = false;
+            outbox.push_back(static_cast<std::uint32_t>(wi) << (kTicketRunBits + kTicketSlotBits) |
+                             static_cast<std::uint32_t>(slot) << kTicketRunBits | static_cast<std::uint32_t>(gi));
+            return slot;
         };
 
         const bool emaOn = cfg.searchEmaLambda > 0;
@@ -3724,6 +3761,70 @@ namespace sts::azbench {
         // (parallelNodes only): it reached a node whose evaluation is in flight; nothing changed, it is tried again
         // once that answer is in.
         enum class Sim { BACKED, REQUESTED, COLLIDED };
+        // RunConfig::leafRolloutLambda: plays the new combat leaf ni (its search sample) to the fight's end with
+        // Silver's greedy rollout policy and gives the leaf's flight pf the end's value: exact after a death or a run
+        // end (mixFixed), else a net evaluation of the game state after the won fight (mixSlot). The rollout's
+        // randomness is a hash of the run, its move and the node, so a search does not depend on answer order.
+        constexpr int kLeafRolloutActionCap = 1000;   // as Silver's playouts (#544)
+        const bool rolloutOn = cfg.leafRolloutLambda > 0;
+        auto leafRollout = [&](Run &g, int gi, int ni, Flight &pf) {
+            if (g.nFlights >= kMaxFlights) { ++wk.st.leafRolloutCapped; return; }   // no slot for an end state
+            const double t0 = cpuSeconds();
+            const Node &cn = g.pool[ni];
+            const GameContext &start = cn.outer ? *cn.outer : g.gc;
+            BattleContext bc = *cn.bc;
+            const std::uint64_t seed = mix64(g.seed ^ mix64(0x726f6c6cull + static_cast<std::uint64_t>(g.moves))
+                                             ^ mix64(static_cast<std::uint64_t>(ni) + 0x9e37ull * static_cast<std::uint64_t>(g.spent)));
+            search::seedSearchRng(bc, seed);
+            search::SilverRolloutAgent agent(true, seed, start.act);
+            agent.playTable = search::kSilverRolloutCardTableG6;
+            int steps = 0;
+            while (bc.outcome == Outcome::UNDECIDED && steps < kLeafRolloutActionCap) {
+                Action a;
+                if (bc.inputState == InputState::PLAYER_NORMAL) {
+                    agent.materializeHiddenIntents(bc);
+                    a = agent.chooseBattleCardPlay(bc);
+                } else if (bc.inputState == InputState::CARD_SELECT) {
+                    a = agent.chooseBattleCardSelect(bc);
+                } else {
+                    break;
+                }
+                a.execute(bc);
+                ++steps;
+            }
+            ++wk.st.leafRollouts;
+            wk.st.leafRolloutActions += steps;
+            if (bc.outcome == Outcome::PLAYER_LOSS) {
+                ++wk.st.leafRolloutDeaths;
+                pf.mixFixed = true;
+                pf.mixValue = terminalUtility(false, false, start.floorNum, 0, 1, cfg.hpWeightCombat, cfg, true, g.pool[0].combat);
+            } else if (bc.outcome == Outcome::PLAYER_VICTORY) {
+                ++wk.st.leafRolloutWins;
+                GameContext gc = search::detachedGameCopy(start);
+                std::mt19937_64 r(seed ^ kExitSalt);
+                try { search::sampleNoncombatFuture(gc, r); }
+                catch (const search::OocSearchUnsupported &) { ++wk.st.unsupported; }
+                bc.exitBattle(gc);
+                for (int guard = 0; guard < 64 && gc.outcome == GameOutcome::UNDECIDED; ++guard) {
+                    if (goldToTake(gc)) { execOoc(gc, takeGoldBits); continue; }
+                    if (cfg.simHelp && gc.screenState != ScreenState::BATTLE) {
+                        const auto a = oocActions(gc, g.forceKeys);
+                        if (a.size() == 1) { execOoc(gc, a[0].bits); continue; }
+                    }
+                    break;
+                }
+                if (gc.outcome != GameOutcome::UNDECIDED) {
+                    pf.mixFixed = true;
+                    pf.mixValue = terminalUtility(gc, cfg.hpWeightOoc, cfg, false, g.pool[0].combat);
+                } else if (gc.screenState != ScreenState::BATTLE) {
+                    pf.mixSlot = requestAux(g, gi, gc, newFlight(g));
+                    ++wk.st.leafRolloutEvals;
+                }
+            } else {
+                ++wk.st.leafRolloutCapped;
+            }
+            wk.st.leafRolloutCpu += cpuSeconds() - t0;
+        };
         const bool parallel = cfg.parallelNodes > 0;
         std::vector<PathStep> simPath;
         auto simulate = [&](Run &g, int gi, int forced) -> Sim {
@@ -3745,6 +3846,9 @@ namespace sts::azbench {
                         for (const auto &p : f.path)
                             if (p.edge >= 0) ++g.pool[p.node].edges[p.edge].vn;
                     request(g, gi, child, f);
+                    // The fight's game state must be known: the leaf's outer state (crossCombat) or the real fight's
+                    // (a combat root); a fight-start leaf under an out-of-combat root without crossCombat keeps its net value.
+                    if (rolloutOn && cn.combat && !g.savescum && (cn.outer || g.pool[0].combat)) leafRollout(g, gi, child, f);
                     return Sim::REQUESTED;
                 }
                 if (cn.terminal || cn.boundary || cn.edges.empty()) {
@@ -3827,6 +3931,7 @@ namespace sts::azbench {
                 const int flights = g.nFlights;
                 for (int slot = 0; slot < flights; ++slot) {
                     Flight &fl = *g.fl[slot];
+                    if (fl.aux) continue;   // RunConfig::leafRolloutLambda: valued with its leaf's flight below
                     Node &n = g.pool[fl.node];
                     const double H = usesAmberH(cfg.utility)
                                          ? amberH(fl.floor, fl.resHpf.data())
@@ -3838,6 +3943,22 @@ namespace sts::azbench {
                     } else {
                         const double w = fl.combat ? cfg.hpWeightCombat : cfg.hpWeightOoc;
                         n.value = static_cast<float>((std::clamp<double>(fl.resF, 0.0, 1.0) + w * H) / (1.0 + w));
+                    }
+                    if (fl.mixFixed || fl.mixSlot >= 0) {   // RunConfig::leafRolloutLambda
+                        double end = fl.mixValue;
+                        if (!fl.mixFixed) {
+                            const Flight &af = *g.fl[fl.mixSlot];
+                            const double aH = usesAmberH(cfg.utility)
+                                                  ? amberH(af.floor, af.resHpf.data())
+                                                  : std::clamp(static_cast<double>(af.resEhp) / af.maxHp, 0.0, 1.0);
+                            if (isAmber2(cfg.utility)) {
+                                end = amber2Value(cfg.utility == Utility::AMBER2_ROOT ? g.pool[0].combat : false, af.resF, af.resDist[0], aH);
+                            } else {
+                                end = (std::clamp<double>(af.resF, 0.0, 1.0) + cfg.hpWeightOoc * aH) / (1.0 + cfg.hpWeightOoc);
+                            }
+                        }
+                        const double L = cfg.leafRolloutLambda;
+                        n.value = static_cast<float>((1.0 - L) * n.value + L * end);
                     }
                     for (std::size_t k = 0; k < n.edges.size() && k < fl.resLogits.size(); ++k) n.edges[k].logit = fl.resLogits[k];
                     if (emaOn) n.dist.assign(fl.resDist.begin(), fl.resDist.end());

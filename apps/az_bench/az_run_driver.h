@@ -497,6 +497,15 @@ namespace sts::azbench {
         // node. Applies under Amber's search rules (chanceOnReveal / crossCombat / simHelp) and not under savescum;
         // the root keeps its state.
         bool lazyLeafState = false;
+        // Rollout leaf mix (2026-11-29, default 0 = off; a deviation from Amber Eye, whose leaves are the net's alone;
+        // Philipp chose the offline probe 2026-11-29): every new combat leaf of the search (not the root, not under
+        // savescum, not a fight-start leaf under an out-of-combat root without crossCombat: its fight's game state is unknown) is also played to the fight's end by Silver's greedy rollout policy (SilverRolloutAgent, ADR-0040
+        // card table, at most kLeafRolloutActionCap actions) on the leaf's own search sample. Its value becomes
+        // (1 - L) * V_net(leaf) + L * V_end, with V_end the exact terminal utility after a death or a run end, else
+        // the net's value of the game state after the won fight (rewards screen; one extra net evaluation, not
+        // cached). A capped rollout (fight unresolved) leaves the net value alone. Only the backed-up value changes;
+        // the leaf's outcome / HP distributions (search targets) stay the net's.
+        double leafRolloutLambda = 0;
         // Compact sample storage (2026-11-18, default off; Amber Eye: "we can still store the data efficiently by
         // keeping a common dictionary of tokens which are referenced by index in replay buffer states. Most tokens,
         // especially cards and relics, are shared between many different states"): a kept sample does not copy its
@@ -866,6 +875,11 @@ namespace sts::azbench {
         std::int64_t exploreAttempts = 0, exploreCZero = 0, exploreCInf = 0, exploreNatural = 0, exploreNaturalUnplayed = 0;
         std::int64_t cacheHits = 0;           // leaves answered by the evaluation cache (not counted in evals)
         std::int64_t lazyDrops = 0, lazyRebuilds = 0;   // RunConfig::lazyLeafState: node states released / rebuilt
+        // RunConfig::leafRolloutLambda: rollouts played, of those ended in a death / a won fight / the action cap,
+        // their actions, the extra net evaluations of won-fight end states, and the rollouts' CPU seconds.
+        std::int64_t leafRollouts = 0, leafRolloutDeaths = 0, leafRolloutWins = 0, leafRolloutCapped = 0;
+        std::int64_t leafRolloutActions = 0, leafRolloutEvals = 0;
+        double leafRolloutCpu = 0;
         std::int64_t auxFights = 0;           // RunConfig::auxFights: fight starts stored with samples
         // parallelNodes: waves started and the evaluations in them (waveFlights / waves = evaluations in flight per
         // run and wave), and simulations that had to wait for a node whose evaluation was in flight.
