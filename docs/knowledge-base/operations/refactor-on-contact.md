@@ -1,6 +1,6 @@
 # Refactor-on-contact candidates
 
-Last verified: 2026-09-24 (Searcher2 entries removed with Searcher2, ADR-0020); 2026-09-07.
+Last verified: 2026-11-30 (file locations after the move-only split of `apps/one_combat.cpp`); 2026-09-24 (Searcher2 entries removed with Searcher2, ADR-0020); 2026-09-07.
 
 These are cleanup opportunities that were **deliberately deferred** during the
 2026-08-08 surgical refactor pass. Each has a specific trigger condition: when
@@ -19,7 +19,7 @@ exceeds the benefit.
 **What to consider:**
 - `runFullRun` is the older path used by the retained `run` mode; it uses the
   `ScumSearchAgent2` heuristic OOC stack.
-- `runFullRunOOC` (line ~2582) is the current path used by `bestbench` and all
+- `runFullRunOOC` (`apps/one_combat/run_driver.cpp`) is the current path used by `bestbench` and all
   active experiments; it uses the native-OOC + gate-stack OOC policy.
 - If a future change modifies both, consider whether one can become a thin
   wrapper around the other (e.g., `runFullRun` delegating to `runFullRunOOC`
@@ -29,14 +29,15 @@ exceeds the benefit.
 project-fair) and different OOC stacks. They're intentionally separate, and
 consolidating them risks subtly changing historical benchmark semantics.
 
-**Evidence:** `apps/one_combat.cpp`; decision log `2026-08-08-surgical-refactor.md`.
+**Evidence:** `apps/one_combat.cpp::runFullRun`, `apps/one_combat/run_driver.cpp::runFullRunOOC`,
+`apps/one_combat/bestbench.cpp::bestBench`; decision log `2026-08-08-surgical-refactor.md`.
 
 ---
 
 ## Model-loading helpers in `main()`
 
 **Trigger:** any future change that adds a new model artifact or modifies the
-model-loading sequence in `apps/one_combat.cpp::main` (~L9208–L9965).
+model-loading sequence in `apps/one_combat.cpp::main`.
 
 **What to consider:**
 - Each model load follows the same pattern: `getenv`, conditional `load()`,

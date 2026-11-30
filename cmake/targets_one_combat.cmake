@@ -17,6 +17,12 @@ add_executable(test_ooc_public_futures apps/test_ooc_public_futures.cpp
 target_include_directories(test_ooc_public_futures PRIVATE include json/include apps)
 
 add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
+    apps/one_combat/training_provenance.cpp
+    apps/one_combat/bestbench.cpp
+    apps/one_combat/ooc_counterfactual.cpp
+    apps/one_combat/act_fight_probe.cpp
+    apps/one_combat/strategic_gate.cpp
+    apps/one_combat/card_cf_maps.cpp
     apps/one_combat/ooc_leaf_capture.cpp
     apps/one_combat/ooc_leaf_capture_sink.cpp
     apps/one_combat/screen_leaf_snapshot.cpp
