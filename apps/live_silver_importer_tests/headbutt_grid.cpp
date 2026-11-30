@@ -234,8 +234,6 @@ void runHeadbuttGridChecks() {
         else if(darkling) pending.push_back(json{{"kind","MONSTER_SET_MOVE"},{"move",4},{"slot",0}});
         else if(!guardian) pending.push_back(json{{"kind","MONSTER_REDUCE_PLATED_ARMOR"},{"amount",1},{"slot",0}});
         combat["pendingActionQueue"]=pending;
-        if(plateRemoved) {
-        }
         if(lethal) {
             if(target.curHp!=0 || !target.isDeadOrEscaped())
                 throw std::runtime_error("lethal Byrd fixture did not kill the Byrd");

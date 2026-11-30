@@ -465,17 +465,17 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                          int fullSims, int fastSims, double fullProb, int fullCandidates, int fastCandidates,
                          double hpWeightCombat, double hpWeightOoc, double keepFull, double keepFast,
                          std::uint64_t searchSeed, int maxFightMoves, int testMaxHp, std::int64_t maxPending,
-                         double exploreC, double pickTarget, double cVisit, double cScale, bool fastNoise,
-                         bool qRescale, int utility, bool keylessHp, bool evalCache, int evalCacheCap, bool mergeCards,
+                         double pickTarget, double cVisit, double cScale, bool fastNoise,
+                         bool qRescale, int utility, bool evalCache, int evalCacheCap, bool mergeCards,
                          bool chanceOnReveal, bool crossCombat, bool simHelp,
                          bool exploreAmber, double exploreT, double searchEmaLambda, bool searchEmaFullOnly,
                          bool forceKeys, std::vector<std::vector<double>> heartArms, int heartReps,
-                         bool savescum, bool compactSamples, double heartLogRate, bool forceRewards, bool explorePerOffer,
-                         bool exploreGapSearch, bool exploreDeckOnly, bool forcePotions, bool oocCanon,
+                         bool savescum, bool compactSamples, double heartLogRate, bool forceRewards,
+                         bool forcePotions, bool oocCanon,
                          int parallelNodes, bool rngFix, bool searchEmaHp, bool exploreCleanKeys, bool auxFights,
                          bool enemyTokens, const std::vector<GameStateHandle> &probeRoots, bool probeNoise,
                          double captureRate, bool stallLog, bool consequences, bool deathLog,
-                         double wideningC, double wideningAlpha, int rootTarget, int maxBackup, bool maxTargets,
+                         double wideningC, double wideningAlpha, int rootTarget,
                          bool evalCacheGen, bool lazyLeafState, const std::vector<GameStateHandle> &fightRoots,
                          bool probeOnePerEdge, int fightDumpCopies, double leafRolloutLambda) {
                  azbench::RunConfig c;
@@ -490,9 +490,6 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                  c.stallLog = stallLog;
                  c.deathLog = deathLog;
                  c.rootTarget = rootTarget;
-                 if (maxBackup < 0) throw std::invalid_argument("max_backup: want >= 0");
-                 c.maxBackup = maxBackup;
-                 c.maxTargets = maxTargets;
                  for (const auto &h : probeRoots) c.probeRoots.push_back(h.gc);
                  c.probeNoise = probeNoise;
                  c.captureRate = captureRate;
@@ -507,7 +504,6 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                  }
                  c.heartReps = heartReps;
                  c.utility = static_cast<azbench::Utility>(utility);
-                 c.keylessHp = keylessHp;
                  c.workers = workers;
                  c.gamesPerWorker = games;
                  c.seedBase = seedBase;
@@ -526,7 +522,6 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                  c.maxMovesPerFight = maxFightMoves;
                  c.testMaxHp = testMaxHp;
                  c.maxPendingSamples = maxPending;
-                 c.exploreC = exploreC;
                  c.pickTarget = pickTarget;
                  c.evalCache = evalCache;
                  c.evalCacheCap = evalCacheCap;
@@ -553,9 +548,6 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
                  c.parallelNodes = parallelNodes;
                  c.rngFix = rngFix;
                  c.searchEmaHp = searchEmaHp;
-                 c.explorePerOffer = explorePerOffer;
-                 c.exploreGapSearch = exploreGapSearch;
-                 c.exploreDeckOnly = exploreDeckOnly;
                  c.exploreCleanKeys = exploreCleanKeys;
                  c.auxFights = auxFights;
                  c.enemyTokens = enemyTokens;
@@ -570,9 +562,9 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
              py::arg("hp_weight_combat") = 1.0, py::arg("hp_weight_ooc") = 1.0, py::arg("keep_full") = 1.0,
              py::arg("keep_fast") = 0.0, py::arg("search_seed") = 0, py::arg("max_fight_moves") = 400,
              py::arg("test_max_hp") = 0, py::arg("max_pending") = 300000,
-             py::arg("explore_c") = 0.0, py::arg("pick_target") = 0.01, py::arg("c_visit") = 50.0,
+             py::arg("pick_target") = 0.01, py::arg("c_visit") = 50.0,
              py::arg("c_scale") = 1.0, py::arg("fast_noise") = true, py::arg("q_rescale") = false,
-             py::arg("utility") = 0, py::arg("keyless_hp") = false,
+             py::arg("utility") = 0,
              py::arg("eval_cache") = false, py::arg("eval_cache_cap") = 1024, py::arg("merge_cards") = false,
              py::arg("chance_on_reveal") = false, py::arg("cross_combat") = false, py::arg("sim_help") = false,
              py::arg("explore_amber") = false, py::arg("explore_temp") = 4.0,
@@ -580,8 +572,7 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
              py::arg("force_keys") = false, py::arg("heart_arms") = std::vector<std::vector<double>>{},
              py::arg("heart_reps") = 1, py::arg("savescum") = false,
              py::arg("compact_samples") = false, py::arg("heart_log_rate") = 0.0,
-             py::arg("force_rewards") = false, py::arg("explore_per_offer") = false,
-             py::arg("explore_gap_search") = false, py::arg("explore_deck_only") = false,
+             py::arg("force_rewards") = false,
              py::arg("force_potions") = false, py::arg("ooc_canon") = false, py::arg("parallel_nodes") = 0,
              py::arg("rng_fix") = false,
              py::arg("search_ema_hp") = false, py::arg("explore_clean_keys") = false,
@@ -590,7 +581,7 @@ PYBIND11_MODULE(AZ_BENCH_MODULE_NAME, m) {
              py::arg("probe_noise") = false, py::arg("capture_rate") = 0.0, py::arg("stall_log") = false,
              py::arg("consequences") = false, py::arg("death_log") = false,
              py::arg("widening_c") = 3.7028, py::arg("widening_alpha") = 0.52389,
-             py::arg("root_target") = 0, py::arg("max_backup") = 0, py::arg("max_targets") = false,
+             py::arg("root_target") = 0,
              py::arg("eval_cache_gen") = false, py::arg("lazy_leaf_state") = false,
              py::arg("fight_roots") = std::vector<GameStateHandle>{}, py::arg("probe_one_per_edge") = false, py::arg("fight_dump_copies") = 0,
              py::arg("leaf_rollout_lambda") = 0.0)

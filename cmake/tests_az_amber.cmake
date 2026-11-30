@@ -59,22 +59,9 @@ set_tests_properties(az_run_driver_aux_fights_compact PROPERTIES LABELS "core;sm
 add_test(NAME az_run_driver_enemy_tokens COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
          --seed-base 1 --seconds 300 --enemy-tokens --aux-fights --compact-samples)
 set_tests_properties(az_run_driver_enemy_tokens PROPERTIES LABELS "core;smoke")
-add_test(NAME az_run_driver_explore COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 24 --fast
-         --seed-base 1 --seconds 300 --explore-c 0.5 --pick-target 0.2 --test-hp 300)
-set_tests_properties(az_run_driver_explore PROPERTIES LABELS "core;smoke")
 add_test(NAME az_run_driver_explore_amber COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 24 --fast
          --seed-base 1 --seconds 300 --explore-amber --pick-target 0.2 --test-hp 300)
 set_tests_properties(az_run_driver_explore_amber PROPERTIES LABELS "core;smoke")
-# --explore-per-offer (2026-11-19): the pick-rate target counts the runs that offered the item; exploration still acts
-add_test(NAME az_run_driver_explore_per_offer COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 24 --fast
-         --seed-base 1 --seconds 300 --explore-amber --explore-per-offer --pick-target 0.5 --test-hp 300)
-set_tests_properties(az_run_driver_explore_per_offer PROPERTIES LABELS "core;smoke")
-# --explore-gap-search / --explore-deck-only (2026-11-19, default off): gap in the search's root score; cards, relics
-# and potions only (the driver checks the per-class counters partition the totals and that no option is tried)
-add_test(NAME az_run_driver_explore_variants COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 24 --fast
-         --seed-base 1 --seconds 300 --explore-amber --explore-per-offer --explore-gap-search --explore-deck-only
-         --pick-target 0.5 --test-hp 300)
-set_tests_properties(az_run_driver_explore_variants PROPERTIES LABELS "core;smoke")
 # --explore-clean-keys (2026-11-21, default off): pick-rate items without shop slot / price / affordability
 add_test(NAME az_run_driver_explore_clean_keys COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 24 --fast
          --seed-base 1 --seconds 300 --explore-amber --explore-clean-keys --pick-target 0.2 --test-hp 300)
@@ -125,7 +112,7 @@ set_tests_properties(az_run_driver_parallel_nodes PROPERTIES LABELS "core;smoke"
 # Packed tokens (only live tokens to the GPU) carry the same rows as the [R][T] layout.
 add_test(NAME az_pack_packed_tokens COMMAND $<TARGET_FILE:az-pack-test>)
 set_tests_properties(az_pack_packed_tokens PROPERTIES LABELS "core;smoke")
-# Utility AMBER (Amber Eye's H from a per-floor HP head) and the keyless act 3 victory fix (2026-11-17, default off):
+# Utility AMBER (Amber Eye's H from a per-floor HP head; a keyless act 3 victory keeps its HP, 2026-11-17):
 # the formula / terminal / label unit test, and driver runs whose per-floor labels are checked (--test-hp 300 reaches
 # late floors).
 add_test(NAME az_utility_test COMMAND $<TARGET_FILE:az-utility-test>)
@@ -136,9 +123,6 @@ set_tests_properties(az_explore_amber_test PROPERTIES LABELS "core;smoke")
 add_test(NAME az_run_driver_amber COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 12 --fast
          --seed-base 1 --seconds 300 --utility amber --test-hp 300)
 set_tests_properties(az_run_driver_amber PROPERTIES LABELS "core;smoke")
-add_test(NAME az_run_driver_keyless COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
-         --seed-base 1 --seconds 300 --keyless-hp)
-set_tests_properties(az_run_driver_keyless PROPERTIES LABELS "core;smoke")
 # Search flags (no Gumbel noise on fast moves, Gumbel MuZero completed-Q rescale): the transform's arithmetic, and
 # full runs with both flags on give valid samples.
 # Amber Eye search rules (--chance-on-reveal, --cross-combat, --sim-help; 2026-11-17): each alone and together, with

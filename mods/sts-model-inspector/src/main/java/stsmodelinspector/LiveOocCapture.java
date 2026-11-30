@@ -419,7 +419,7 @@ final class LiveOocCapture {
                         ? null : n.room.getMapSymbol()), "edges", edges));
             }
         // TheEnding.generateMap has five 7-node rows; the native importer
-        // checks them against its fixed Act 4 map (STS_IMPORTER_ACT4_MAP_FIX).
+        // checks them against its fixed Act 4 map.
         if (nodes.size() != (AbstractDungeon.actNum == 4 ? 35 : 105))
             unsupported(p, "VISIBLE_MAP_UNREPRESENTABLE:ACT_" + AbstractDungeon.actNum);
         p.put("map", object("x", AbstractDungeon.currMapNode.x, "y", AbstractDungeon.currMapNode.y,

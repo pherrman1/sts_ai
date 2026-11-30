@@ -171,7 +171,7 @@ namespace sts::azbench {
     // logged runs. 0 when natural >= need; +infinity when even always picking it falls short. Bisection on log c.
     double amberExploreC(const AmberGapHist &h, double need, double T);
 
-    // Pick-rate item of a root action (exploreC / exploreAmber): a hash of the action type and its source token (a
+    // Pick-rate item of a root action (exploreAmber): a hash of the action type and its source token (a
     // CARD or an OPTION token of amberEncodeGame); the driver keeps its low bits as the item's bucket.
     //   clean false (the first rule, 2026-11-17): the token's ids[0], ids[1] and, for an OPTION, its features 12-51.
     //     Those hold the kind one-hot but also the index within the group (30), legal (31), price (32), affordable
@@ -399,31 +399,11 @@ namespace sts::azbench {
         // Chance-node double progressive widening (Silver's constants, az_driver.h): a chance edge with n visits (plus
         // in-flight ones) samples a new outcome while it has fewer than ceil(wideningC * (n + 1)^wideningAlpha);
         // otherwise it revisits outcome visits % size. With the defaults a chance edge keeps resampling until ~17
-        // visits. RunDriver(widening_c=, widening_alpha=) / selfplay.py --widening-c / --widening-alpha (2026-11-25).
+        // visits. RunDriver(widening_c=, widening_alpha=) (2026-11-25; selfplay.py's --widening-c / --widening-alpha
+        // were removed 2026-11-30, §863 negative).
         double wideningC = 3.7028, wideningAlpha = 0.52389;
-        // Max backup (2026-11-25, Philipp's request; a deliberate deviation from Amber Eye / mctx, which average): 0 =
-        // off (mean backup, every edge's Q = w / n). M >= 1: an edge's Q is its child's backed value (a chance edge:
-        // the visit-weighted mean of its outcome children's backed values, an expectation) and a node's backed value
-        // is the max of its edges' Q over edges with >= M visits (none: the node's mean w / n). Selection, the root's
-        // completed Q and the policy target read these Q; the node means w / n (searchValue, value targets) and the
-        // leaf-distribution sums stay mean backups. Same rule as Silver's STS_SILVER_MAX_BACKUP (§762).
-        // RunDriver(max_backup=) / selfplay.py --max-backup M.
-        int maxBackup = 0;
-        // Max-backed search targets (2026-11-25, owner's request; needs maxBackup > 0 and searchEmaLambda > 0): the
-        // search result D (outcome distribution, floor HP distribution, per-floor HP, expected HP) and the scalar
-        // Sample::searchValue are read from the max-backed tree instead of the mean leaves. A node's backed D is its
-        // max-Q edge's (over edges with >= maxBackup visits, first on ties), a chance edge's the outcome-visit-
-        // weighted mixture of its outcome children, a leaf's its own evaluation; a node with visited edges but none
-        // with enough visits mixes its evaluation and its edges' backed D by visits (1 and n_e). At the root: rootTarget
-        // 0 (tree) = the max-Q edge's D, 1 (policy) / 2 (pick) = rootTargetWeights over the edges' backed D. Computed
-        // at move end by recursion over the finished tree. RunDriver(max_targets=) / selfplay.py --max-targets.
-        bool maxTargets = false;
         double hpWeightCombat = 1.0, hpWeightOoc = 1.0;   // U = F + w H (Amber's first utility: both 1)
         Utility utility = Utility::FLOOR_HP;   // H (see Utility); AMBER needs per-floor HP results in submit
-        // FLOOR_HP only (2026-11-17, default off): a keyless act 3 victory (the run ends after the act 3 boss without
-        // the three keys, no win) keeps H = HP / max HP as a terminal and HP as its floor's hp_end label, instead of
-        // H = 0 like a death (which made beating the boss worth about as much as dying to it). AMBER always does.
-        bool keylessHp = false;
         int maxMovesPerFight = 400;     // a fight past this many decisions counts as lost (stall guard)
         double keepFull = 1.0;          // keep probability of a full-search move as a sample (policy + value)
         double keepFast = 0.0;          // ... of a fast-search move (value only)
@@ -434,14 +414,12 @@ namespace sts::azbench {
         std::uint64_t searchSeed = 0;   // search / Gumbel / resampling RNG
         int testMaxHp = 0;              // tests only: > 0 sets max / current HP at the run's start (reach late floors)
         std::vector<RelicId> testRelics;   // tests only: relics obtained at the run's start (az_run_driver_fight_start_end)
-        // Pick-rate exploration (from Amber Eye; 2026-11-17, default off): an out-of-combat item (CHOOSE_CARD / CHOOSE_OPTION source token: card reward, event /
-        // Neow option, relic, shop item) picked in fewer than pickTarget of all runs so far is under target. A root
-        // offering one gets a full search, and with probability min(1, exploreC * (1 - rate / pickTarget)) the most
-        // under-target item is played instead of the search's choice (the sample keeps the search policy). Rates are over
-        // the runs finished in this process, after a warm-up of 1 / pickTarget runs.
-        double exploreC = 0;
+        // Pick-rate target of exploreAmber: an out-of-combat item (CHOOSE_CARD / CHOOSE_OPTION source token: card reward,
+        // event / Neow option, relic, shop item) picked in fewer than pickTarget of the runs finished in this process is
+        // under target, after a warm-up of 1 / pickTarget runs. (The first pick-rate rule, exploreC, was removed
+        // 2026-11-30: never benched, superseded by exploreAmber.)
         double pickTarget = 0.01;
-        // Amber Eye exploration (2026-11-17, default off; not with exploreC): the same items, rate = share of finished
+        // Amber Eye exploration (2026-11-17, default off): out-of-combat items, rate = share of finished
         // runs in which the item was played (once per run), under target below pickTarget (same warm-up). A root
         // offering an under-target item gets a full search in which every under-target item is a candidate on top of
         // the usual ones and survives every halving. After the search, the under-target items other than the pick are
@@ -452,25 +430,13 @@ namespace sts::azbench {
         // sample keeps the search policy; the run's labels follow the move played.
         bool exploreAmber = false;
         double exploreT = 4.0;
-        // exploreAmber variant (2026-11-19, default off; a deviation from Amber Eye's text, Philipp): the pick-rate target
-        // counts the runs in which the item was OFFERED, not all runs. An item is under target when it was played in fewer
-        // than pickTarget of the finished runs that offered it (after 1 / pickTarget such runs), and c solves the same
-        // bisection with need = pickTarget * offered runs, so c stays finite. Without it an item offered in fewer than
-        // pickTarget of all runs can never reach the target, gets c = infinity and is forced at every offer.
-        bool explorePerOffer = false;
-        // exploreAmber variants (2026-11-19, default off; deviations from our reading of Amber Eye's text, Philipp
-        // decides per run). exploreGapSearch: the gap m of an item is taken in the search's final root score
-        // (Gumbel + logit + sigma(completed Q)) below the search's pick, instead of in the net's prior logits.
-        // exploreDeckOnly: only acquisitions (card rewards / shop cards, reward / shop / boss relics, reward / shop
-        // potions) are pick-rate items; deck edits (remove / upgrade / transform), event, campfire, Neow and other
-        // choices are never forced nor tracked.
-        bool exploreGapSearch = false;
-        bool exploreDeckOnly = false;
-        // exploreC / exploreAmber (2026-11-21, default off = the first rule): a pick-rate item is what the choice is
+        // (The exploreAmber variants explorePerOffer, exploreGapSearch and exploreDeckOnly were removed 2026-11-30:
+        // §830 / §831, never adopted. The explore state still records the per-item offered-run counts, offers_.)
+        // With exploreAmber (2026-11-21, default off = the first rule): a pick-rate item is what the choice is
         // (exploreItemHash clean), without the shop slot, price and affordability that made nearly every shop offer
         // an item of its own. Amber Eye sets its target per choice ("card picks, event choices, Neow bonuses, and
         // relics"); with the first rule and a target over all runs such fragments had c = infinity (forced at every
-        // offer: 9.3 forced picks per run, 2026-11-19), with explorePerOffer they never pass the warm-up.
+        // offer: 9.3 forced picks per run, 2026-11-19).
         bool exploreCleanKeys = false;
         // Per-run evaluation cache (2026-11-17, default off): a leaf whose encoded net input (live tokens and legal
         // actions) equals one this run already had evaluated with the current weights (setWeightsVersion) takes
@@ -1101,7 +1067,7 @@ namespace sts::azbench {
         std::atomic<std::int64_t> pending_{0};   // samples of unfinished runs, all workers
         static constexpr int kPickBuckets = 1 << 16;
         std::unique_ptr<std::atomic<std::uint32_t>[]> picks_;
-        std::unique_ptr<std::atomic<std::uint32_t>[]> offers_;   // explorePerOffer: finished runs that offered the item
+        std::unique_ptr<std::atomic<std::uint32_t>[]> offers_;   // finished runs that offered the item (explore state)
         struct ExploreItem { AmberGapHist hist; double c = 0; std::int64_t stamp = -1; };
         std::mutex exploreM_;                              // exploreItems_ (exploreAmber)
         std::unordered_map<int, ExploreItem> exploreItems_;   // item bucket -> gap log and its c (exploreAmber)
