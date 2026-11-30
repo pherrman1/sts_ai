@@ -568,7 +568,7 @@ OocMctsDependencies defaultOocMctsDependencies() {
     dependencies.continuationStep = [](GameContext &gc, PathHistory &, std::mt19937_64 &) {
         ScumSearchAgent2 agent;
         agent.simulationCountBase = 10000;
-        runFullRunOocPolicyStep(gc, agent, false, true);
+        runFullRunOocPolicyStep(gc, agent, true);
     };
     if (one_combat::heart1::enabled()) {
         dependencies.heart1PolicyLogits = [](const GameContext &gc, const std::vector<GameAction> &actions,

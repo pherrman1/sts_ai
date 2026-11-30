@@ -332,7 +332,7 @@ CombatEvalSeedResult runCombatEvalGenSeed(std::uint64_t seed, int sims, int asc,
                 if (!search::heartKeyAction(gc, g_collectKeys) && one_combat::heart1::enabled()
                         && !one_combat::liveOocMctsEnabled() && one_combat::heart1::policyStep(gc)) {
                 } else {
-                    runFullRunOocPolicyStep(gc, agent, false, true);
+                    runFullRunOocPolicyStep(gc, agent, true);
                 }
             } else {
                 vwinRefreshRunPolicyStep(*vwin, gc, path, agent);
@@ -408,7 +408,7 @@ int oocPolicyParitySelfTest(std::uint64_t seed, int sims, int asc) {
     };
 
     const auto normal = traceRun([&] {
-        return runFullRunOOC(seed, sims, asc, false, true, false);
+        return runFullRunOOC(seed, sims, asc, true, false);
     });
     WholeCombatTeacher parityTeacher{"ooc-policy-parity", nlohmann::json::object()};
     const auto captured = traceRun([&] {

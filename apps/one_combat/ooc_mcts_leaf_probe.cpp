@@ -217,7 +217,7 @@ int oocLeafStabilityProbe(std::uint64_t seed, int ascension, const std::string &
         } restore{previousPolicy, previousPath};
         leafStabilityMode = &mode;
         try {
-            (void)runFullRunOOC(seed, 10000, ascension, false, true);
+            (void)runFullRunOOC(seed, 10000, ascension, true);
             report = stabilityReport("INVALID", "run_ended_before_scheduled_roots");
         } catch (const LeafStabilityComplete &completed) { report = completed.report; }
         catch (const std::exception &error) { report = stabilityReport("INVALID", error.what()); }
@@ -256,7 +256,7 @@ int oocLeafReplayProbe(std::uint64_t seed, int ascension) {
         leafReplayMode = &mode;
         try {
             // Direct call: no bestbench/OpenMP team, no root action after probe.
-            (void)runFullRunOOC(seed, 10000, ascension, false, true);
+            (void)runFullRunOOC(seed, 10000, ascension, true);
             report = replayReport("NOT_REACHED", "run_ended_before_scheduled_root_leaf");
         } catch (const LeafReplayComplete &completed) { report = completed.report; }
     } catch (const std::exception &error) {

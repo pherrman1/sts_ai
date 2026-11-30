@@ -702,7 +702,7 @@ SeedResult runSynthSeed(std::uint64_t seed, int sims, int asc, const std::string
                 }
                 ++recorder.fightIdx;
             } else if (chain) {
-                realOocChainStep(gc, agent, deployedRestV(), /*shopV=*/true, path, seed, chainIndex++, chainMetrics);
+                realOocChainStep(gc, agent, /*shopV=*/true, path, seed, chainIndex++, chainMetrics);
             } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
                 search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
             } else if (gc.screenState == ScreenState::REWARDS) {

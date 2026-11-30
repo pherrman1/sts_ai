@@ -125,7 +125,7 @@ void oocMctsAdapterSelfTest() {
             auto oracle = detachedCopy(original), advisor = detachedCopy(original);
             ScumSearchAgent2 agent;
             agent.rng.seed(0);
-            runFullRunOocPolicyStep(oracle, agent, false, true);
+            runFullRunOocPolicyStep(oracle, agent, true);
             advisorStep(advisor);
             require(test::oocStateFingerprint(oracle) == test::oocStateFingerprint(advisor), reason);
         };
@@ -973,7 +973,7 @@ void oocMctsAdapterSelfTest() {
 
         auto fallbackShop = detachedCopy(fixture);
         search::ScumSearchAgent2 fallbackAgent;
-        runFullRunOocPolicyStep(fallbackShop, fallbackAgent, false, true);
+        runFullRunOocPolicyStep(fallbackShop, fallbackAgent, true);
         require(!fallbackShop.relics.has(RelicId::PRISMATIC_SHARD),
             "full-run OOC shop fallback bought Prismatic Shard");
     }
@@ -2126,7 +2126,7 @@ void oocMctsAdapterSelfTest() {
         auto completed=detachedCopy(pendingGold);
         ScumSearchAgent2 oracleAgent;
         for (int step=0;step<16 && completed.screenState!=ScreenState::MAP_SCREEN;++step)
-            runFullRunOocPolicyStep(completed,oracleAgent,false,true);
+            runFullRunOocPolicyStep(completed,oracleAgent,true);
         require(completed.screenState==ScreenState::MAP_SCREEN && completed.gold==pendingGold.gold,
             "pending gold oracle reaches checkpoint after collection");
         OocGameContextModel projected(pendingGold,path,{}, {true});
@@ -2162,7 +2162,7 @@ void oocMctsAdapterSelfTest() {
         const auto previousPath=t_curPath; t_curPath=&completedPath;
         ScumSearchAgent2 oracleAgent;
         for (int step=0;step<64 && completed.screenState!=ScreenState::MAP_SCREEN;++step) {
-            runFullRunOocPolicyStep(completed,oracleAgent,false,true); completedPath.update(completed);
+            runFullRunOocPolicyStep(completed,oracleAgent,true); completedPath.update(completed);
         }
         require(completed.screenState==ScreenState::MAP_SCREEN,"pending screen oracle reaches checkpoint");
         const double expectedValue=vStateWinNative(completed); t_curPath=previousPath;
@@ -2672,7 +2672,7 @@ void oocMctsAdapterSelfTest() {
         actions[std::uniform_int_distribution<std::size_t>(0,actions.size()-1)(oracleRng)].execute(oracle);
         ScumSearchAgent2 oracleAgent;
         for (int step=0; step<64 && oracle.screenState != ScreenState::MAP_SCREEN; ++step)
-            runFullRunOocPolicyStep(oracle,oracleAgent,false,true);
+            runFullRunOocPolicyStep(oracle,oracleAgent,true);
         PathHistory oraclePath=path; oraclePath.update(oracle);
         const auto previousPath=t_curPath; t_curPath=&oraclePath;
         const double expected=vStateWinNative(oracle); t_curPath=previousPath;
@@ -2882,7 +2882,7 @@ void oocMctsAdapterSelfTest() {
     auto solePrimitive=detachedCopy(sole), soleFallback=detachedCopy(sole);
     soleCandidates.front().execute(solePrimitive);
     ScumSearchAgent2 soleAgent;
-    runFullRunOocPolicyStep(soleFallback,soleAgent,false,true);
+    runFullRunOocPolicyStep(soleFallback,soleAgent,true);
     require(test::oocStateFingerprint(soleFallback)==test::oocStateFingerprint(solePrimitive),
         "sole candidate equals original whole-root fallback primitive including live RNG");
     LiveOocMctsMetrics soleMetrics;
@@ -3096,7 +3096,7 @@ void oocMctsAdapterSelfTest() {
     ScumSearchAgent2 wheelAgent, wheelOracleAgent;
     wheelAgent.rng.seed(20260914); wheelOracleAgent.rng=wheelAgent.rng;
     const auto agentBefore=wheelAgent.rng;
-    runFullRunOocPolicyStep(wheelOracle,wheelOracleAgent,false,true);
+    runFullRunOocPolicyStep(wheelOracle,wheelOracleAgent,true);
     require(wheelOracleAgent.rng!=agentBefore
         && test::oocStateFingerprint(wheelOracle)==test::oocStateFingerprint(wheelPrimitive),
         "same sole wheel primitive hides a fallback agent RNG draw");
@@ -3127,8 +3127,8 @@ void oocMctsAdapterSelfTest() {
         "explicitly non-aborting sole model remains eligible for zero-simulation bypass");
     auto fallbackLive=detachedCopy(live), fallbackOracle=detachedCopy(live);
     ScumSearchAgent2 fallbackLiveAgent,fallbackOracleAgent;
-    runFullRunOocPolicyStep(fallbackLive,fallbackLiveAgent,false,true);
-    runFullRunOocPolicyStep(fallbackOracle,fallbackOracleAgent,false,true);
+    runFullRunOocPolicyStep(fallbackLive,fallbackLiveAgent,true);
+    runFullRunOocPolicyStep(fallbackOracle,fallbackOracleAgent,true);
     require(test::oocStateFingerprint(fallbackLive)==test::oocStateFingerprint(fallbackOracle),
         "unsupported combat root uses unchanged V4 fallback primitive");
     auto lethal=std::make_shared<ImaginedDeath>();
@@ -3228,8 +3228,8 @@ void oocMctsAdapterSelfTest() {
         && fallbackMetrics.search.simulations==0
         && test::oocStateFingerprint(uncovered)==uncoveredBefore, "unsupported live root falls back unchanged");
     ScumSearchAgent2 fallbackAgent, expectedAgent;
-    runFullRunOocPolicyStep(uncovered,fallbackAgent,false,true);
-    runFullRunOocPolicyStep(fallbackExpected,expectedAgent,false,true);
+    runFullRunOocPolicyStep(uncovered,fallbackAgent,true);
+    runFullRunOocPolicyStep(fallbackExpected,expectedAgent,true);
     require(test::oocStateFingerprint(uncovered)==test::oocStateFingerprint(fallbackExpected),
         "unsupported root uses identical existing policy chain");
     auto multipleGold=detachedCopy(reward);

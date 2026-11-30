@@ -661,7 +661,7 @@ void vwinObservePolicyStep(VwinCollector &capture, GameContext &gc,
 void vwinRefreshRunPolicyStep(VwinCollector &capture, GameContext &gc,
                                      PathHistory &path, search::ScumSearchAgent2 &agent) {
     vwinObservePolicyStep(capture, gc, path, agent,
-        [&] { runFullRunOocPolicyStep(gc, agent, false, true); });
+        [&] { runFullRunOocPolicyStep(gc, agent, true); });
 }
 
 void vwinResumeContinuation(const VwinSampledDecision &decision,

@@ -36,8 +36,8 @@ struct CombatAbort : std::runtime_error {
     RunResult partial;
 };
 
-RunResult runFullRunOOC(std::uint64_t seed, int sims, int asc, bool restV,
-                        bool shopV, bool e2cCapture = false);
+RunResult runFullRunOOC(std::uint64_t seed, int sims, int asc, bool shopV,
+                        bool e2cCapture = false);
 // Checks the run-level loss accounting on one seed with substitute combat backends: a battle left UNDECIDED is
 // a recorded death (exitBattle maps it to a run loss), a CombatStateFailure is a CombatAbort with the partial result,
 // and a plain runtime_error from the backend propagates unchanged.
@@ -93,7 +93,7 @@ bool installRunForcedRelic(sts::GameContext &, sts::RelicId);
 // Callers own the battle branch and must invoke this only for non-BATTLE
 // screens so specialized combat capture can remain local to the caller.
 void runFullRunOocPolicyStep(sts::GameContext &, sts::search::ScumSearchAgent2 &,
-                             bool restV, bool shopV);
+                             bool shopV);
 // STS_OOC_MCTS_TREE_RULES: one fixed step shared by the OOC MCTS tree and the
 // live root (chest without Cursed Key, unreviewed reward relic, gold, potion
 // with belt space, leave an empty reward screen). False when none applies.
@@ -108,13 +108,12 @@ std::optional<sts::search::GameAction> rewardRelicRuleAction(const sts::GameCont
 const char *lastOocChainHandler();
 
 // The deployed OOC policy: the non-battle step bestbench plays through
-// runFullRunOOC with live OOC MCTS off (shop value on, legacy rest-V off;
-// STS_REST_V was removed 2026-11-30). Generators whose rows or labels assume the deployed policy call
+// runFullRunOOC with live OOC MCTS off (shop value on; the legacy rest-V layer,
+// STS_REST_V, was removed 2026-11-30). Generators whose rows or labels assume the deployed policy call
 // this instead of a copied chain (ledger §431). Returns the first primitive
 // action executed on gc, or -1 when none went through GameAction::execute; one
 // step can resolve several primitives (all card groups of a reward screen, a
 // whole shop visit).
-bool deployedRestV();
 long long deployedOocPolicyStep(sts::GameContext &, sts::search::ScumSearchAgent2 &);
 // True while finishOocCounterfactual continues a branch. Decision oracles that
 // themselves run counterfactual continuations stand down, and E2C capture
@@ -133,7 +132,7 @@ extern thread_local bool t_counterfactualPpo;
 // `mctsMetrics` is given, otherwise the ordinary policy chain. Returns false
 // outside the event.
 namespace one_combat { struct PathHistory; struct LiveOocMctsMetrics; }
-bool matchAndKeepPolicyStep(sts::GameContext &, sts::search::ScumSearchAgent2 &, bool restV, bool shopV,
+bool matchAndKeepPolicyStep(sts::GameContext &, sts::search::ScumSearchAgent2 &, bool shopV,
                             const one_combat::PathHistory &, std::uint64_t runSeed,
                             std::uint64_t decisionIndex, one_combat::LiveOocMctsMetrics *mctsMetrics);
 // True while the policy chain runs on a hypothetical Match and Keep offer.
@@ -147,7 +146,7 @@ void beginRealOocChainRun(bool shopV);
 // live OOC MCTS or runFullRunOocPolicyStep. Returns the handler that acted (the decision trace's "by").
 // Generators that play their own run loop with the production out-of-combat policy call it for every
 // non-BATTLE screen, after beginRealOocChainRun.
-const char *realOocChainStep(sts::GameContext &, sts::search::ScumSearchAgent2 &, bool restV, bool shopV,
+const char *realOocChainStep(sts::GameContext &, sts::search::ScumSearchAgent2 &, bool shopV,
                              const one_combat::PathHistory &, std::uint64_t runSeed, std::uint64_t decisionIndex,
                              one_combat::LiveOocMctsMetrics &);
 

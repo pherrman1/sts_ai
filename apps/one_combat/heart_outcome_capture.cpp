@@ -210,7 +210,7 @@ int heartOutcomeGen(std::uint64_t seed, const std::string &output, bool capture,
     };
     // Health failures invalidate the whole trajectory, never become losses.
     trainingRunStart();
-    const auto result = runFullRunOOC(seed, 10000, 20, deployedRestV(), true);
+    const auto result = runFullRunOOC(seed, 10000, 20, true);
     if (!trainingRunValid(true)) throw std::runtime_error("heart outcome trajectory failed simulator integrity");
     if (capture && !supported) throw std::runtime_error("heart outcome trajectory has no supported observations");
     nlohmann::json footer = {{"type", "outcome"}, {"complete", true}, {"integrityPassed", true},

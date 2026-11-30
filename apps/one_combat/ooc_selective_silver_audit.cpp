@@ -301,7 +301,7 @@ int runSelectiveSilverAudit(std::uint64_t seed, const std::string &planPath, con
                 check(before == combatTransitionFingerprint(*gc) && publicBefore == oocLeafCandidateInput(*gc, path), "source root changed");
                 restoreOocPolicyThreadState(policy); roots.push_back(root); writer.write(root);
             };
-            const auto result = runFullRunOOC(seed, 10000, 20, false, true);
+            const auto result = runFullRunOOC(seed, 10000, 20, true);
             check(S::g_simHealthFailureCount == healthBefore, "source health failure");
             return J{{"actions", actions}, {"battles", battles}, {"roots", roots},
                 {"summary", {{"won", result.won}, {"floor", result.floor}, {"act", result.act}, {"hp", result.hpEnd},
