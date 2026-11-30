@@ -99,7 +99,7 @@ Offline analysis uses visits/Q/ascending-ID tie-breaking, separates singleton
 roots and aborts, and reports additional savings against existing live stopping
 as well as nominal 2048. Checkpoint stability means stability only at observed
 checkpoints, not at every intervening simulation. No rule is deployed by this
-diagnostic. `tools/analyze_ooc_root_checkpoints.py` implements the offline report.
+diagnostic. `tools/analyze_ooc_root_checkpoints.py` (removed 2026-11-30, PR #1220; see git history) implements the offline report.
 
 The root-lock observer suppresses
 locked-root stopping and the sole-root bypass. It records the first
@@ -245,7 +245,7 @@ preserves the original successor behavior.
 if the requested artifact is absent or incompatible. The versioned
 `COMBAT_TRANSITION_RUNTIME_V1` binary contains six frozen source identities,
 normalization buffers, class/vocabulary domains and FP32 tensors in lexical
-name order. `tools/export_combat_transition_runtime.py` verifies all six source
+name order. `tools/export_combat_transition_runtime.py` (removed 2026-11-30, PR #1218; see git history) verifies all six source
 hashes before deserialization and creates its output exclusively. Four separate
 Attention encoders share one native implementation; the signed-HP encoding also
 feeds the relic decoder. Learned draws use only the supplied planner RNG.
@@ -261,22 +261,22 @@ until native reinitialization. Real artifacts and captured-state parity/smoke
 results remain external. The [native adapter evidence](../../experiments/evidence/native_combat_adapter_2026-09-14.md)
 qualifies this combat boundary at 1e-4 probability tolerance; it does not qualify
 the full planner. `combat_transition_runtime_probe` and
-`tools/qualify_combat_transition_runtime.py` perform offline CPU FP32 parity at
+`tools/qualify_combat_transition_runtime.py` (removed 2026-11-30, PR #1218; see git history) perform offline CPU FP32 parity at
 fixed max absolute probability tolerance 1e-4; they do not drive gameplay seeds.
 
 The qualified `COMBAT_TRANSITION_RUNTIME_V2` artifact is tracked at `selfplay/models/combat_transition_near_full_except_smoke_v2.native`. Its default survival component is the targeted attention-HPO winner; maxHP, HP, potion and downstream heads remain the frozen near-full checkpoints. Selected component identities, passing qualification and ordered all/TEST cohort hashes are enforced by export/load guards. V2 retains the legacy envelope while supporting shared gold, Writhing, Ritual and Brew trajectories; it excludes initially held Smoke, pre-existing `smokeBombUsed`, and Writhing with Ritual Dagger. Executed support is exactly 505,935/510,030 overall and 51,036/51,441 TEST. V1 behavior above remains unchanged when a V1 artifact is selected.
 
-V2 Brew draws a full-width planner-owned hypothetical native potion RNG on first use, reuses it recursively and retains its advanced RAW state. Unused Brew copies historical potion RNG; other streams follow the existing replay/copy contract. Explicit `ESCAPE` requires matching RAW `smokeBombUsed`, rejects boss escape and uses native `regainControl()` without victory rewards. Generated Smoke/ESCAPE remains possible in a supported Brew trajectory. The probe and `tools/qualify_combat_transition_near_full.py` verify CPU FP32 probabilities, complete RAW sampled states, planner-stream advancement and scalar/prepared parity; unsupported states consume no planner draws. All final slice gates and hard-validity checks pass as reused development evidence in the [final report](../../experiments/evidence/near_full_combat_support_2026-09-14/REPORT.md). V2 uses the same explicit model path; no default MCTS enablement is implied.
+V2 Brew draws a full-width planner-owned hypothetical native potion RNG on first use, reuses it recursively and retains its advanced RAW state. Unused Brew copies historical potion RNG; other streams follow the existing replay/copy contract. Explicit `ESCAPE` requires matching RAW `smokeBombUsed`, rejects boss escape and uses native `regainControl()` without victory rewards. Generated Smoke/ESCAPE remains possible in a supported Brew trajectory. The probe and `tools/qualify_combat_transition_near_full.py` (removed 2026-11-30, PR #1218; see git history) verify CPU FP32 probabilities, complete RAW sampled states, planner-stream advancement and scalar/prepared parity; unsupported states consume no planner draws. All final slice gates and hard-validity checks pass as reused development evidence in the [final report](../../experiments/evidence/near_full_combat_support_2026-09-14/REPORT.md). V2 uses the same explicit model path; no default MCTS enablement is implied.
 
 The opt-in experimental width-64 strong-WD survival alternative is exported by
-`tools/export_combat_transition_survival_deepset.py`. It verifies the exact #217
+`tools/export_combat_transition_survival_deepset.py` (removed 2026-11-30, PR #1222; see git history). It verifies the exact #217
 checkpoint and tracked Attention control, replaces only survival tensors, and
 adds `experimentalSurvival` with `qualified:false`. The V2 loader validates its
 fixed identity and DeepSets tensor graph; all other components, support rules,
 and defaults remain unchanged. Selection uses the existing explicit combat-model
 path, not a new default. Retained control qualification metadata does not qualify
 the replacement. The non-TEST checker is
-`tools/check_combat_transition_survival_deepset.py`; its
+`tools/check_combat_transition_survival_deepset.py` (removed 2026-11-30, PR #1222; see git history); its
 [Stage-A evidence](../../experiments/evidence/deepset_survival_online_stage_a_2026-09-17/README.md)
 is implementation evidence only. The independently reviewed
 [Stage-B speed screen](../../experiments/evidence/deepset_survival_online_stage_b_2026-09-18/README.md)
@@ -411,7 +411,7 @@ pins (`tools/ctm_candidate.py` stamps exports and writes the manifest). The swap
 support-census indices and the active-Lizard q/r identity. Schema, shapes, the
 HP envelope, support exclusions, the qualification class and the Lizard
 definitions stay pinned, with one recorded exception (§443): a standard artifact
-exported with `export_combat_transition_near_full.py --exposure-override F` carries
+exported with `export_combat_transition_near_full.py --exposure-override F` (`tools/export_combat_transition_near_full.py`, removed 2026-11-30, PR #1218; see git history) carries
 qualification class `FINAL_SUPPORT_EXPOSURE_DEVELOPMENT_PASS_BY_OVERRIDE` instead of
 `FINAL_SUPPORT_EXPOSURE_DEVELOPMENT_PASS`. F is a `ctm_gate_override_v1` (stage
 `final-support-exposure`) whose `qualificationSha256` binds the exposure report and
@@ -803,7 +803,7 @@ is not double progressive widening. Root-Q selection changes only the final
 choice, not tree allocation. Leaf projection steps do not count toward tree
 `MAX_DEPTH`. None of these knobs changes real Silver's budget or parameters.
 Historical depth-8/16/32 parameter-screen receipts and the frozen
-`tools/ooc_mcts_parameter_search.py` design describe the old value-bearing
+`tools/ooc_mcts_parameter_search.py` (removed 2026-11-30, PR #1220; see git history) design describe the old value-bearing
 horizon and must be replayed on their recorded source SHA, not this runtime.
 The boss leaf is evaluated through one shared helper from both ordinary
 `leafValue()` and the live resolved-checkpoint branch. It uses no planner or
@@ -1271,7 +1271,7 @@ row validator. Current K-budget manifests still bind primitive action bits and
 semantic descriptions to replayed sibling sets. None of these schemas is
 silently migrated by the semantic module. The separate semantic pilot uses
 `ooc_semantic_manifest_v1` / `ooc_semantic_action_v1`, validated by
-`tools/ooc_semantic_pipeline_contract.py`; its capture/replay and bounded
+`tools/ooc_semantic_pipeline_contract.py` (removed 2026-11-30, PR #1214; see git history); its capture/replay and bounded
 continuation contract is documented in the maintained OOC pipeline page.
 
 The semantic pilot enumerates complete semantic sibling sets, persists the
@@ -1527,7 +1527,7 @@ margin rule** (`regretGateTail`). Implementation is shared via
 policies keep the margin path byte-identical when the flag is off (verified:
 margin-mode runs reproduce the pre-change binary's results on the recorded
 block). Q-consistency: `tools/analysis/check_vwin_calibration.py --ckpt <trainer.pt> <csv>`
-adds a Wave-B truth-check mode that predicts the V5 Q_win head (torch
+(removed 2026-11-30, PR #1223; see git history) added a Wave-B truth-check mode that predicts the V5 Q_win head (torch
 checkpoint, export parity-checked to ~1e-5 logit) on terminal
 (`labelBootstrap==0`, chosen) rows instead of the win trees — run with the
 pre- and post-recalibration checkpoints to test bootstrap-bias propagation
@@ -1800,7 +1800,7 @@ flowchart LR
   error and is not in the default policy; historical results are in
   `EXPERIMENTS.md` §66j.
 - `STS_OOC_STRATEGIC_TRACE=<csv>` is the deployment-aligned gate trace;
-  `tools/analyze_strategic_trace.py` consumes it strictly and reports
+  `tools/analyze_strategic_trace.py` (removed 2026-11-30, PR #1220; see git history) consumes it strictly and reports
   per-screen fire rates, margins, and outcome summaries. The outcome split is
   decision-level because final run outcomes repeat on each decision row.
 
@@ -1876,7 +1876,7 @@ only when reached. A support-aborted search retains partial expansion and
 checkpoint evidence but has no final action statistics.
 
 `python3 tools/analyze_run_profile.py PROFILE.jsonl --output SUMMARY.json`
-validates floor/decision counts, execution/fallback/abort statuses, and search
+(removed 2026-11-30, PR #1220; see git history) validated floor/decision counts, execution/fallback/abort statuses, and search
 work. Floor records explicitly count `unprofiled_disabled` calls and
 `unprofiled_observer` early returns: neither emits a search row, and only the
 latter contributes to fallbacks. Older schema-1 records default these counters

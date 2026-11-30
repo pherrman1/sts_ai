@@ -16,6 +16,11 @@ DECISION_LOG_PREFIX = "docs/knowledge-base/decision-log/"
 LINK = re.compile(r"!?(?:\[[^]\n]*\])\(\s*(?:<([^>\n]+)>|([^\s)]+))")
 FENCED = re.compile(r"(?ms)^\s*```.*?^\s*```\s*$")
 INLINE_CODE = re.compile(r"`[^`\n]*`")
+# GitHub-style math, skipped like code spans: `$$...$$` blocks, then `$...$` on one
+# line whose opening `$` is followed and closing `$` preceded by non-space, and whose
+# closing `$` is not followed by a digit (so "$5 ... $10" prose is not treated as math).
+DISPLAY_MATH = re.compile(r"(?s)(?<!\\)\$\$.+?(?<!\\)\$\$")
+INLINE_MATH = re.compile(r"(?<![\\$])\$(?=[^\s$])[^$\n]*?(?<=[^\s\\])\$(?![\d$])")
 GENERATED_EXTENSION = re.compile(r"\.(?:o|obj|a|so|dylib|dll|exe|pyc)$", re.IGNORECASE)
 GENERATED_NAMES = {"CMakeCache.txt", "compile_commands.json"}
 GENERATED_ROOTS = ("build/", "dist/", "out/", "generated/")
@@ -76,7 +81,7 @@ def broken_documentation_links(repo: Path, files: list[str]) -> list[dict[str, s
             text = (repo / source).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        text = INLINE_CODE.sub("", FENCED.sub("", text))
+        text = INLINE_MATH.sub("", DISPLAY_MATH.sub("", INLINE_CODE.sub("", FENCED.sub("", text))))
         for angle_target, bare_target in LINK.findall(text):
             target = (angle_target or bare_target).strip()
             if not target or target.startswith(("#", "/")) or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):

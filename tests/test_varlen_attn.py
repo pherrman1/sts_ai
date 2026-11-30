@@ -217,7 +217,7 @@ class EnemyBiasClasses(unittest.TestCase):
         with torch.no_grad():
             for x, y in zip(base(f), net(f)):
                 self.assertLess(float((x - y).abs().max()), 1e-5)
-        base.load_state_dict(net.state_dict())   # a net without the bias ignores the checkpoint's table
+        base.load_state_dict(net.state_dict(), strip_optional=True)   # a net without the bias drops the table on request
         net.train()
         out = net(f)
         (out[1].logsumexp(-1).sum() + out[0].sum()).backward()
@@ -498,7 +498,7 @@ class EnemyBiasKernel(unittest.TestCase):
             net.enemy_bias.mul_(keep)
             o4 = net(b)
             base = A.AmberNet(64, 2).eval().to(self.dev)
-            base.load_state_dict(net.state_dict())
+            base.load_state_dict(net.state_dict(), strip_optional=True)
             base.sdpa = True
             g = {k: v.to(self.dev) for k, v in strip_encounters(A, {k: v.cpu() for k, v in f.items()}).items()}
             ref = base(g)
@@ -534,7 +534,7 @@ class EnemyBiasKernel(unittest.TestCase):
             net.enemy_bias.normal_(0, 1.0).mul_(keep)
             net.enemy_gate.zero_()
         base = A.AmberNet(128, 2).eval()
-        base.load_state_dict(net.state_dict())
+        base.load_state_dict(net.state_dict(), strip_optional=True)
         net, base = net.to(self.dev).to(dt), base.to(self.dev).to(dt)
         b, g = inputs(f), inputs(st)
         live = f["a_mask"].to(self.dev)
@@ -635,7 +635,7 @@ class EnemyBiasKernel(unittest.TestCase):
             net.enemy_gate.zero_()
             o4 = net(b)
             base = A.AmberNet(64, 2).eval().to(self.dev)
-            base.load_state_dict(net.state_dict())
+            base.load_state_dict(net.state_dict(), strip_optional=True)
             base.sdpa = True
             ref = base({k_: v_.to(self.dev) for k_, v_ in strip_encounters(A, {k_: v_.cpu() for k_, v_ in f.items()}).items()})
         for x, y in zip(o4, ref):

@@ -1,6 +1,6 @@
 # Build and debugging
 
-Last verified: 2026-10-08 for the actual CI trigger and label selection; 2026-09-26 for local research execution (ADR-0024); 2026-09-24 for the Searcher2/3 and self-play removals; 2026-09-10 against the current working tree.
+Last verified: 2026-11-30 for removed-code pointers (ADR-0019); 2026-10-08 for the actual CI trigger and label selection. Older scopes: git history.
 
 ## Purpose
 
@@ -519,7 +519,8 @@ the `paired_analysis.py` self-test passed; the Release preset built `main`,
 serialized Debug preset built the same targets; CTest passed all 27 tests; the
 doctor reported all checks passed; and `git diff --check` was clean. Both builds
 reported pre-existing narrowing warnings in `apps/one_combat.cpp` and
-`src/sim/search/BattleScumSearcher3.cpp`; no build errors occurred.
+`src/sim/search/BattleScumSearcher3.cpp` (since removed by ADR-0019); no build
+errors occurred.
 
 ### Core object reuse (2026-08-14, extended 2026-08-24)
 

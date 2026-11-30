@@ -187,5 +187,88 @@ class InputFixes(unittest.TestCase):
         self.assertNotIn(both.w_mask.weight, both_opt.state)
 
 
+@unittest.skipUnless(HAVE_TORCH, "torch not installed")
+class AdvisorLoadsLiveNet(unittest.TestCase):
+    """explain.load_net / amber_probe.driver_flags (advisor audit 2026-11-30, AGREED-4 item 4): the advisor's net
+    is the checkpoint's net (net_like_ckpt from the saved args, fail-closed loading) and its driver gets the
+    checkpoint's input options."""
+
+    ARGS = {"aux_fights": True, "enemy_tokens": True, "enemy_map_bias": True, "intent_emb": True,
+            "select_many_bits": True, "consequences": True, "map_tokens": 48, "full_candidates": 8,
+            "fast_candidates": 8, "net": "64x2"}
+
+    def setUp(self):
+        import sys
+        import tempfile
+        from unittest import mock
+        sys.path.insert(0, os.path.join(ROOT, "tools", "az_bench"))
+        self.A = load("amber_net", "tools", "az_bench", "amber_net.py")
+        self.ex = load("explain", "tools", "az_bench", "explain.py")
+        self.ap = load("amber_probe_fix_test", "tools", "az_bench", "amber_probe.py")
+        env = mock.patch.dict(os.environ)   # input_options_from_ckpt sets STS_AZ_MAP_TOKENS
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("STS_AZ_MAP_TOKENS", None)
+        self.tmp = tempfile.mkdtemp()
+        torch.manual_seed(0)
+        live = self.A.AmberNet(64, 2, hp_floors=56, aux_slots=5, enemy_bias=True, enemy_gate=True,
+                               intent_emb=True, mask_bits=True)
+        self.live = self.A.jitter_1d_params(live).eval()
+        with torch.no_grad():
+            self.live.enemy_gate.fill_(0.4)
+            self.live.enemy_bias.normal_(0, 0.5)
+            self.live.intent_emb.weight[1:].normal_(0, 0.1)
+            self.live.w_mask.weight.normal_(0, 0.1)
+
+    def save(self, name, args):
+        path = os.path.join(self.tmp, name)
+        torch.save({"net": self.live.state_dict(), "args": args}, path)
+        return path
+
+    def test_load_fails_closed_on_optional_parts(self):
+        sd = self.live.state_dict()
+        for kw, key in ((dict(aux_slots=5, enemy_bias=True), "enemy_gate"),
+                        (dict(aux_slots=5, enemy_gate=True), "enemy_bias"),
+                        (dict(enemy_bias=True, enemy_gate=True), "aux_fight")):
+            with self.assertRaisesRegex(ValueError, key):
+                self.A.AmberNet(64, 2, hp_floors=56, **kw).load_state_dict(sd)
+        plain = self.A.AmberNet(64, 2, hp_floors=56)
+        plain.load_state_dict(sd, strip_optional=True)   # explicit strip still loads
+        self.assertIsNone(plain.enemy_gate)
+
+    def test_load_net_is_the_live_net(self):
+        net = self.ex.load_net(self.save("ck.pt", self.ARGS))
+        for part in ("enemy_gate", "enemy_bias", "aux_fight", "intent_emb", "w_mask"):
+            self.assertIsNotNone(getattr(net, part), part)
+        self.assertEqual(net.state_dict().keys(), self.live.state_dict().keys())
+        for k, v in self.live.state_dict().items():
+            self.assertTrue(torch.equal(net.state_dict()[k], v), k)
+        self.assertEqual(os.environ.get("STS_AZ_MAP_TOKENS"), "48")
+        b = self.A.to_flat(self.A.synthetic_batch(8, live_frac=0.7, rng=np.random.default_rng(3)))
+        self.live.sdpa = True
+        with torch.no_grad():
+            for x, y in zip(net(b), self.live(b)):
+                self.assertTrue(torch.equal(x, y))
+
+    def test_load_net_without_args_keeps_weights_parts(self):
+        net = self.ex.load_net(self.save("noargs.pt", None))
+        self.assertIsNotNone(net.enemy_gate)
+        self.assertIsNotNone(net.enemy_bias)
+        self.assertTrue(torch.equal(net.enemy_gate, self.live.enemy_gate))
+        self.assertEqual(self.ap.driver_flags(net), {})
+
+    def test_driver_flags_from_checkpoint(self):
+        net = self.ex.load_net(self.save("ck.pt", self.ARGS))
+        flags = self.ap.driver_flags(net)
+        self.assertEqual(flags, {"enemy_tokens": True, "consequences": True, "full_candidates": 8,
+                                 "fast_candidates": 8})
+        for k in ("enemy_tokens", "consequences"):
+            self.assertNotIn(k, self.ap.LIVE_SEARCH)   # only the checkpoint turns them on
+        self.assertGreaterEqual(self.ap.TOK_BUCKETS[-1], 239)   # kAmberMaxTokens with 48 map tokens
+        os.environ["STS_AZ_MAP_TOKENS"] = "32"   # the encoder would read 32 map rows
+        with self.assertRaisesRegex(ValueError, "map-tokens 48"):
+            self.ap.driver_flags(net)
+
+
 if __name__ == "__main__":
     unittest.main()

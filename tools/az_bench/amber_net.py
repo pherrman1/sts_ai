@@ -345,15 +345,22 @@ class AmberNet(nn.Module):
         self.train_attn = None  # varlen_attn_train.varlen_attn_train (selfplay.py --enemy-train-kernel)
         self.gate_key = False   # key gate (selfplay.py --enemy-gate-key): see _attend_enemy / varlen_attn gate_key
 
-    def load_state_dict(self, state_dict, strict=True, **kw):
-        """A checkpoint's weights; a net without the aux head ignores the checkpoint's aux_fight weights, so tools
-        that build the net without it load checkpoints of --aux-fights runs."""
-        if self.aux_fight is None:
-            state_dict = {k: v for k, v in state_dict.items() if not k.startswith("aux_fight.")}
-        if self.enemy_bias is None:
-            state_dict = {k: v for k, v in state_dict.items() if k != "enemy_bias"}
-        if self.enemy_gate is None:
-            state_dict = {k: v for k, v in state_dict.items() if k != "enemy_gate"}
+    def load_state_dict(self, state_dict, strict=True, strip_optional=False, **kw):
+        """A checkpoint's weights. The optional parts this net was built without (aux_fight.* head, enemy_bias
+        table, enemy_gate gates) fail closed (ValueError naming them): without the gates the net does not compute
+        what the checkpoint's net computes (advisor audit 2026-11-30). strip_optional=True drops them on purpose
+        (a resume without --aux-fights, a gate-free reference net); build the net with selfplay.net_like_ckpt to
+        keep them."""
+        absent = [k for k in state_dict
+                  if (self.aux_fight is None and k.startswith("aux_fight."))
+                  or (self.enemy_bias is None and k == "enemy_bias")
+                  or (self.enemy_gate is None and k == "enemy_gate")]
+        if absent and not strip_optional:
+            raise ValueError(f"load_state_dict: the checkpoint has {sorted({k.split('.')[0] for k in absent})}, "
+                             "this net was built without them (selfplay.net_like_ckpt builds them; "
+                             "strip_optional=True drops them)")
+        if absent:
+            state_dict = {k: v for k, v in state_dict.items() if k not in absent}
         if self.intent_emb is None and "intent_emb.weight" in state_dict:   # a --intent-emb checkpoint
             self.add_intent_emb()
         if self.w_mask is None and "w_mask.weight" in state_dict:           # a --select-many-bits checkpoint

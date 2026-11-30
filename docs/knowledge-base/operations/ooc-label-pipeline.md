@@ -18,7 +18,7 @@ runs are censored, never negative examples. Composite driver operations may
 skip their internal primitive-action boundaries; public-record/native parity
 remains unqualified.
 
-`tools/heart_outcome_collect.py` freezes source/binary/models/environment,
+`tools/heart_outcome_collect.py` (removed 2026-11-30, PR #1221; see git history) freezes source/binary/models/environment,
 validates complete records with the existing encoder, and requires loaded64/4/
 256/2/trim1 Arm C with≥90% prior and rollout scoring. The prepared teacher keeps
 Arm C prior+rollout, calibrated A20 CTM, public X2-B bootstrap and512 OOC sims;
@@ -47,7 +47,7 @@ run is deterministic. Match and Keep adds hypothetical card-valuation roots with
 indices `(real index << 12) ^ card bits`. These are not monotonic and can repeat,
 so they also need the row position. The validator accepts them from `fed1b9d`.
 Sources that the earlier worker check censored with returncode 65 are
-re-qualified at import (`heart_outcome_round2.py requalify`/`index`). `tools/heart_outcome_round2.py` runs the unchanged §497
+re-qualified at import (`heart_outcome_round2.py requalify`/`index`). `tools/heart_outcome_round2.py` (removed 2026-11-30, PR #1221; see git history) runs the unchanged §497
 teacher with this trace, an optional §494 sibling subsample (`--sibling-every`,
 default off), TRAIN/VALIDATION development splits and a sealed CONFIRM split.
 [Plan](../../experiments/evidence/heart_outcome_round2_20261017/PLAN.md).
@@ -130,14 +130,14 @@ header gains `ctmRows` (file name and row/predictor schemas) and the footer
 `ctmRows` (row count); a file is usable only when its trajectory has the
 healthy footer. The option only observes: a same-seed `policy` run with and
 without it must give byte-identical decision and MCTS action traces and
-trajectory rows (`tools/heart_ctm_rows_canary.py`). Rows come from the run's
+trajectory rows (`tools/heart_ctm_rows_canary.py`, removed 2026-11-30, PR #1218; see git history). Rows come from the run's
 own policy and Silver, so they are a deployment distribution, not the
 calibrated pathb-a20 label corpus; use them to check §470-style calibration
 drift before mixing them into a CTM refit.
 
 ### Recovered outcome-corpus import
 
-`tools/heart_outcome_import.py ROOT OUT` validates the pinned §497 transport and
+`tools/heart_outcome_import.py ROOT OUT` (removed 2026-11-30, PR #1221; see git history) validated the pinned §497 transport and
 explicit recovery mapping against main's delivery index. It parses only literal
 TRAIN/VALIDATION archive names, checks complete eight-file units and receipt
 hashes, reuses the frozen trajectory/schema/Arm C contract, and aligns records
@@ -157,7 +157,7 @@ No fitting, TEST opening or native head integration is performed by the importer
 
 ### Offline observed-outcome value head
 
-`tools/heart_outcome_value.py freeze|run` is a separate, review-bound §498
+`tools/heart_outcome_value.py freeze|run` (removed 2026-11-30, PR #1221; see git history) was a separate, review-bound §498
 consumer of the completed import report/review and source manifest. It verifies
 archive and trajectory hashes without repeating the full importer, decodes only
 TRAIN/VALIDATION, and hashes the 53 sealed objects as opaque bytes. A new exclusive
@@ -179,7 +179,7 @@ native integration require separate work after reporting the offline verdict.
 
 ### One-shot observed-outcome holdout
 
-`tools/heart_outcome_holdout.py freeze|run` consumes only the §498 selected head.
+`tools/heart_outcome_holdout.py freeze|run` (removed 2026-11-30, PR #1221; see git history) consumed only the §498 selected head.
 Its prospective §499 protocol fixes all 360 TEST sources and all 49 accepted
 sealed TEST archives. The canonical local import root owns one durable exclusive
 `test-opened.json`; copied/symlink roots and consumed-latch attempts are refused.
@@ -204,7 +204,7 @@ Native integration remains a separate user decision after reporting the verdict.
 
 ### Development value-head comparison (§501)
 
-`tools/heart_outcome_dev_compare.py` reuses the §500 cache custody, sampler,
+`tools/heart_outcome_dev_compare.py` (removed 2026-11-30, PR #1221; see git history) reuses the §500 cache custody, sampler,
 selection and diagnostics. It adds a 37-value public block
 (`public_block(record, act)`), read in cache order from the audited TRAIN/
 VALIDATION archives only, and appended after the 64 pooled features before
@@ -214,7 +214,7 @@ resume.
 
 ### Development weighting comparison
 
-`tools/heart_outcome_weighting.py freeze|run` is the separate §500 cache-only
+`tools/heart_outcome_weighting.py freeze|run` (removed 2026-11-30, PR #1221; see git history) was the separate §500 cache-only
 consumer. It pins the independently reviewed §498 feature cache, selected head's
 TRAIN normalization, import manifest/review/report, original encoder/model/runtime
 and source review. It parses no raw archives, performs no encoder forward and
@@ -352,7 +352,7 @@ Attention and the DeepSets artifacts:
   production-promoted inputs; the loader refuses a pair that disagrees on
   `escape`/`writhingRitual` (CTest `ctm_candidate_tool`).
 - A retrained standard export loads in C++ only stamped, so native parity
-  (`qualify_combat_transition_near_full.py`) and the runtime `support-only`
+  (`qualify_combat_transition_near_full.py`, removed 2026-11-30, PR #1218; see git history) and the runtime `support-only`
   probe run on STD1 with the interim manifest's environment variables set (the
   probe subprocess inherits them). When the union TEST split lacks a
   `pre_smoke_bomb_used` row, qualify sets `smokeBombUsed` on an allowed row,
@@ -360,7 +360,7 @@ Attention and the DeepSets artifacts:
   reason to name it; `smoke_bomb` and `writhing_ritual_intersection` still need
   real rows.
   `tools/ctm_support_census_check.py --runtime SUPPORT.jsonl --census
-  final-support-census-v1.json` checks that the runtime support over the union
+  final-support-census-v1.json` (removed 2026-11-30, PR #1218; see git history) checked that the runtime support over the union
   corpus has the census row count, supported count and supported-index digest.
 
 `one_combat combattransitionforcedgen N SIMS ASC OUT SEED TEACHER SETUP`
@@ -402,7 +402,7 @@ rows. Setups:
   so Act-4 rest and shop screens get the deployed OOC step. A seed that ends
   before the Act-3 boss is a normal outcome, not a quarantine: the manifest
   counts it in `integrity.noAct4Seeds` (`completedSeeds` counts the seeds with
-  rows), `tools/ctm_corpus_adapter.py assemble` accepts such units, and `audit`
+  rows), `tools/ctm_corpus_adapter.py assemble` (removed 2026-11-30, PR #1218; see git history) accepted such units, and `audit`
   of an `act4_fork` scope excludes those seeds from the split like quarantined
   ones. No CTM corpus has Act-4 rows yet: in every shipped stack (production,
   pathb-r2, pathb-a20) the Shield and Spear and Heart encounter-embedding rows
@@ -410,7 +410,7 @@ rows. Setups:
   uniform weight decay in the survival encoder, so they never got a gradient.
 Mark of the Bloom with an active Tail is already on the exact path, so it has
 no setup.
-The controlled coverage pilot uses `tools/ctm_ritual_coverage_pilot.py` and its
+The controlled coverage pilot uses `tools/ctm_ritual_coverage_pilot.py` (removed 2026-11-30, PR #1218; see git history) and its
 [frozen protocol](../../experiments/evidence/ritual_coverage_pilot_20261017/PROTOCOL.md).
 It prepares/rechecks source/build/teacher/model/split custody, a fixed
 source-group/cell order and explicit current teacher settings; execution needs
@@ -429,7 +429,7 @@ OOC label, v_win refresh, evaluator and Lizard consumers stay exact-only.
 `STS_SILVER_EXACT_ROOT_BUDGETS=0` and `STS_SILVER_LEARNED_STOP=1`.
 
 `tools/ctm_corpus_adapter.py assemble --index INDEX.json --corpus-root DIR
---scope SETUP --out DIR` turns a corpus generated in many seed units into the
+--scope SETUP --out DIR` (removed 2026-11-30, PR #1218; see git history) turned a corpus generated in many seed units into the
 layout `combat_transition_model_experiment.py audit` expects. The index is the
 unit-to-file map from the #418 Path B validator. The adapter writes a merged
 `corpus.jsonl` plus one shard manifest per unit file under `blocks/`; each is
@@ -437,7 +437,7 @@ the unit's own manifest with only `csv.path` rewritten. Seeds the generator
 skipped become the merged manifest's `quarantined` list, and one scope
 (`forcedSetup`) is assembled per call. `fit --save-test-predictions` writes
 per-row TEST predictions (`test_predictions.npz`).
-`tools/ctm_survival_compare.py` then compares them with the production stack's
+`tools/ctm_survival_compare.py` (removed 2026-11-30, PR #1222; see git history) then compares them with the production stack's
 `ctmscorerows` scores on the same rows (`extract-test`, then `compare`, using a
 paired source-seed bootstrap).
 
@@ -461,7 +461,7 @@ searching again:
   `combat_transition_composed.HP_CLASS_RANGE` pin. With `ARTIFACTS` pinned to
   the expanded checkpoints, the support predicate (and so `union`) keeps rows up
   to the declared envelope. The near-full `/160` HP input scale stays fixed.
-- `combat_transition_attention_hpo.py --frozen-winner NAME` tunes and refits
+- `combat_transition_attention_hpo.py --frozen-winner NAME` (`tools/combat_transition_attention_hpo.py`, removed 2026-11-30, PR #1218; see git history) tunes and refits
   only that candidate;
 - `combat_transition_deepset_potion_specialist.py --arms C` refits only the
   warm-started potion-aware control that the DeepSets export consumes. Its
@@ -471,7 +471,7 @@ searching again:
   already `TEACHER_FORCED_REJECTED` on recursive Brew and ships with Brew routed
   to the fallback model, so a rejection is expected and is not a stop.
 
-The retrain chain runs from one pins file that `tools/ctm_retrain_pins.py`
+The retrain chain runs from one pins file that `tools/ctm_retrain_pins.py` (removed 2026-11-30, PR #1218; see git history)
 stages. Pinned tools read their keys at import time, so each stage needs every
 key, including keys only a later stage determines. `init --domain-dir D`
 writes a complete file: the expanded hp/relic warm starts and HP class range,
@@ -565,7 +565,7 @@ consumes this schema.
 
 Whole-combat training first runs the full corpus validator, including exact canonical feature names/order, exact target/diagnostic suffix, unique fight keys, zero decision index, finite values, and teacher identity. It then uses source-seed groups for train/validation/test, performs variance filtering on TRAIN only, and fits XGBoost survival and winning-only conditional ending-HP models. Its output records the data hash, exact split, retained canonical feature names, parameters, and batch-1 timing. Offline scores do not authorize runtime integration.
 
-`ooccfaudit` is the narrow distribution-shift gate for those frozen models. It reservoir-samples at most one multi-action OOC decision from each source trajectory without consulting sibling outcomes, records the action actually executed by the source policy, copies the same hidden future into every legal sibling, advances each sibling only to its next combat, captures the canonical battle-start vector, and resolves that combat with the frozen teacher. `tools/audit_counterfactual_surrogate.py` is hash-pinned to the Phase-1 models/manifest and reports chosen, unchosen, and combined scoring-rule slices. This audit neither retrains the models nor supplies a complete transition target.
+`ooccfaudit` is the narrow distribution-shift gate for those frozen models. It reservoir-samples at most one multi-action OOC decision from each source trajectory without consulting sibling outcomes, records the action actually executed by the source policy, copies the same hidden future into every legal sibling, advances each sibling only to its next combat, captures the canonical battle-start vector, and resolves that combat with the frozen teacher. `tools/audit_counterfactual_surrogate.py` (removed 2026-11-30, PR #1214; see git history) is hash-pinned to the Phase-1 models/manifest and reports chosen, unchosen, and combined scoring-rule slices. This audit neither retrains the models nor supplies a complete transition target.
 
 Future branch rows must carry `sourceSeed`, `decisionIdx`, action identity, `futureIdx`, `H`, requested/actual budget schedule, prefix index, survival through prefix, conditional-alive bootstrap value, product, optional dense/reference value, runtime/search cost, validity, quarantine reason, and `teacherId`. Repeated futures and sibling actions are grouped by `(sourceSeed, decisionIdx)` for splitting. The 37 tradeoff contexts remain development/evaluation data and are excluded from training.
 
@@ -601,7 +601,7 @@ the returned `executedPrimitiveBits` as diagnostics only. The established
 health validation and cost accounting. Its real-combat path uses the
 `GameContext` overload so the installed Silver backend owns combat execution.
 
-The semantic validator is `tools/ooc_semantic_pipeline_contract.py`.
+The semantic validator is `tools/ooc_semantic_pipeline_contract.py` (removed 2026-11-30, PR #1214; see git history).
 It validates typed payload/key identity, exact sibling and future coverage,
 teacher and H/budget agreement, provenance and CSV hash binding, raw target
 consistency, and simulation accounting including overlapping Silver
@@ -617,9 +617,7 @@ existing policy stack. Remaining project-fair limitations are recorded in
 # Run only after implementation verification and executable/teacher freeze.
 # TEACHER.json must contain actual matching producer/executable/model hashes.
 tools/seed_guard.sh build/linux-gcc-debug-ccache/one_combat oocsemanticcapture 8 SEED_OFFSET MANIFEST.json TEACHER.json
-python3 tools/ooc_semantic_pipeline_contract.py check MANIFEST.json
 tools/seed_guard.sh build/linux-gcc-debug-ccache/one_combat oocsemanticeval N_DECISIONS MANIFEST.json OUT.csv TEACHER.json
-python3 tools/ooc_semantic_pipeline_contract.py validate-corpus OUT.csv.manifest.json
 ```
 
 The evaluated sidecar binds both the CSV hash and the original capture
@@ -668,11 +666,9 @@ not make ambiguous death severity suitable for training.
 
 The manifest binds producer SHA, executable SHA256, full teacher, original
 semantic capture and evaluated semantic manifest, combat CSV, canonical feature
-order, scanned source seeds and outcome counts. Validate it with:
-
-```text
-python3 tools/combat_evaluator_semantic_branch_contract.py COMBAT.csv.manifest.json
-```
+order, scanned source seeds and outcome counts. Its validator,
+`tools/combat_evaluator_semantic_branch_contract.py`, was removed 2026-11-30
+(PR #1214; see git history).
 
 Validation checks the semantic corpus and exact branch provenance as well as
 raw feature width/order, finite cells, encounter identity, unique fights,
@@ -696,7 +692,7 @@ invalid combat-row counts, teacher identity, and simulator-health/fatal-failure
 status. This separates an ordinary invalid immediate label such as an escape
 from a trajectory that cannot safely support an eventual-run target.
 
-`tools/battle_start_runout_contract.py` binds the combat CSV and run-out CSV to
+`tools/battle_start_runout_contract.py` (removed 2026-11-30, PR #1214; see git history) binds the combat CSV and run-out CSV to
 the producer/executable hashes, frozen ordinary project-fair Silver teacher,
 loaded model hashes, canonical 1,017-feature header/order, exact contiguous
 source ranges, and runtime environment. It rejects duplicate or missing source
@@ -1011,9 +1007,9 @@ selected accelerator and deterministic cuBLAS setup. Saved predictors currently
 run on CPU. Older freeze records without this binding are rejected. Input
 identity changes during tuning or qualification also fail closed.
 
-The compact implementation separates CLI/custody (`vwin_refresh_model.py`),
+The compact implementation separates CLI/custody (`vwin_refresh_model.py`, removed 2026-11-30, PR #1223; see git history),
 component-preserving dataset access (`vwin_refresh_dataset.py`), model families
-(`vwin_refresh_training.py`) and pure metrics/probes
+(`vwin_refresh_training.py`, removed 2026-11-30, PR #1223; see git history) and pure metrics/probes
 (`vwin_refresh_evaluation.py`). It writes no numerical cache. Run directories
 must be new and must remain local; do not commit datasets or checkpoints.
 Preflight binds all component manifests, feature header, split/counts,
@@ -1068,7 +1064,7 @@ least-squares slope per doubling of games. Result: ledger-06 §415.
 
 ### Rich `v_win` information boundary (#397)
 
-`tools/analyze_vwin_public_info_397.py` is the maintained classification of
+`tools/analyze_vwin_public_info_397.py` (removed 2026-11-30, PR #1223; see git history) is the maintained classification of
 every `richStateHeader` feature; unknown names fail closed. Only four fields
 expose the simulator's realized future queue and are **HIDDEN_FUTURE**:
 `nextEliteId`, `nextFight0`, `nextFight1`, `nextFight2`. The other four
@@ -1091,7 +1087,7 @@ fallback scores 8 public encounter futures by default instead of the realized qu
 (`STS_OOC_PUBLIC_FUTURES=0` restores it); on the §422 off base the two settings won 103 vs 104
 of 128 paired runs (ledger-06 §434, `LEAK_NOT_SHOWN`).
 
-`tools/analyze_rich_domain_397.py` derives the reachable Ironclad master-deck
+`tools/analyze_rich_domain_397.py` (removed 2026-11-30, PR #1223; see git history) derives the reachable Ironclad master-deck
 card domain from simulator pools and obtain sites (127 of 371 card IDs; 75 red,
 39 colorless, 13 curses; Necronomicurse is a literal obtain since #406). The #334 TRAIN variance mask already excludes
 every unreachable card, other-class relic and other-class potion column
@@ -1100,24 +1096,24 @@ broad schema. Column index 371 lies beyond the `CardId` enum and is always 0.
 
 Raw public-history families (relics seen but not owned, events seen,
 encounters fought), reconstructed from #334 `combat.csv`/`decision.csv` by
-`tools/analyze_vwin_history_397.py`, each made a 5-seed X1 ensemble slightly
+`tools/analyze_vwin_history_397.py` (removed 2026-11-30, PR #1223; see git history), each made a 5-seed X1 ensemble slightly
 worse on VALIDATION (ledger-06 §374, preregistered `INCONCLUSIVE`); none is
 part of the feature contract. The decision sink leaves 3.2% of event visits
 without an `eventId` (first screen single-option or not enumerable).
 Rule-derived public probabilities, each checked against the V2.3.4 Java
 reference, also gave no held-out gain (ledger-06 §§375–376):
-`tools/analyze_vwin_derived_397.py` (potion drop, card rarity, next elite,
-next hallway encounter) and `tools/analyze_vwin_derived_rooms_397.py` (?-room
+`tools/analyze_vwin_derived_397.py` (removed 2026-11-30, PR #1223; see git history) (potion drop, card rarity, next elite,
+next hallway encounter) and `tools/analyze_vwin_derived_rooms_397.py` (removed 2026-11-30, PR #1223; see git history) (?-room
 outcome odds, next remove price). Adding a monotone duplicate of
 `potionChance` alone moved the 5-seed X1 ensemble by +0.0056 NLL, so feature
 changes below about ±0.005 are not resolvable on the #334 TRAIN/VALIDATION
 split. The derived-feature code is the reference if a later value model wants
 these public quantities.
 With the A3 M1 MLP instead of XGBoost (ledger-06 §378,
-`tools/analyze_vwin_mlp_397.py`) no family qualified either; relics seen but
+`tools/analyze_vwin_mlp_397.py`, removed 2026-11-30, PR #1223; see git history) no family qualified either; relics seen but
 not owned improved every MLP seed but the gain came from a few sources, and
 the MLP stays well behind the XGBoost baseline.
-#396 Stage 1 (ledger-06 §418, `tools/analyze_vwin_map_396.py`) ablated the
+#396 Stage 1 (ledger-06 §418, `tools/analyze_vwin_map_396.py`, removed 2026-11-30, PR #1223; see git history) ablated the
 12-field forward-map block (`fmD*`, `fmC*`, `curMapX/Y`) and, separately,
 `bossId` from the public-safe set: both `INCONCLUSIVE` (map removal +0.0050
 NLL [−0.0012, +0.0109], every seed worse; retraining null +0.0026). Both stay
@@ -1314,7 +1310,7 @@ promotion is performed by these producers.
 
 #### Fresh confirmation orchestration and offline analysis
 
-`tools/run_ooc_semantic_confirmation.py` is a deliberately fixed experiment
+`tools/run_ooc_semantic_confirmation.py` (removed 2026-11-30, PR #1214; see git history) is a deliberately fixed experiment
 runner for seeds 992000 through 993023: 64 independent shards, each retaining
 the native 16-source command ceiling. It can run locally when explicitly
 authorized and preserves completed, validated shards. `freeze`, `capture`, `gate`
@@ -1334,7 +1330,7 @@ the orchestration and analysis tool hashes. An archive build must identify its
 producer explicitly with `STS_EXECUTABLE_GIT_SHA`; an enclosing checkout's SHA
 is not the archive producer.
 
-`tools/analyze_ooc_semantic_confirmation.py` validates the complete fresh corpus
+`tools/analyze_ooc_semantic_confirmation.py` (removed 2026-11-30, PR #1214; see git history) validates the complete fresh corpus
 and reuses the development probe's unchanged state/action encoders, fixed
 160-tree depth-3 XGBoost configuration and deterministic five-fold grouping.
 It uses decision-centered qProduct targets and 5,000 paired decision bootstrap
@@ -1346,9 +1342,9 @@ judgments about meaningful harm and family/fold concentration; it does not
 invent an unstated equivalence margin. No development decisions are pooled
 into the confirmation result and no production model is exported.
 
-`tools/analyze_semantic_combat_labels.py` validates all combat sidecars and
+`tools/analyze_semantic_combat_labels.py` (removed 2026-11-30, PR #1214; see git history) validates all combat sidecars and
 reports coverage, label distributions, missing-combat branches and the unchanged
-`train_combat_evaluator.py::stable_split` source-seed partitions. Its inherited
+`train_combat_evaluator.py::stable_split` (`tools/train_combat_evaluator.py`, removed 2026-11-30, PR #1214; see git history) source-seed partitions. Its inherited
 30 nonambiguous held-out-death screen is a coverage heuristic, not a statistical
 power calculation: correlated sibling deaths are not independent samples.
 The command never fits a combat predictor. Full capture/evaluation timing can
@@ -1371,8 +1367,6 @@ tools/seed_guard.sh build/one_combat wholecombatgen N_SEEDS SIMS ASC build/ooc/w
 python tools/ooc_pipeline_contract.py make-manifest --teacher build/ooc/teacher.json --csv build/ooc/whole_combat.csv --output build/ooc/whole_combat.manifest.json --producer-sha PRODUCER_SHA --executable-sha256 EXECUTABLE_SHA256 --seed-spec "{\"start\":SEED_OFFSET,\"count\":N_SEEDS}" --requested N_SEEDS --completed COMPLETED --quarantined QUARANTINED --rows ROWS
 
 python tools/ooc_pipeline_contract.py validate-corpus build/ooc/whole_combat.manifest.json
-
-STS_XGB_DEVICE=cpu python tools/train_whole_combat_surrogate.py build/ooc/whole_combat.manifest.json build/ooc/surrogate
 
 python tools/ooc_pipeline_contract.py budgets 1000
 python tools/ooc_pipeline_contract.py budgets 1000,1000
@@ -1592,7 +1586,7 @@ The §494 native campaign is complete with `NOT_SHOWN`. Its worker and fit
 adapters are campaign-specific research tools, not permission to run more seeds,
 train again, reopen TEST or deploy the student.
 
-- `heart_distill_native_worker.py` records worker and producer boot identity,
+- `heart_distill_native_worker.py` (`tools/heart_distill_native_worker.py`, removed 2026-11-30, PR #1221; see git history) records worker and producer boot identity,
   PID namespace, process start ticks, session/group and command/executable
   metadata. Recovery never signals a group named in an old shared claim. A
   retry is permitted only in the verified original namespace after the prior
@@ -1606,7 +1600,7 @@ train again, reopen TEST or deploy the student.
   A new CPU needs separate qualification and review before those pins change.
   An archive or a concurrently running canary grants no dispatch authority.
   The launcher retained in the campaign evidence is a historical snapshot.
-- `heart_distill_native_fit.py` permanently seals the consumed native corpus
+- `heart_distill_native_fit.py` (`tools/heart_distill_native_fit.py`, removed 2026-11-30, PR #1221; see git history) permanently seals the consumed native corpus
   manifest `cd8929b1…1c19` to the retained result `e8cf578b…fa3b8`.
   `prepare-test` and `test` refuse that identity at every delivery path before
   evaluator setup or TEST access. No CLI override authorizes another corpus.

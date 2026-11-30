@@ -447,7 +447,7 @@ global, static or thread_local object.
 
 `one_combat silversynthgen N SIMS ASC OUT_PREFIX SEED TEACHER natural|perturbed`
 is a research-only corpus producer for a learned Silver root prior and leaf
-value (flat exact-10k teacher from `tools/silver_synth_teacher.py`). Two
+value (flat exact-10k teacher from `tools/silver_synth_teacher.py` (removed 2026-11-30, PR #1214; see git history)). Two
 default-off thread-local hooks in `NativeSilverBackend.h` carry it:
 `g_nativeSilverRootObserver` sees every root after its search and before the
 action is committed, and `g_nativeSilverLeafSamples` attaches a
