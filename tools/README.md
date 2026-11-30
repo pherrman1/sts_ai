@@ -63,17 +63,9 @@ They maintain their own conventions and import paths.
 Model export scripts have not been moved into a `tools/export/` category.
 Root exporters (`export_combat_model.py`, `export_strategic.py`,
 `export_strategic_tok.py`, `export_win_model.py`,
-`export_ooc_checkpoint.py`) and flat `tools/` exporters
-(`tools/export_catboost_vnet.py`, `tools/export_strategic_predictions.py`)
-retain their existing locations and invocation conventions.
-
-## Active vs reproducibility-only
-
-Scripts under `tools/run/` include both current experiment harnesses (used
-in ongoing strategic-policy research) and historical data
-generation loops (`datagen_loop.sh`, `datagen2_loop.sh`) retained for
-reproducibility. See `docs/knowledge-base/evaluation/current-research.md`
-for the active set.
+`export_ooc_checkpoint.py`) retain their existing locations and invocation
+conventions. The flat `tools/` exporters were removed 2026-11-30 (PRs #1223,
+#1224; see git history).
 
 ## Intentionally retained root clusters
 
@@ -83,16 +75,15 @@ import refactors:
 
 - **Strategic token cluster:** `strategic_tok_net.py`,
   `strategic_tok_contract.py`, `strategic_split.py`,
-  `strategic_metrics.py`, `strategic_gate_contract.py` — imported by root
+  `strategic_gate_contract.py` — imported by root
   trainers, root exporters, and `tools/` scripts. Moving one would break the
   others.
 
-- **Former self-play scripts:** `train_value_combat.py`, `train_winrate.py`,
-  `train_rest_cf.py`, `train_card_cf.py`, `v_server.py`
+- **Former self-play scripts:** `train_winrate.py`, `v_server.py`
   and `paired_analysis.py` were driven by the self-play loop, which ADR-0020
   removed. They remain usable standalone.
 
-- **Cross-imported modules:** `train_deckset.py`, `train_combat_deepsets.py`,
+- **Cross-imported modules:** `train_deckset.py`,
   `train_combat_dist.py`, `export_combat_model.py` — imported by both root
   scripts and `tools/` scripts.
 

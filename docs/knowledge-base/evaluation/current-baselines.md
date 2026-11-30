@@ -184,7 +184,7 @@ artifact set behind §66i.
   filtering. It is not in the recommended configuration (which uses V4 token-net
   gates via `STS_OOC_STRATEGIC_TOK_NN`) but remains a git-tracked artifact and
   is used by several experimental ablation scripts (`tools/run/run_screen_ablate.sh`,
-  `tools/run/run_mapgate_ab.sh`, `tools/run/run_distgate_ab.sh`).
+  no longer in the tree; `tools/run/run_mapgate_ab.sh`, `tools/run/run_distgate_ab.sh`).
 - The PVNet sweep omits a recorded seed range and exact full command, and its
   “heuristic OOC baseline” label is not a reproducible policy definition.
   The 2026-08-02 re-check (§72) on the recorded block did not reproduce the
@@ -214,6 +214,6 @@ artifact set behind §66i.
 
 - `apps/one_combat.cpp::main`, `runFullRunOOC`, `bestBench`
 - `src/sim/search/ScumSearchAgent2.cpp::playoutBattle`
-- `src/sim/search/BattleScumSearcher2.cpp::determinize`
+- `src/sim/search/BattleScumSearcher2.cpp::determinize` (removed by [ADR-0020](../../../decisions/0020-silver-only-combat-remove-searcher2-and-selfplay.md); see git history)
 - `EXPERIMENTS.md` §26, §66i, and “Phase 4b PVNet alpha sweep”
 - tracked deployable artifacts under `models/` and `selfplay/models/`

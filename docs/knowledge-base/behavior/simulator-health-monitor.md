@@ -73,7 +73,10 @@ avoided.
 ## Important data flow
 
 1. `runFullRunOOC` / self-play / datagen reach a battle → `playoutBattle` →
-   `playoutBattleFair` (fair) or the non-fair loops.
+   `playoutBattleFair` (fair) or the non-fair loops. (Historical: the native
+   S2 loops, including `playoutBattleFair`, were removed by [ADR-0020](../../../decisions/0020-silver-only-combat-remove-searcher2-and-selfplay.md); see
+   git history. `playoutBattle` now calls the installed
+   `g_externalCombatBackend`.)
 2. At each decision the search runs. When root selection yields no usable
    action at an unresolved combat, the failure is classified against the
    canonical live action set: empty → `NO_LEGAL_PROGRESSION`; legal actions
@@ -115,6 +118,11 @@ avoided.
   combat-level cause.
 
 ## Exact invariant locations
+
+Historical table: the S2 sites below (`playoutBattleFair`, the non-fair
+`playoutBattle` loop) were removed by [ADR-0020](../../../decisions/0020-silver-only-combat-remove-searcher2-and-selfplay.md); see git history. On
+current main only the `takeAction` row has a production call site; the
+other reasons are reported only by `apps/test.cpp` self-tests.
 
 | Reason | File/function | Condition tested |
 | --- | --- | --- |
@@ -260,9 +268,9 @@ root guard.
   `reportSimHealthWarning`, `g_simHealthFailureCount`,
   `g_simHealthFailureCounts`, `hasLegalProgressionAction`,
   `classifySelectionFailure`)
-- `src/sim/search/ScumSearchAgent2.cpp::playoutBattleFair`,
-  `playoutBattle`, `stepThroughSolution`, `stepThroughSearchTree`,
-  `takeAction` (invariant sites above)
+- `src/sim/search/ScumSearchAgent2.cpp::takeAction` (invariant site above;
+  `playoutBattleFair`, `stepThroughSolution`, `stepThroughSearchTree` and the
+  native `playoutBattle` loop were removed by [ADR-0020](../../../decisions/0020-silver-only-combat-remove-searcher2-and-selfplay.md); see git history)
 - `src/sim/search/Action.cpp::isValidAction`,
   `Action::enumerateCardSelectActions` (legality/enumeration source of truth),
   `pushMultiSelectActions` (empty-hand zero-action origin, issue 87 step 2)

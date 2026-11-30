@@ -1,0 +1,238 @@
+{
+ "copies": {
+  "L0": 52918,
+  "L25": 52918,
+  "L50": 52897,
+  "L100": 52806,
+  "C256": 52917
+ },
+ "pairs": {
+  "L25-L0": {
+   "arm": "L25",
+   "vs": "L0",
+   "copies": 52913,
+   "runs": 1000,
+   "arms": {
+    "L0": {
+     "n": 52913,
+     "death": 0.01189,
+     "hp_lost": 5.265,
+     "turns": 4.115,
+     "potions": 0.3067
+    },
+    "L25": {
+     "n": 52913,
+     "death": 0.01159,
+     "hp_lost": 5.147,
+     "turns": 4.287,
+     "potions": 0.325
+    }
+   },
+   "hp_diff": -0.118,
+   "hp_diff_ci": [
+    -0.188,
+    -0.0486
+   ],
+   "death_diff_pp": -0.03,
+   "death_diff_pp_ci": [
+    -0.08,
+    0.02
+   ]
+  },
+  "L50-L0": {
+   "arm": "L50",
+   "vs": "L0",
+   "copies": 52891,
+   "runs": 1000,
+   "arms": {
+    "L0": {
+     "n": 52891,
+     "death": 0.01189,
+     "hp_lost": 5.268,
+     "turns": 4.115,
+     "potions": 0.3067
+    },
+    "L50": {
+     "n": 52891,
+     "death": 0.0111,
+     "hp_lost": 5.373,
+     "turns": 4.486,
+     "potions": 0.3394
+    }
+   },
+   "hp_diff": 0.105,
+   "hp_diff_ci": [
+    0.0054,
+    0.2009
+   ],
+   "death_diff_pp": -0.079,
+   "death_diff_pp_ci": [
+    -0.14,
+    -0.02
+   ]
+  },
+  "L100-L0": {
+   "arm": "L100",
+   "vs": "L0",
+   "copies": 52800,
+   "runs": 1000,
+   "arms": {
+    "L0": {
+     "n": 52800,
+     "death": 0.01191,
+     "hp_lost": 5.273,
+     "turns": 4.1,
+     "potions": 0.3066
+    },
+    "L100": {
+     "n": 52800,
+     "death": 0.01309,
+     "hp_lost": 6.412,
+     "turns": 4.97,
+     "potions": 0.3725
+    }
+   },
+   "hp_diff": 1.139,
+   "hp_diff_ci": [
+    0.9809,
+    1.3017
+   ],
+   "death_diff_pp": 0.117,
+   "death_diff_pp_ci": [
+    0.04,
+    0.2
+   ]
+  },
+  "C256-L0": {
+   "arm": "C256",
+   "vs": "L0",
+   "copies": 52912,
+   "runs": 1000,
+   "arms": {
+    "L0": {
+     "n": 52912,
+     "death": 0.01189,
+     "hp_lost": 5.264,
+     "turns": 4.114,
+     "potions": 0.3067
+    },
+    "C256": {
+     "n": 52912,
+     "death": 0.01198,
+     "hp_lost": 5.178,
+     "turns": 4.109,
+     "potions": 0.3102
+    }
+   },
+   "hp_diff": -0.086,
+   "hp_diff_ci": [
+    -0.1377,
+    -0.0335
+   ],
+   "death_diff_pp": 0.009,
+   "death_diff_pp_ci": [
+    -0.05,
+    0.07
+   ]
+  },
+  "L25-C256": {
+   "arm": "L25",
+   "vs": "C256",
+   "copies": 52911,
+   "runs": 1000,
+   "arms": {
+    "C256": {
+     "n": 52911,
+     "death": 0.01198,
+     "hp_lost": 5.177,
+     "turns": 4.108,
+     "potions": 0.3102
+    },
+    "L25": {
+     "n": 52911,
+     "death": 0.01159,
+     "hp_lost": 5.146,
+     "turns": 4.284,
+     "potions": 0.3249
+    }
+   },
+   "hp_diff": -0.031,
+   "hp_diff_ci": [
+    -0.1023,
+    0.041
+   ],
+   "death_diff_pp": -0.04,
+   "death_diff_pp_ci": [
+    -0.1,
+    0.02
+   ]
+  },
+  "L50-C256": {
+   "arm": "L50",
+   "vs": "C256",
+   "copies": 52890,
+   "runs": 1000,
+   "arms": {
+    "C256": {
+     "n": 52890,
+     "death": 0.01199,
+     "hp_lost": 5.18,
+     "turns": 4.106,
+     "potions": 0.3103
+    },
+    "L50": {
+     "n": 52890,
+     "death": 0.0111,
+     "hp_lost": 5.373,
+     "turns": 4.486,
+     "potions": 0.3393
+    }
+   },
+   "hp_diff": 0.193,
+   "hp_diff_ci": [
+    0.0978,
+    0.2871
+   ],
+   "death_diff_pp": -0.089,
+   "death_diff_pp_ci": [
+    -0.15,
+    -0.03
+   ]
+  },
+  "L100-C256": {
+   "arm": "L100",
+   "vs": "C256",
+   "copies": 52800,
+   "runs": 1000,
+   "arms": {
+    "C256": {
+     "n": 52800,
+     "death": 0.01201,
+     "hp_lost": 5.186,
+     "turns": 4.095,
+     "potions": 0.3101
+    },
+    "L100": {
+     "n": 52800,
+     "death": 0.01309,
+     "hp_lost": 6.411,
+     "turns": 4.969,
+     "potions": 0.3725
+    }
+   },
+   "hp_diff": 1.224,
+   "hp_diff_ci": [
+    1.0719,
+    1.3807
+   ],
+   "death_diff_pp": 0.108,
+   "death_diff_pp_ci": [
+    0.03,
+    0.19
+   ]
+  }
+ },
+ "complete": true,
+ "provisional": "NOT_SHOWN",
+ "verdict": "NOT_SHOWN"
+}

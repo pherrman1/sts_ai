@@ -139,8 +139,8 @@ genuine wins and player deaths are label-valid; escapes, unresolved or
 turn-cap results, simulator-health failures, and other non-death losses are
 quarantined. Awakened One deaths remain in survival training but are marked
 ambiguous and excluded from loss-severity training. The companion
-`tools/combat_evaluator_contract.py`, `tools/train_combat_evaluator.py`, and
-`tools/combat_evaluator.py` provide fail-closed validation, deterministic
+`tools/combat_evaluator_contract.py` (removed 2026-11-30, PR #1214; see git history), `tools/train_combat_evaluator.py` (removed 2026-11-30, PR #1214; see git history), and
+`tools/combat_evaluator.py` (removed 2026-11-30, PR #1214; see git history) provide fail-closed validation, deterministic
 source-seed grouping, three XGBoost heads, and offline inference. The
 `combat_evaluator_v1` data manifest is authoritative: it binds the CSV hash,
 producer and executable hashes, exact frozen Silver teacher, seed block,
@@ -150,7 +150,7 @@ valid/win/death/ambiguous counts, and classify sparse loss tests as
 `INCONCLUSIVE_LOW_POWER`. This is offline V1 tooling only and is not
 integrated into combat search.
 
-`tools/train_combat_evaluator_semantic_branch.py` is the separate frozen
+`tools/train_combat_evaluator_semantic_branch.py` (removed 2026-11-30, PR #1214; see git history) is the separate frozen
 semantic-confirmation training adapter. It consumes exactly the 64 validated
 `combat_evaluator_semantic_branch_v1` sidecar manifests from the 1,024-source
 confirmation cohort, rejects producer/count/package-hash drift, and reuses
@@ -164,7 +164,7 @@ labels, invoke Silver or the simulator, export a runtime artifact, or replace
 Silver in gameplay. The bulk corpus, model outputs, and prediction CSV remain
 external evidence rather than tracked repository artifacts.
 
-`tools/analyze_combat_evaluator_silver_gate.py` is the follow-on offline
+`tools/analyze_combat_evaluator_silver_gate.py` (removed 2026-11-30, PR #1214; see git history) is the follow-on offline
 decision-level analysis adapter. It joins the frozen semantic sibling rows,
 combat sidecars, and held-out predictions by complete H=1 branch identity;
 reports ungated model ranking and target-mismatch diagnostics; searches only
@@ -181,7 +181,7 @@ The prepared next-generation OOC workflow is documented in
 [`operations/ooc-label-pipeline.md`](../operations/ooc-label-pipeline.md).
 `tools/ooc_pipeline_contract.py` validates a fail-closed frozen-combat-teacher
 and corpus manifest and parses arbitrary per-fight budget schedules/H plans;
-`tools/train_whole_combat_surrogate.py` fits seed-grouped XGBoost survival and
+`tools/train_whole_combat_surrogate.py` (removed 2026-11-30, PR #1214; see git history) fits seed-grouped XGBoost survival and
 winning-only conditional-HP models from a future one-row-per-fight corpus.
 These tools do not freeze a teacher, generate data, or authorize runtime
 surrogate use.
@@ -554,7 +554,7 @@ ordinary policy CE/Q error reports.
 ### Deployment VNet query distribution diagnostics
 
 The `STS_VNET_QUERY_LOG` producer was removed with Searcher2 (ADR-0020).
-`tools/vnet_distribution_shift.py` still compares existing deployment and
+`tools/vnet_distribution_shift.py` (removed 2026-11-30, PR #1223; see git history) still compares existing deployment and
 `combatgen` CSVs.
 
 ## Open questions
