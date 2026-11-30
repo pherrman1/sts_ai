@@ -1,6 +1,6 @@
 # StS AI knowledge base
 
-Last verified: 2026-09-04 against the current working tree.
+Last verified: 2026-11-30 for the Gen-2 Amber routing; 2026-09-04 against the current working tree.
 
 This knowledge base is the maintained technical reference for the repository.
 Code and executable behavior remain authoritative; `EXPERIMENTS.md` retains
@@ -16,7 +16,23 @@ code, tests, or docs; follow `AGENTS.md` for task-dependent reading.
 
 ## Reading paths
 
-For architecture:
+The repository holds two stacks. Gen 1 is the production stack: `one_combat`,
+Silver, the OOC policy chain and the compact-tree / CTM models. Most pages below
+describe it. Gen 2 is the Amber self-play replica that the live training run
+uses (`apps/az_bench/`, `tools/az_bench/`).
+
+For the Amber self-play stack (Gen 2):
+
+1. [Amber stack](architecture/amber-stack.md) — components, data flow,
+   checkpoint / replay formats, Gen-1 pieces it reuses.
+2. [Amber self-play run](operations/amber-selfplay-run.md) — start, resume,
+   control files, outputs, what must not break.
+3. [selfplay.py flags](operations/selfplay-py-flags.md) — every flag with its
+   default, live value and status.
+4. [Amber benchmarks](evaluation/amber-benchmarks.md) — fixed-seed A20 bench,
+   fight-level benches, probes, throughput.
+
+For architecture (Gen 1 unless noted):
 
 1. [Overview](architecture/overview.md)
 2. [Combat search](architecture/combat-search.md)
