@@ -7,9 +7,8 @@ set -euo pipefail
 BIN=$1
 D=tests/data/silver_price_table_identity
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-E=("PATH=/usr/local/bin:/usr/bin:/bin" "HOME=${HOME:-/tmp}" OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE STS_FAIR=1
-   STS_SILVER_SEARCH=1 STS_SILVER_EXACT_ROOT_BUDGETS=1 STS_SILVER_REUSE_CAP_MODE=allocated STS_SILVER_ADAPTIVE=0
-   STS_SILVER_VNET_LEAF_DIRECT=0 STS_SILVER_LEARNED_STOP=0 STS_ACT4REPLAY_CHAIN=heart)
+E=("PATH=/usr/local/bin:/usr/bin:/bin" "HOME=${HOME:-/tmp}" OMP_NUM_THREADS=1 OMP_DYNAMIC=FALSE
+   STS_SILVER_EXACT_ROOT_BUDGETS=1 STS_SILVER_ADAPTIVE=0 STS_SILVER_LEARNED_STOP=0 STS_ACT4REPLAY_CHAIN=heart)
 run() {  # run TAG [ENV...]; returns the run's exit status
   local tag=$1; shift
   env -i "${E[@]}" "$@" bash tools/seed_guard.sh "$BIN" act4replay 4 "$D/states.jsonl" "$T/$tag" 111459990 500 1 \

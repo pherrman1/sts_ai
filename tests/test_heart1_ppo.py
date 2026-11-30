@@ -300,7 +300,7 @@ class Heart1PpoTest(unittest.TestCase):
             net.to_bin(init)
             env = os.path.join(d, "a.env")
             with open(env, "w") as f:
-                f.write("STS_FAIR=1\n")
+                f.write("# default environment\n")
             store = "dir:" + os.path.join(d, "store")
             ppo_cloud.cmd_init([store, "A", "--init", init, "--env-file", env, "--one-combat-sha", "0" * 64,
                                 "--iterations", "2", "--games", "8", "--parts", "2", "--seed-base", "1",
@@ -573,7 +573,7 @@ class Heart1PpoTest(unittest.TestCase):
             net.to_bin(init)
             env = os.path.join(d, "a.env")
             with open(env, "w") as f:
-                f.write("STS_FAIR=1\n")
+                f.write("# default environment\n")
             store = "dir:" + os.path.join(d, "store")
             local = os.path.join(d, "local")
             common = ["--env-file", env, "--one-combat-sha", "0" * 64, "--games", "8", "--parts", "2",
@@ -676,7 +676,7 @@ class Heart1PpoTest(unittest.TestCase):
             net.to_bin(init)
             env = os.path.join(d, "a.env")
             with open(env, "w") as f:
-                f.write("STS_FAIR=1\n")
+                f.write("# default environment\n")
             store = "dir:" + os.path.join(d, "store")
             local = os.path.join(d, "local")
             common = ["--env-file", env, "--one-combat-sha", "0" * 64, "--games", "8", "--parts", "2",
