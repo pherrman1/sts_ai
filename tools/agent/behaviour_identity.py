@@ -606,6 +606,9 @@ if os.path.exists(mp):
 fl = os.path.join(out_dir, "f.jsonl")
 if os.path.exists(fl):
     res["fight_log"] = sorted(json.dumps(json.loads(x), sort_keys=True) for x in open(fl) if x.strip())
+    # --fight-roots stops when every fight is logged; the final metrics row can be taken before the driver counts
+    # the last run (seen: runs_done 3 vs 4 at one commit). The fight log and the checkpoint counters hold it.
+    res.get("metrics/counters", {}).pop("runs_done", None)
 print(json.dumps(res, sort_keys=True, indent=1))
 '''
 
