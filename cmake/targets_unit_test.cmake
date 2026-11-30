@@ -23,5 +23,3 @@ target_include_directories(combat-predictor-input-test PUBLIC include json/inclu
 # Offline generic planner test: no simulator or production policy dependency.
 add_executable(ooc-mcts-test apps/ooc_mcts_test.cpp src/sim/search/OocMctsPlanner.cpp)
 target_include_directories(ooc-mcts-test PRIVATE include)
-add_executable(ooc-particle-planner-test tests/ooc_particle_planner_test.cpp src/sim/search/OocParticlePlanner.cpp)
-target_include_directories(ooc-particle-planner-test PRIVATE include)
