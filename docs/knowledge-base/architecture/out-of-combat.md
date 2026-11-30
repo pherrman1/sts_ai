@@ -459,7 +459,7 @@ and `STS_OOC_MCTS_ACTIVE_LIZARD=1`. These rollbacks are exact only below A20: an
 `STS_OOC_MCTS_COMBAT_MODEL` or `STS_OOC_MCTS_BREW_FALLBACK_MODEL` override leaves the
 automatic stack, so the ascension-20 pathb-a20 stack (ADR-0033) is not loaded and
 `STS_OOC_MCTS_A20_CTM=1` then fails at startup (`a20Compatible` in
-`ooc_mcts_adapter.cpp`). Rollback to the
+`ooc_mcts_live_config.cpp`). Rollback to the
 #418 stack: `STS_OOC_MCTS_COMBAT_MODEL=selfplay/models/combat_transition_deepsets_pathb_r2.native`,
 `STS_OOC_MCTS_BREW_FALLBACK_MODEL=selfplay/models/combat_transition_near_full_escape_pathb_r2.native`
 and `STS_OOC_MCTS_ACTIVE_LIZARD=1`. Rollback to the pre-#418 stack:
@@ -931,8 +931,8 @@ labels or a new runtime policy. The prospective [protocol](../../experiments/evi
 binds source selection, loaded models, streams, CPU matching, resource caps and
 failure rules; its runner freezes a clean reviewed producer before seeds.
 
-`oocselectivesilverspec` exports loaded CTM identity and effective source policy
-without driving a game. `oocselectivesilverselftest` checks native sampler
+`oocselectivesilverspec` exported loaded CTM identity and effective source policy
+without driving a game (mode removed 2026-11-30, PR #1232). `oocselectivesilverselftest` checks native sampler
 isolation, RAW transfer, nonce consumption and the requested-three-combat
 first-MAP checkpoint horizon, including mandatory fourth-combat chains and
 earlier terminals. These audit modes are unavailable in the live advisor.
@@ -1545,7 +1545,7 @@ counterfactual labels. Trainer knobs: 3rd CLI arg / `STRAT_MAPS_CSV`,
 `STRAT_FREEZE_BASE=1` (train only `map_*`), `STRAT_INIT_PT` (seed the frozen
 base from a prior checkpoint); exporter writes the V6 magic and numpy-parity
 checks the graph path; C++ gains `OocStrategicNet::predictMapActionValue`
-(+`mapnntest` parity mode). E1 (frozen `ooc_strategic_qwin_cal.pt` base,
+(+`mapnntest` parity mode, removed 2026-11-30). E1 (frozen `ooc_strategic_qwin_cal.pt` base,
 40 epochs): val_pol_ce 0.426, q_top1_map 0.506 — offline gain, but the
 recorded-block A/B is neutral-to-negative at every probability-point margin
 (§100): the MAP gate itself costs ~12pp on the base at m0.01, and the encoder
@@ -2014,7 +2014,7 @@ with the search and its chain.
   values for every token but queries, attention output and feed-forward only
   for the choice tokens, and the value head is skipped. Every row is computed
   as before, so the logits are bit-identical; `one_combat heart1logitscheck
-  <weights> <records.jsonl> [reps]` checks that and times both passes
+  <weights> <records.jsonl> [reps]` (mode removed 2026-11-30, PR #1232) checked that and timed both passes
   (student C: about 1.55 → 0.79 ms per call). `policyStep` keeps the full
   pass when `STS_OOC_HEART1_TRACE` records the value.
 - Policy: temperature 0, the first maximum logit in token order. Gold, and

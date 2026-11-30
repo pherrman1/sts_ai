@@ -127,7 +127,8 @@ picks it from the paths changed against `origin/main` (`--dry-run` prints the pl
   target in Release (`cmake --build build/linux-gcc-release --target
   az_bench_native`, about 1 min); self-play on the Debug module is far slower.
 - A timeout or failure in a known flaky test (`test_run_train_resume`,
-  `az_eval_cache_ema_amber`, `az_eval_cache_compact`) is reported as
+  `az_eval_cache_ema_amber`, `az_eval_cache_compact`, `az_parallel_nodes`,
+  `az_leaf_rollout_parallel`, `az_eval_cache_gen`) is reported as
   pre-existing, not chased.
 
 ## Workflow-v2 handoff boundary

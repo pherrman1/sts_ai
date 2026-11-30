@@ -122,7 +122,7 @@ avoided.
 Historical table: the S2 sites below (`playoutBattleFair`, the non-fair
 `playoutBattle` loop) were removed by [ADR-0020](../../../decisions/0020-silver-only-combat-remove-searcher2-and-selfplay.md); see git history. On
 current main only the `takeAction` row has a production call site; the
-other reasons are reported only by `apps/test.cpp` self-tests.
+other reasons are reported only by `apps/unit_tests/` self-tests (dispatched by `apps/test.cpp`).
 
 | Reason | File/function | Condition tested |
 | --- | --- | --- |
@@ -276,7 +276,7 @@ root guard.
   `pushMultiSelectActions` (empty-hand zero-action origin, issue 87 step 2)
 - `include/combat/BattleContextBinary.h::serializeBattleContext` (capture
   format)
-- `apps/test.cpp::testSimHealthGambleEmptyHand`,
+- `apps/unit_tests/simulator_fidelity_tests.cpp::testSimHealthGambleEmptyHand`,
   `testSimHealthNonFairS2Empty`, `testSimHealthSelectionFailure`,
   `testSimHealthNonFairS2SelectionFailed`, `simHealthLoad`
 - `docs/knowledge-base/issues/2026-08-11-issue-87-gamble-empty-hand-silent-loss.md`

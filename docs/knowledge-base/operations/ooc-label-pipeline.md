@@ -565,7 +565,7 @@ consumes this schema.
 
 Whole-combat training first runs the full corpus validator, including exact canonical feature names/order, exact target/diagnostic suffix, unique fight keys, zero decision index, finite values, and teacher identity. It then uses source-seed groups for train/validation/test, performs variance filtering on TRAIN only, and fits XGBoost survival and winning-only conditional ending-HP models. Its output records the data hash, exact split, retained canonical feature names, parameters, and batch-1 timing. Offline scores do not authorize runtime integration.
 
-`ooccfaudit` is the narrow distribution-shift gate for those frozen models. It reservoir-samples at most one multi-action OOC decision from each source trajectory without consulting sibling outcomes, records the action actually executed by the source policy, copies the same hidden future into every legal sibling, advances each sibling only to its next combat, captures the canonical battle-start vector, and resolves that combat with the frozen teacher. `tools/audit_counterfactual_surrogate.py` (removed 2026-11-30, PR #1214; see git history) is hash-pinned to the Phase-1 models/manifest and reports chosen, unchosen, and combined scoring-rule slices. This audit neither retrains the models nor supplies a complete transition target.
+(The `ooccfaudit` mode was removed 2026-11-30, PR #1232; this paragraph describes it for its evidence.) `ooccfaudit` is the narrow distribution-shift gate for those frozen models. It reservoir-samples at most one multi-action OOC decision from each source trajectory without consulting sibling outcomes, records the action actually executed by the source policy, copies the same hidden future into every legal sibling, advances each sibling only to its next combat, captures the canonical battle-start vector, and resolves that combat with the frozen teacher. `tools/audit_counterfactual_surrogate.py` (removed 2026-11-30, PR #1214; see git history) is hash-pinned to the Phase-1 models/manifest and reports chosen, unchosen, and combined scoring-rule slices. This audit neither retrains the models nor supplies a complete transition target.
 
 Future branch rows must carry `sourceSeed`, `decisionIdx`, action identity, `futureIdx`, `H`, requested/actual budget schedule, prefix index, survival through prefix, conditional-alive bootstrap value, product, optional dense/reference value, runtime/search cost, validity, quarantine reason, and `teacherId`. Repeated futures and sibling actions are grouped by `(sourceSeed, decisionIdx)` for splitting. The 37 tradeoff contexts remain development/evaluation data and are excluded from training.
 
@@ -651,7 +651,7 @@ zero or one fight per branch; termination before combat produces no fake row.
 The combat features use the ordinary unmasked combat-evaluator state contract,
 whereas semantic source `richRow` retains its existing four-column mask.
 
-The label helper is shared with `combatevalgen`, preserving V1's HP ratios,
+The label helper is shared with `combatevalgen` (its `one_combat` dispatch was removed 2026-11-30, PR #1232; the helper stays), preserving V1's HP ratios,
 epsilon clamp, validity and quarantine semantics. Wins use terminal player HP
 before post-combat healing; true deaths use remaining non-minion enemy HP.
 Escapes, turn caps, missing decision hooks and health failures are invalid,
@@ -684,7 +684,9 @@ review and merge.
 
 #### Full-run battle-start V_win/L corpus
 
-`combatevalgen` accepts an optional final `RUNOUT.csv` argument. When omitted,
+The `combatevalgen` mode was removed 2026-11-30 (PR #1232); this section and
+its command describe the frozen producer for its evidence.
+`combatevalgen` accepted an optional final `RUNOUT.csv` argument. When omitted,
 the existing combat-evaluator CSV and behavior are unchanged. When supplied,
 the producer writes one source-level terminal row per requested seed, including
 `finalOutcome`, `finalWon`, completion/trajectory validity, fight counts,
@@ -1252,7 +1254,7 @@ a provenance manifest. The analyzer `tools/analyze_boss_headroom_347.py`
 non-combat step is `runFullRunOocPolicyStep` only: it never runs live OOC MCTS,
 so it cannot reproduce an MCTS-policy source even when `STS_OOC_MCTS=1`.
 `bossrescue347 1 SELECTION.json STATE_ID OUT_PREFIX` (research-only, one source
-per process) instead calls the ordinary `runFullRunOOC` under the source arm's
+per process; this mode and `bossrescue347selftest` were removed 2026-11-30, PR #1232/#1233) instead called the ordinary `runFullRunOOC` under the source arm's
 environment. A thread-local `t_bossEntryHook` (`run_driver.h`, unset elsewhere)
 captures the selected act's boss entry before Silver initializes the battle and
 records that fight's action trace. The mode requires the reconstructed run to
@@ -1380,7 +1382,9 @@ tools/seed_guard.sh build/one_combat oockbudgeteval 32 build/ooc_k_budget/manife
 python tools/analyze_ooc_k_budget.py stageA_A.shard-*-of-24.csv stageA_B.shard-*-of-24.csv --spec build/ooc_k_budget/experiment.json --output analysis.json
 ```
 
-`oockbudgeteval` consumes an `ooc_k_budget_manifest_v1` JSON manifest frozen
+The `oockbudgeteval` mode was removed 2026-11-30 with
+`apps/one_combat/ooc_factor_eval.cpp` (PR #1232), so the commands above no
+longer run on main. `oockbudgeteval` consumed an `ooc_k_budget_manifest_v1` JSON manifest frozen
 from the complete PR-100 audit CSV (by `tools/make_ooc_k_budget_manifest.py`,
 removed 2026-11-30, PR #1224, see git history). Before
 opening an output, it replays every source decision under the exact-10k Silver

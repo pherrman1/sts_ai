@@ -210,6 +210,7 @@ seeds 111459990-993, binary `119323af` of commit `f166386b`, four processes on a
 
 ## Related
 
-- `apps/one_combat/potion_price_probe.cpp` (battle-start forks, short horizon, model bootstrap).
+- `apps/one_combat/potion_price_probe.cpp` (battle-start forks, short horizon, model bootstrap) was
+  removed 2026-11-30 with the `potionpriceprobe` mode (PR #1232); see git history.
 - `apps/one_combat/a4_perturb.cpp` (Act-4 entry perturbations, counter table).
 - Ledger §731, §732, §745, §746 (Heart-entry paired labels and fits), §739 (cheap-combat proxy).
