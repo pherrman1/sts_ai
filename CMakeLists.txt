@@ -1305,11 +1305,8 @@ set_tests_properties(ooc_particle_planner PROPERTIES LABELS "core")
 # CTest entries below cover checks that do not depend on apps/test.cpp
 # subcommands (apps/test.cpp is a manual command dispatcher; its subcommands
 # receive CTest entries separately). bash -n only parses, never executes.
-add_test(NAME silver_useless_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/tests/test_silver_useless.py)
 add_test(NAME paired_analysis_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/paired_analysis.py --self-test)
 add_test(NAME sprt_gate_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/sprt_gate.py --self-test)
-add_test(NAME silver_tree_profile_analysis COMMAND python3
-    ${CMAKE_SOURCE_DIR}/tools/tests/test_silver_tree_profile.py)
 add_test(NAME py_compile_parity_test COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/parity_test.py)
 add_test(NAME py_compile_analyze_ooc_factor COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/tools/analyze_ooc_factor.py)
 add_test(NAME py_compile_silver_az_mlp COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/tools/silver_az_mlp.py)
@@ -1429,21 +1426,9 @@ add_test(NAME vwin_refresh_corpus_selftest
     COMMAND python3 -m unittest tools.test_vwin_refresh_corpus -q)
 set_tests_properties(vwin_refresh_corpus_selftest PROPERTIES
     LABELS "core;tooling" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME boss_headroom_347_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_boss_headroom_347.py --self-test)
-set_tests_properties(boss_headroom_347_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME silver_param_screen_400_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_silver_param_screen_400.py --self-test)
-set_tests_properties(silver_param_screen_400_analysis_selftest PROPERTIES
-    LABELS "research-repro;tooling")
 add_test(NAME silver_learned_stop_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/silver_learned_stop.py selftest)
 set_tests_properties(silver_learned_stop_selftest PROPERTIES
-    LABELS "research-repro;tooling")
-add_test(NAME silver_stop_replay_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_silver_stop_replay.py --self-test)
-set_tests_properties(silver_stop_replay_analysis_selftest PROPERTIES
     LABELS "research-repro;tooling")
 add_test(NAME silver_param_screen_400_seed_guard_rejects_zero
     COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh guard-only

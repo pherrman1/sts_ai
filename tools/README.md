@@ -63,18 +63,9 @@ They maintain their own conventions and import paths.
 Model export scripts have not been moved into a `tools/export/` category.
 Root exporters (`export_combat_model.py`, `export_strategic.py`,
 `export_strategic_tok.py`, `export_win_model.py`,
-`export_ooc_checkpoint.py`) and flat `tools/` exporters
-(`tools/export_strategic_predictions.py`; `tools/export_catboost_vnet.py` was removed
-2026-11-30, PR #1223, see git history)
-retain their existing locations and invocation conventions.
-
-## Active vs reproducibility-only
-
-Scripts under `tools/run/` include both current experiment harnesses (used
-in ongoing strategic-policy research) and historical data
-generation loops (`datagen_loop.sh`, `datagen2_loop.sh`) retained for
-reproducibility. See `docs/knowledge-base/evaluation/current-research.md`
-for the active set.
+`export_ooc_checkpoint.py`) retain their existing locations and invocation
+conventions. The flat `tools/` exporters were removed 2026-11-30 (PRs #1223,
+#1224; see git history).
 
 ## Intentionally retained root clusters
 
