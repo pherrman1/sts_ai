@@ -50,16 +50,6 @@ set_target_properties(runic-dome-lifecycle-test PROPERTIES OUTPUT_NAME runic_dom
 target_include_directories(runic-dome-lifecycle-test PRIVATE include json/include)
 target_link_options(runic-dome-lifecycle-test PRIVATE -Wl,--gc-sections)
 
-add_executable(silver-useless-replay apps/silver_useless_replay.cpp $<TARGET_OBJECTS:sts_core_objects>)
-set_target_properties(silver-useless-replay PROPERTIES OUTPUT_NAME silver_useless_replay)
-target_include_directories(silver-useless-replay PRIVATE include json/include)
-
-# Bounded public-state research probe; never linked into the gameplay executables.
-add_executable(silver-public-pair-probe apps/silver_public_pair_probe.cpp $<TARGET_OBJECTS:sts_core_objects>)
-set_target_properties(silver-public-pair-probe PROPERTIES OUTPUT_NAME silver_public_pair_probe)
-target_include_directories(silver-public-pair-probe PRIVATE include json/include)
-link_ctm_crypto(silver-public-pair-probe)
-
 # Same-turn infinity oracle: research executable, no production linkage.
 add_executable(combat-infinity-oracle apps/combat_infinity_oracle.cpp $<TARGET_OBJECTS:sts_core_objects>)
 set_target_properties(combat-infinity-oracle PROPERTIES OUTPUT_NAME combat_infinity_oracle)
@@ -75,7 +65,7 @@ target_include_directories(combat-knowledge-neutrality-test PRIVATE include json
 target_link_options(combat-knowledge-neutrality-test PRIVATE -Wl,--gc-sections)
 
 # The pybind11 module needs CPython development headers (python3-dev). Core
-# targets (main, one_combat, test, small-test) must not depend on them, so the
+# targets (one_combat, unit-test) must not depend on them, so the
 # module is skipped with a warning when headers are absent.
 find_package(Python COMPONENTS Interpreter Development.Module QUIET)
 if(Python_Development.Module_FOUND)
@@ -146,11 +136,6 @@ target_include_directories(expert-seed-probe PUBLIC json/include)
 add_executable(expert-replay-probe apps/expert_replay_probe.cpp $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(expert-replay-probe PUBLIC include)
 target_include_directories(expert-replay-probe PUBLIC json/include)
-
-add_executable(main apps/main.cpp $<TARGET_OBJECTS:sts_core_objects>)
-target_link_directories(main PRIVATE json::nlohmann_json)
-target_include_directories(main PUBLIC include)
-target_include_directories(main PUBLIC json/include)
 
 add_executable(run_goal_test tests/run_goal_test.cpp $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(run_goal_test PRIVATE include json/include)
@@ -1285,12 +1270,6 @@ set_target_properties(unit-test PROPERTIES OUTPUT_NAME test)
 target_include_directories(unit-test PUBLIC include)
 target_link_directories(unit-test PUBLIC json::nlohmann_json)
 target_include_directories(unit-test PUBLIC json/include)
-
-add_executable(small-test apps/small-test.cpp bindings/bindings-util.cpp $<TARGET_OBJECTS:sts_core_objects>)
-target_link_directories(small-test PRIVATE json::nlohmann_json)
-target_include_directories(small-test PUBLIC include)
-target_include_directories(small-test PUBLIC json/include)
-target_include_directories(small-test PUBLIC bindings)
 
 add_executable(combat-predictor-input-test
     apps/combat_predictor_input_test.cpp

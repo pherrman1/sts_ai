@@ -32,7 +32,6 @@
 #include "combat/BattleContext.h"
 #include "sim/ConsoleSimulator.h"
 #include "sim/PrintHelpers.h"
-#include "sim/RandomAgent.h"
 #include "sim/search/ScumSearchAgent2.h"
 #include "sim/search/SimpleAgent.h"
 #include "sim/search/RunGoal.h"
