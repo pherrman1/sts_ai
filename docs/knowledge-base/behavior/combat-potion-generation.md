@@ -97,7 +97,7 @@ The original corpus and source splits are unchanged. The final V2 cohort support
 - `src/game/Game.cpp::generateDiscoveryCards`
 - `src/combat/BattleContext.cpp::obtainPotion`, `drinkPotion`, `triggerAndMoveToExhaustPile`
 - `src/combat/Actions.cpp::CodexAction`, `PutRandomCardsInDrawPile`
-- `tools/combat_transition_potion_support_audit.py`
+- `tools/combat_transition_potion_support_audit.py` (removed 2026-11-30, PR #1218; see git history)
 
 ## Known limitations
 

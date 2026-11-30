@@ -64,7 +64,8 @@ Model export scripts have not been moved into a `tools/export/` category.
 Root exporters (`export_combat_model.py`, `export_strategic.py`,
 `export_strategic_tok.py`, `export_win_model.py`,
 `export_ooc_checkpoint.py`) and flat `tools/` exporters
-(`tools/export_catboost_vnet.py`, `tools/export_strategic_predictions.py`)
+(`tools/export_strategic_predictions.py`; `tools/export_catboost_vnet.py` was removed
+2026-11-30, PR #1223, see git history)
 retain their existing locations and invocation conventions.
 
 ## Active vs reproducibility-only
