@@ -1,7 +1,7 @@
 <!-- Ledger shard 07: CURRENT append target since 2026-11-30 (see EXPERIMENTS.md "Ledger shards").
      Append new entries below as `## §TBD — title`; tools/ledger_assign.py assigns the number at merge. -->
 
-## §TBD — Advisor repair: `amber_advisor.py` / `amber_probe.py` / `explain*.py` evaluate the checkpoint's net (enemy gates and bias via `net_like_ckpt`, driver input flags from the checkpoint, fail-closed loading); on 259 fixed states the prior barely moves (KL 0.006 nats, 0 % argmax change) but the searched pick changes in 48 % (control 0 %) → FIXED, tooling only (cloud, 2026-11-30)
+## §882 — Advisor repair: `amber_advisor.py` / `amber_probe.py` / `explain*.py` evaluate the checkpoint's net (enemy gates and bias via `net_like_ckpt`, driver input flags from the checkpoint, fail-closed loading); on 259 fixed states the prior barely moves (KL 0.006 nats, 0 % argmax change) but the searched pick changes in 48 % (control 0 %) → FIXED, tooling only (cloud, 2026-11-30)
 
 **Question (AGREED-4 item 4 / P21a; Philipp chose "Alles, Reparatur jetzt" 2026-11-30 11:05 CET):** the advisor did not
 evaluate the live net: `explain.load_net` built it without enemy gate / bias (dropped silently by

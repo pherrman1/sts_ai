@@ -1,7 +1,7 @@
 # Advisor evaluates the live net: before / after the repair (2026-11-30)
 
 Spec: AGREED-4 item 4 (P21a, Claude x Carbon, `discussion/carbon-20261127/031-carbon.md` §2.3, `032-claude.md` §2.1).
-Ledger: §TBD (ledger-07).
+Ledger: §882 (ledger-07).
 
 ## What was wrong (main ad4a75e)
 
