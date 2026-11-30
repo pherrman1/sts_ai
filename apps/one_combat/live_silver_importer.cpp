@@ -1838,7 +1838,6 @@ std::string silverActionLabel(const silver_bridge::SemanticAction &action,
     if (action.type != silver_bridge::SemanticActionType::CARD) return "Card selection";
     const std::string name = cardName(action.card);
     if (action.target >= 0 && action.target < state.monsterCount) {
-        const auto id = state.monsters[action.target].id;
         return name + " -> Monster " + std::to_string(action.target + 1);
     }
     return name;

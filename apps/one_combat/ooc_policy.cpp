@@ -171,7 +171,6 @@ bool oocOnePlyCardRewardPolicy(GameContext &gc, const search::ScumSearchAgent2 &
         return takeQualifiedV4CardReward(gc, t_curPath ? *t_curPath : emptyPath,
                                          g_oocStrategicTokNet, margin);
     }
-    using RT = search::GameAction::RewardsActionType;
     std::vector<search::GameAction> actions = v4CandidateActions(gc);
     if (actions.empty()) return false;
     std::vector<double> q(actions.size(), -1e100);   // per-action scores for the regret gate

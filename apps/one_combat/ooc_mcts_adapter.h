@@ -460,10 +460,6 @@ sts::search::OocMctsResult selectOocMctsAction(const GameContext &, const PathHi
 // {"terminal", "value"} and, for non-terminal ends, the end's heart features.
 nlohmann::json liveRootLeafTails(const GameContext &, const PathHistory &, const OocPolicyThreadState &,
     std::uint64_t salt, unsigned repeats);
-// Research (§425 gold scoring): one decision with the live OOC MCTS
-// configuration on a copied state; returns the root summary as JSON.
-nlohmann::json scoreLiveOocMctsDecision(const GameContext &, const PathHistory &,
-    std::uint64_t runSeed, std::uint64_t decisionIndex);
 // Fresh semantic identity resolution; failure leaves live state untouched.
 bool executeOocMctsRoot(GameContext &, const OocGameContextModel::Candidate &, std::string &error);
 bool oocMctsPolicyStep(GameContext &, const PathHistory &, std::uint64_t runSeed,

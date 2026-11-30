@@ -60,7 +60,6 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/heart1_commands.cpp
     apps/one_combat/silver_price_table.cpp
     apps/one_combat/heart1_record_invariance.cpp
-    apps/one_combat/rollout_student.cpp
     apps/one_combat/differential_state.cpp
     apps/one_combat/differential_replay_native.cpp
     apps/one_combat/run_trace.cpp
