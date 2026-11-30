@@ -328,10 +328,11 @@ max-HP or price-table terms can still fall below it). `STS_SILVER_MAX_BACKUP` (l
 tie-breaker candidate for sure-win stalls, where potion edges lower a card play's
 mean below End Turn's; `one_combat` accepts it since 2026-11-06.
 
-The stage-R risk veto (`STS_SILVER_RISK_VETO`, a risk-averse root choice) and
-order-dominance pruning (`STS_SILVER_ORDER_DOMINANCE`, `_DOMINANCE_*`,
-`SilverDominance.*`) were removed in refactor P5 after ledger-06 §765 (the veto
-never fired) and §809/§810 (DROP / practically null).
+The stage-R risk veto (`STS_SILVER_RISK_VETO`, a risk-averse root choice) was
+removed in refactor P5 after ledger-06 §765 (the veto never fired).
+Order-dominance pruning (`STS_SILVER_ORDER_DOMINANCE`, `_DOMINANCE_OBSERVE`,
+`_DOMINANCE_MIN_VISITS`, `SilverDominance.*`) stays a research option: §810
+(round 2) is INCONCLUSIVE and a larger block or whole-run gate is open.
 `silver_hidden_info_invariance` checks that the
 production search root (`nativeSilverSearchRoot`) and a plain `SilverSearcher`
 on it (no root or tree prior, learned stop or leaf models; turn-0 A20 starter

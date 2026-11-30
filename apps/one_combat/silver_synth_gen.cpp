@@ -58,6 +58,10 @@
 // budget: {budget, edge (the pick as an index into the row's edges, -1 if unmatched), sims, cpu (thread seconds)},
 // and `mainCpu`, the played search's thread seconds. Play is bit-identical with the ladder on or off.
 //
+// STS_SILVER_DOMINANCE_OBSERVE=mask (#1057 round 2) makes the played searcher compute the order-dominance rules'
+// flags without honoring them, and every searched multi-edge root row adds `domWaste` (dominanceWasteJson). Play is
+// bit-identical.
+//
 // STS_AZGEN_EXTRA_LABELS=nodes:N,playouts:M,sims:L[,minvisits:V] (silverazgen only, default off; requires
 // STS_AZGEN_WHOLE_RUN_GUMBEL=1; N, M in 0..16 with N + M > 0, L in 1..100,000, V >= 1, default 256) is the next
 // prior's broad data (2026-11-16, issue #1053 follow-up): after the played search of every searched multi-edge root,
@@ -301,6 +305,48 @@ double backedValue(const search::SilverSearcher::Node &node, int minVisits) {
     return node.evaluationSum / node.simulationCount;
 }
 
+// Round-2 dominance counters (#1057) as JSON.
+nlohmann::json domStatsJson(const search::SilverSearcher::OrderDominanceStats &d) {
+    return {{"nodes", d.nodes}, {"guarded", d.guardedNodes}, {"tests", d.tests}, {"skipped", d.skipped},
+            {"swapFlagged", d.pruned}, {"seconds", d.seconds}, {"ruleNodes", d.ruleNodes},
+            {"relaxGuarded", d.relaxGuarded}, {"endStates", d.endStates}, {"endAdjTests", d.endAdjTests},
+            {"endAdjFlagged", d.endAdjFlagged}, {"segStateFlagged", d.segStateFlagged},
+            {"segEndFlagged", d.segEndFlagged}};
+}
+
+// STS_SILVER_DOMINANCE_OBSERVE on the played searcher (#1057 round 2): the rules' flags in the played tree, never
+// honored. waste = SilverSearcher::dominanceWaste; rootEdges = per root edge [visits, flag mask] (the root is never
+// pruned, so these are what a root-candidate filter would remove); stats = the counters since the last row of the
+// same searcher (the searcher keeps its tree across decisions).
+nlohmann::json dominanceWasteJson(const search::SilverSearcher &searcher) {
+    thread_local const void *prevSearcher = nullptr;
+    thread_local search::SilverSearcher::OrderDominanceStats prev;
+    const auto &cur = searcher.orderDominanceStats;
+    if (prevSearcher != &searcher || cur.ruleNodes < prev.ruleNodes || cur.nodes < prev.nodes) prev = {};
+    search::SilverSearcher::OrderDominanceStats d;
+    d.nodes = cur.nodes - prev.nodes;
+    d.guardedNodes = cur.guardedNodes - prev.guardedNodes;
+    d.tests = cur.tests - prev.tests;
+    d.skipped = cur.skipped - prev.skipped;
+    d.pruned = cur.pruned - prev.pruned;
+    d.seconds = cur.seconds - prev.seconds;
+    d.ruleNodes = cur.ruleNodes - prev.ruleNodes;
+    d.relaxGuarded = cur.relaxGuarded - prev.relaxGuarded;
+    d.endStates = cur.endStates - prev.endStates;
+    d.endAdjTests = cur.endAdjTests - prev.endAdjTests;
+    d.endAdjFlagged = cur.endAdjFlagged - prev.endAdjFlagged;
+    d.segStateFlagged = cur.segStateFlagged - prev.segStateFlagged;
+    d.segEndFlagged = cur.segEndFlagged - prev.segEndFlagged;
+    prev = cur;
+    prevSearcher = &searcher;
+    const auto w = searcher.dominanceWaste();
+    nlohmann::json rootEdges = nlohmann::json::array();
+    for (const auto &e : searcher.rootNode().edges) rootEdges.push_back({e.visitCount, e.domMask});
+    return {{"rules", searcher.dominanceObserve}, {"rootSims", w.rootSims}, {"swap", w.swap}, {"endAdj", w.endAdj},
+            {"segState", w.segState}, {"segEnd", w.segEnd}, {"any", w.any}, {"rootEdges", rootEdges},
+            {"stats", domStatsJson(d)}};
+}
+
 nlohmann::json rootEdges(const search::SilverSearcher &searcher) {
     nlohmann::json edges = nlohmann::json::array();
     const auto &state = searcher.rootSearchState();
@@ -399,6 +445,8 @@ struct FightRecorder {
             row["ladder"] = lad;
             row["mainCpu"] = view.mainCpu;
         }
+        if (searcher.dominanceObserve != 0 && !view.skipped && searcher.rootNode().edges.size() > 1)
+            row["domWaste"] = dominanceWasteJson(searcher);
         try {
             row["wire"] = wireJson(state, context);
         } catch (const std::exception &e) {
@@ -901,6 +949,10 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
                                     {"rows", "ladder[] = {budget, edge, sims, cpu}: a fresh Gumbel root search of the"
                                              " root per budget after the played one; mainCpu = the played search's"
                                              " thread seconds"}};
+    if (search::SilverSearcher::envDominanceObserve() != 0)
+        manifest["dominanceObserve"] = {{"rules", search::SilverSearcher::envDominanceObserve()},
+                                        {"rows", "domWaste on every searched multi-edge root: the played tree's"
+                                                 " dominance flags (observed, never honored)"}};
     if (extrasOn)
         manifest["extraLabels"] = {{"nodes", extras.nodes}, {"playouts", extras.playouts}, {"sims", extras.sims},
                                    {"minVisits", extras.minVisits}, {"treeRows", extraTree},
