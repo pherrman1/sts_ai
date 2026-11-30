@@ -75,16 +75,15 @@ import refactors:
 
 - **Strategic token cluster:** `strategic_tok_net.py`,
   `strategic_tok_contract.py`, `strategic_split.py`,
-  `strategic_metrics.py`, `strategic_gate_contract.py` — imported by root
+  `strategic_gate_contract.py` — imported by root
   trainers, root exporters, and `tools/` scripts. Moving one would break the
   others.
 
-- **Former self-play scripts:** `train_value_combat.py`, `train_winrate.py`,
-  `train_rest_cf.py`, `train_card_cf.py`, `v_server.py`
+- **Former self-play scripts:** `train_winrate.py`, `v_server.py`
   and `paired_analysis.py` were driven by the self-play loop, which ADR-0020
   removed. They remain usable standalone.
 
-- **Cross-imported modules:** `train_deckset.py`, `train_combat_deepsets.py`,
+- **Cross-imported modules:** `train_deckset.py`,
   `train_combat_dist.py`, `export_combat_model.py` — imported by both root
   scripts and `tools/` scripts.
 
