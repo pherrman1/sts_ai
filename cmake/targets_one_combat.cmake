@@ -38,6 +38,7 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/ooc_native_fallback.cpp
     apps/one_combat/combat_transition_near_full.cpp
     apps/one_combat/combat_transition_runtime.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     apps/one_combat/combat_transition_native_contract.cpp
     apps/one_combat/ooc_policy.cpp
     apps/one_combat/ooc_v4_encoding.cpp
@@ -171,6 +172,7 @@ target_sources(one_combat_advisor PRIVATE
     apps/one_combat/combat_transition.cpp
     apps/one_combat/combat_transition_near_full.cpp
     apps/one_combat/combat_transition_runtime.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     apps/one_combat/combat_transition_native_contract.cpp)
 target_link_libraries(one_combat_advisor PRIVATE sts_core_objects)
 link_ctm_crypto(one_combat_advisor)
@@ -191,6 +193,7 @@ add_executable(test_live_ooc_policy apps/test_live_ooc_policy.cpp
     apps/one_combat/compact_tree.cpp apps/one_combat/combat_predictor_input.cpp
     apps/one_combat/combat_transition.cpp apps/one_combat/combat_transition_near_full.cpp
     apps/one_combat/combat_transition_runtime.cpp apps/one_combat/combat_transition_native_contract.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(test_live_ooc_policy PRIVATE include json/include apps)
 link_ctm_crypto(test_live_ooc_policy)
@@ -210,6 +213,7 @@ add_executable(live_ooc_parity_test apps/live_ooc_parity_test.cpp
     apps/one_combat/ooc_native_fallback.cpp
     apps/one_combat/combat_predictor_input.cpp apps/one_combat/combat_transition.cpp
     apps/one_combat/combat_transition_near_full.cpp apps/one_combat/combat_transition_runtime.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     apps/one_combat/combat_transition_native_contract.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(live_ooc_parity_test PRIVATE include json/include apps)
@@ -222,6 +226,7 @@ add_executable(live_ctm_importer_test apps/live_ctm_importer_test.cpp
     apps/one_combat/combat_transition.cpp
     apps/one_combat/combat_transition_near_full.cpp
     apps/one_combat/combat_transition_runtime.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     apps/one_combat/combat_transition_native_contract.cpp
     apps/one_combat/compact_tree.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
@@ -271,6 +276,7 @@ target_include_directories(parity_test PUBLIC json/include)
 add_executable(combat_transition_runtime_probe tests/combat_transition_runtime_probe.cpp
     apps/one_combat/combat_transition_near_full.cpp
     apps/one_combat/combat_transition_runtime.cpp
+    apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
     apps/one_combat/combat_transition_native_contract.cpp
     apps/one_combat/combat_predictor_input.cpp apps/one_combat/combat_transition.cpp
     apps/one_combat/compact_tree.cpp

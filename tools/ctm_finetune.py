@@ -353,7 +353,7 @@ def export(args):
 
 def _embedded_a20_manifest():
     """The built-in pathb-a20 manifest (kA20CandidateManifest) from the runtime source."""
-    text = (ROOT / 'apps/one_combat/combat_transition_runtime.cpp').read_text()
+    text = (ROOT / 'apps/one_combat/ctm_manifests.cpp').read_text()
     start = text.index('kA20CandidateManifest[]=R"json(') + len('kA20CandidateManifest[]=R"json(')
     body = text[start:text.index(')json"', start)]
     expected = text[text.index('kA20CandidateManifestSha256[]="') + 31:][:64]

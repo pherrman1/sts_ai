@@ -63,6 +63,7 @@ if(Python_Development.Module_FOUND)
         apps/one_combat/combat_transition.cpp
         apps/one_combat/combat_transition_near_full.cpp
         apps/one_combat/combat_transition_runtime.cpp
+        apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
         apps/one_combat/combat_transition_native_contract.cpp
         $<TARGET_OBJECTS:sts_core_pic_objects>)
     target_include_directories(az_bench_live PRIVATE include json/include apps/az_bench apps)
