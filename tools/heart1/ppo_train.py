@@ -30,7 +30,7 @@ Architecture arms (PREREG ppo_arch_screen_20261102; all off by default, and off 
                       reached (BCE), from the game line; added to the full loss only (not to a value warm-up).
   --value-sparse K    value loss on each act's first decision plus K seeded random decisions per game.
   --inputs x3_deck    zero-init deck aggregates (ppo_model.deck_aggregates) on the fixed-observation token;
-                      exported, so actors need a one_combat that reads x3_deck (heart1_policy.cpp deckAggregates).
+                      exported, so actors need a one_combat that reads x3_deck (heart1_commands.cpp deckAggregates).
 --extra-blocks, --critic, --aux-heads and --inputs are structure: a fresh --init applies them to the start net; a resumed --state must already have
 them (fork_learner / `ppo_cloud.py init --fork-dir` adds them to a running arm's checkpoint).
 

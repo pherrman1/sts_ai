@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression self-test for `one_combat winnettest` truncated-tree detection.
 
-WinNet::load (apps/one_combat.cpp) previously set ok=true unconditionally
+WinNet::load (now CompactTreeNet::load, apps/one_combat/compact_tree.cpp) previously set ok=true unconditionally
 after parsing: a truncated compact tree file left ntrees=0 (or partially-read
 nodes with uninitialized feature indices) yet reported success, producing
 silent constant predictions or UB in predict(). Since 2026-08-08 the loader
