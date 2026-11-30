@@ -76,7 +76,7 @@ namespace {
     };
 
     // --hp-nan-every N: about one fake-net row in N gives a NaN floor HP distribution (a search row that is no
-    // distribution); the run driver skips such rows in the floor's EMA chain (STS_AZ_HP_TARGET_GUARD).
+    // distribution); the run driver skips such rows in the floor's EMA chain (§851).
     int hpNanEvery = 0;
 
     // Plays cfg.maxRuns runs with a fake net that is a hash of each row's live input (and of the weights version

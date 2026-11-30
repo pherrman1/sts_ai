@@ -96,19 +96,17 @@ The `STS_AZGEN_*` variables in `NativeSilverBackend.h` / `SilverSearcher.h` belo
 
 ### Environment variables read by the stack
 
-All of them default to on (unset or anything but `0`). `=0` restores the old behaviour.
+Folded 2026-11-30 (refactor W4-P1): the kill-switches of the default-on driver
+fixes `STS_AZ_KEY_HOLES` (§836), `STS_AZ_KEY_HOLES2` (§844), `STS_AZ_POOL_TRIM`,
+`STS_AZ_EDGE_SHRINK`, `STS_AZ_SINGING_BOWL`, `STS_AZ_OOC_POTIONS`,
+`STS_AZ_FIGHT_START_END` (§842), `STS_AZ_HP_TARGET_GUARD` (§851),
+`STS_AZ_MULTISELECT_BALANCED` (§860) and `STS_HIDDEN_LAYOUT_FIX` are gone; the
+fixes are unconditional and `RunDriver`'s constructor throws
+`<NAME> was removed 2026-11-30 (fix is unconditional); unset it` when one is set.
+Older behaviour is reproducible only from commits before that change.
 
 | Variable | Read in | Effect of `=0` | Ledger |
 | --- | --- | --- | --- |
-| `STS_AZ_KEY_HOLES` | `az_run_driver.cpp` `keyHolesClosed` | Smoke Bomb allowed at the act-3 burning elite; Secret Portal enterable without keys | §836 |
-| `STS_AZ_KEY_HOLES2` | `az_run_driver.cpp` `keyHoles2Closed` | N'loth's Hungry Face may empty the Sapphire chest; old act-3 route mask | §844 |
-| `STS_AZ_POOL_TRIM` | `RunDriver::workerLoop` | No node-pool trim | — |
-| `STS_AZ_EDGE_SHRINK` | `RunDriver::workerLoop` | Edge vectors keep their largest capacity | — |
-| `STS_AZ_SINGING_BOWL` | `RunDriver::workerLoop` | Old action list without Singing Bowl actions | — |
-| `STS_AZ_OOC_POTIONS` | `RunDriver::workerLoop` | Old action list without out-of-combat potion discards and drinks | — |
-| `STS_AZ_FIGHT_START_END` | `RunDriver::workerLoop` | A fight decided before its first decision ends the run as a stall loss | §842 |
-| `STS_AZ_HP_TARGET_GUARD` | `RunDriver::workerLoop` | A non-distribution floor-HP search row ends the process | §851 |
-| `STS_AZ_MULTISELECT_BALANCED` | `AmberEncoder.cpp` | Old SELECT_MANY action order (`0` or `1` only) | §860 |
 | `STS_AZ_NONFINITE_GUARD` | `selfplay.py` | No non-finite net output guard at inference | §855 |
 
 Other variables:
@@ -117,8 +115,7 @@ Other variables:
   `amber_net.input_options_from_ckpt` sets it for tools that load a checkpoint.
 - `STS_AZ_KEYLESS_LOG=1` logs keyless victories to stderr.
 - The driver also inherits the engine fix flags it reaches, for example
-  `STS_HIDDEN_LAYOUT_FIX` (`OocHiddenFuture.cpp`) and `STS_MONSTER_POWER_SATURATE_FIX`
-  (§846).
+  `STS_MONSTER_POWER_SATURATE_FIX` (§846).
 - The [environment-variable reference](../operations/environment-variables.md) documents
   only some of these.
 

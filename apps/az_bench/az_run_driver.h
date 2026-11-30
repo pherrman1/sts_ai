@@ -230,18 +230,15 @@ namespace sts::azbench {
     // (search::heartKeyAction / heartKeyActionAllowed, keys collected). Returns -1 when nothing was removed, 0 / 1 / 2
     // when a Sapphire / Ruby / Emerald backstop left a single action, 3 when the Emerald rule narrowed the Act-3 route
     // to the edges that still reach the burning elite, or when the act-3 Secret Portal (missing key) lost its accept or
-    // Face Trader its trade (keyHoles2Closed). A chest forced open to spend a charged Hungry Face returns 0.
+    // Face Trader its trade (Sapphire missing, §844). A chest forced open to spend a charged Hungry Face returns 0.
     int keyBackstopActions(const GameContext &gc, std::vector<search::GameAction> &v);
 
-    // Key-hole closures of forceKeys (2026-11-21, on unless STS_AZ_KEY_HOLES=0): an act-3 Secret Portal with a key
-    // missing offers only its leave option (keyBackstopActions), and a Smoke Bomb is not offered at the act-3 burning
-    // elite without the Emerald Key (keyEscapeForfeitsEmerald: the fight's SilverSearchContext::escapeForfeitsRun,
-    // used for the action list only; the net input keeps that flag at 0).
-    bool keyHolesClosed();
-    // Second round (2026-11-21, on unless STS_AZ_KEY_HOLES2=0), Sapphire missing: a chest is opened while N'loth's Hungry
+    // Key-hole closures of forceKeys (2026-11-21, §836): an act-3 Secret Portal with a key missing offers only its leave
+    // option (keyBackstopActions), and a Smoke Bomb is not offered at the act-3 burning elite without the Emerald Key
+    // (keyEscapeForfeitsEmerald: the fight's SilverSearchContext::escapeForfeitsRun, used for the action list only; the
+    // net input keeps that flag at 0). Second round (§844), Sapphire missing: a chest is opened while N'loth's Hungry
     // Face is charged (before the act-3 treasure row), Face Trader's trade is not offered after the act-2 treasure row,
     // and the act-3 route mask leaves out-of-combat drinks alone.
-    bool keyHoles2Closed();
     bool keyEscapeForfeitsEmerald(const GameContext &gc, bool forceKeys);
 
     // RunConfig::oocCanon: on a CARD_SELECT screen, drops every selection whose card (Card ==, bottle state) equals an
@@ -858,7 +855,7 @@ namespace sts::azbench {
         std::int64_t floorsSum = 0, stalls = 0, terminalLeaves = 0, unsupported = 0;
         std::array<std::int64_t, 3> stallsByType{};   // StallLog::type order: fight_moves, run_moves, no_legal
         std::int64_t fightsEndedAtStart = 0;   // real fights decided before their first decision (Neow's Lament + Mercury Hourglass)
-        std::int64_t hpTargetBadRows = 0;     // search floor-HP rows skipped in the EMA chain (NaN / no mass; STS_AZ_HP_TARGET_GUARD)
+        std::int64_t hpTargetBadRows = 0;     // search floor-HP rows skipped in the EMA chain (NaN / no mass; §851)
         std::int64_t hpTargetFallbacks = 0;   // floor-HP targets that fell back to the real HP (empty after 8-bit quantisation)
         std::int64_t invalidActions = 0;      // chosen actions not valid in the real fight after translation (bug; run lost)
         std::int64_t knowledgeFailures = 0;   // fights whose public view could not be built (run abandoned as a loss)

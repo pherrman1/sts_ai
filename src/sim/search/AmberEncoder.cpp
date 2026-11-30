@@ -57,9 +57,7 @@
 #include "sim/search/AmberEncoder.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstring>
-#include <stdexcept>
 #include <vector>
 
 #include "combat/Actions.h"
@@ -67,13 +65,7 @@
 namespace sts::search {
 
     void amberBalanceMultiSelect(std::vector<search::Action> &actions, int handSize) {
-        static const bool on = [] {
-            const char *e = std::getenv("STS_AZ_MULTISELECT_BALANCED");
-            if (!e || std::strcmp(e, "1") == 0) return true;
-            if (std::strcmp(e, "0") == 0) return false;
-            throw std::runtime_error("STS_AZ_MULTISELECT_BALANCED must be 0 or 1 when set");
-        }();
-        if (!on || static_cast<int>(actions.size()) <= kAmberMaxActions) return;
+        if (static_cast<int>(actions.size()) <= kAmberMaxActions) return;
         std::vector<int> slots;
         std::vector<search::Action> multi;
         for (int i = 0; i < static_cast<int>(actions.size()); ++i)
