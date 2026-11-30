@@ -44,27 +44,20 @@
 //
 // usage: az-eval-cache-test [--leaf-rollout L] [--lazy] [--cache-cap N] [--cache-gen] [--runs 3] [--seed-base 1] [--fast] [--utility amber] [--ema LAM] [--ema-all] [--ema-hp] [--amber-search] [--compact] [--root-target 1|2]
 #include <algorithm>
-#include <limits>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <string>
 #include <vector>
 
 #include "az_run_driver.h"
+#include "az_test_harness.h"
 
 using namespace sts;
 
 namespace {
 
-    std::uint64_t mix(std::uint64_t h, std::uint64_t w) {
-        h ^= w + 0x9e3779b97f4a7c15ull + (h << 6) + (h >> 2);
-        h ^= h >> 31;
-        h *= 0xbf58476d1ce4e5b9ull;
-        return h ^ (h >> 29);
-    }
-
-    float unit(std::uint64_t h) { return static_cast<float>((h >> 11) * (1.0 / 9007199254740992.0)); }
+    using azharness::mix;
+    using azharness::mixFloat;
 
     struct Result {
         std::uint64_t digest = 0;
@@ -87,84 +80,24 @@ namespace {
     int hpNanEvery = 0;
 
     // Plays cfg.maxRuns runs with a fake net that is a hash of each row's live input (and of the weights version
-    // when versionPerBatch: the version is bumped before every batch).
+    // when versionPerBatch: the version is bumped before every batch; az_test_harness.h).
     Result play(azbench::RunConfig cfg, bool versionPerBatch, bool distNet = false, int R = 8) {
-        const int T = search::kAmberMaxTokens, A = search::kAmberMaxActions;
-        std::vector<std::int8_t> tokType(static_cast<std::size_t>(R) * T);
-        std::vector<std::int16_t> ids(static_cast<std::size_t>(R) * T * search::kAmberCat);
-        std::vector<std::uint16_t> f(static_cast<std::size_t>(R) * T * search::kAmberFloat);
-        std::vector<std::uint8_t> mask(static_cast<std::size_t>(R) * T), aMask(static_cast<std::size_t>(R) * A);
-        std::vector<std::int16_t> aType(static_cast<std::size_t>(R) * A), aSrc(aType.size()), aTgt(aType.size());
-        std::vector<std::uint16_t> aF(static_cast<std::size_t>(R) * A * search::kAmberActFeat);
-        azbench::FlatBuffers fb{tokType.data(), ids.data(), f.data(), mask.data(), aType.data(), aSrc.data(),
-                                aTgt.data(), aF.data(), aMask.data()};
         azbench::RunDriver d(cfg);
         Result res;
-        std::uint32_t version = 0;
-        d.start();
-        std::vector<float> logits, F, ehp, hpf, dist, hpd;
         const bool ema = cfg.searchEmaLambda > 0;
         distNet = distNet || ema;   // the fake net's F comes from its outcome distribution
         auto floorValue = [](int k) { return (k == 0 ? 57.0 : k) / 57.0; };
         const bool amber = cfg.utility == azbench::Utility::AMBER;
         std::vector<azbench::Sample> samples;
-        while (d.stats().runsDone < cfg.maxRuns) {
-            if (versionPerBatch) d.setWeightsVersion(++version);
-            azbench::FlatShape shape;
-            const auto tickets = d.nextBatchFlat(R, 1, 5, {}, {}, {}, fb, shape, 1);
-            if (tickets.empty()) continue;
-            ++res.batches;
-            const int B = shape.rows, Tn = shape.tokens, An = shape.actions;
-            logits.assign(static_cast<std::size_t>(B) * An, 0.f);
-            F.resize(B);
-            ehp.resize(B);
-            hpf.resize(static_cast<std::size_t>(B) * azbench::kFloors);
-            dist.resize(static_cast<std::size_t>(B) * azbench::kOutcomeClasses);
-            if (cfg.searchEmaHp) hpd.resize(static_cast<std::size_t>(B) * azbench::kHpClasses);
-            for (int r = 0; r < B; ++r) {
-                std::uint64_t h = version;
-                for (int t = 0; t < Tn; ++t) {
-                    const std::size_t q = static_cast<std::size_t>(r) * Tn + t;
-                    if (!mask[q]) continue;
-                    h = mix(h, static_cast<std::uint64_t>(t) << 8 | static_cast<std::uint8_t>(tokType[q]));
-                    for (int c = 0; c < search::kAmberCat; ++c) h = mix(h, static_cast<std::uint16_t>(ids[q * search::kAmberCat + c]));
-                    for (int c = 0; c < search::kAmberFloat; ++c) h = mix(h, f[q * search::kAmberFloat + c]);
-                }
-                for (int a = 0; a < An; ++a) {
-                    const std::size_t q = static_cast<std::size_t>(r) * An + a;
-                    if (!aMask[q]) continue;
-                    h = mix(h, static_cast<std::uint64_t>(static_cast<std::uint16_t>(aType[q])) << 32 |
-                                   static_cast<std::uint64_t>(static_cast<std::uint16_t>(aSrc[q])) << 16 |
-                                   static_cast<std::uint16_t>(aTgt[q]));
-                    for (int c = 0; c < search::kAmberActFeat; ++c) h = mix(h, aF[q * search::kAmberActFeat + c]);
-                }
-                for (int a = 0; a < An; ++a) logits[static_cast<std::size_t>(r) * An + a] = 4.f * unit(mix(h, 1000 + a)) - 2.f;
-                F[r] = unit(mix(h, 1));
-                ehp[r] = 80.f * unit(mix(h, 2));
-                for (int k = 0; k < azbench::kFloors; ++k) hpf[static_cast<std::size_t>(r) * azbench::kFloors + k] = unit(mix(h, 3 + k));
-                if (distNet) {
-                    float *p = dist.data() + static_cast<std::size_t>(r) * azbench::kOutcomeClasses;
-                    double z = 0, Fr = 0;
-                    for (int k = 0; k < azbench::kOutcomeClasses; ++k) { p[k] = unit(mix(h, 100 + k)) + 1e-3f; z += p[k]; }
-                    for (int k = 0; k < azbench::kOutcomeClasses; ++k) { p[k] = static_cast<float>(p[k] / z); Fr += p[k] * floorValue(k); }
-                    F[r] = static_cast<float>(Fr);
-                }
-                if (cfg.searchEmaHp) {   // a peaked distribution around a hashed HP
-                    float *p = hpd.data() + static_cast<std::size_t>(r) * azbench::kHpClasses;
-                    const double c = 100.0 * unit(mix(h, 500));
-                    double z = 0;
-                    for (int k = 0; k < azbench::kHpClasses; ++k) { p[k] = static_cast<float>(std::exp(-0.02 * (k - c) * (k - c)) * (0.5 + unit(mix(h, 600 + k)))); z += p[k]; }
-                    for (int k = 0; k < azbench::kHpClasses; ++k) p[k] = static_cast<float>(p[k] / z);
-                    if (hpNanEvery > 0 && mix(h, 700) % static_cast<std::uint64_t>(hpNanEvery) == 0)   // a broken net row
-                        std::fill(p, p + azbench::kHpClasses, std::numeric_limits<float>::quiet_NaN());
-                }
-            }
-            d.submit(tickets.data(), B, An, logits.data(), F.data(), ehp.data(), amber ? hpf.data() : nullptr, version,
-                     ema ? dist.data() : nullptr, cfg.searchEmaHp ? hpd.data() : nullptr);
-            d.takeSamples(1 << 20, samples);
-        }
-        d.stop();
-        d.takeSamples(1 << 20, samples);
+        azharness::DriveOptions o;
+        o.rows = R;
+        o.versionPerBatch = versionPerBatch;
+        o.distNet = distNet;
+        o.hpDist = cfg.searchEmaHp;
+        o.hpNanEvery = hpNanEvery;
+        o.submitHpf = amber;
+        o.submitDist = ema;
+        res.batches = azharness::driveRowHashNet(d, cfg.maxRuns, o, samples, [] {});
         res.stats = d.stats();
         res.samples = samples.size();
         std::uint64_t h = 0;
@@ -178,27 +111,7 @@ namespace {
                 }
             }
             res.tokens += s.numTokens();
-            for (std::size_t t = 0; t < s.numTokens(); ++t) {
-                std::int8_t type;
-                const std::int16_t *id;
-                const std::uint16_t *fv;
-                s.expandToken(t, type, id, fv);
-                h = mix(h, static_cast<std::uint8_t>(type));
-                for (int c = 0; c < search::kAmberCat; ++c) h = mix(h, static_cast<std::uint16_t>(id[c]));
-                for (int c = 0; c < search::kAmberFloat; ++c) h = mix(h, fv[c]);
-            }
-            for (std::size_t j = 0; j < s.aType.size(); ++j)
-                h = mix(h, static_cast<std::uint64_t>(static_cast<std::uint16_t>(s.aSrc[j])) << 16 |
-                               static_cast<std::uint16_t>(s.aTgt[j]));
-            for (auto x : s.aF) h = mix(h, x);
-            for (auto x : s.hpFloor) h = mix(h, static_cast<std::uint16_t>(x));
-            for (auto x : s.aType) h = mix(h, static_cast<std::uint16_t>(x));
-            for (auto x : s.policy) { std::uint32_t u; std::memcpy(&u, &x, 4); h = mix(h, u); }
-            std::uint32_t u;
-            std::memcpy(&u, &s.searchValue, 4);
-            h = mix(h, u);
-            h = mix(h, static_cast<std::uint64_t>(s.outcome) << 32 | static_cast<std::uint16_t>(s.hpEnd));
-            h = mix(h, s.run);
+            h = azharness::mixSampleCore(h, s);
         }
         const auto &st = res.stats;
         h = mix(h, static_cast<std::uint64_t>(st.moves));
@@ -214,11 +127,7 @@ namespace {
                 s.outcomeTarget.size() != static_cast<std::size_t>(azbench::kOutcomeClasses)) res.maxSumGap = 1e9;
             res.maxSumGap = std::max({res.maxSumGap, std::abs(sd - 1), std::abs(st2 - 1)});
             res.maxValueGap = std::max(res.maxValueGap, std::abs(Fs - s.searchValue));
-            for (auto x : s.searchDist) { std::uint32_t u; std::memcpy(&u, &x, 4); h = mix(h, u); }
-            for (auto x : s.outcomeTarget) { std::uint32_t u; std::memcpy(&u, &x, 4); h = mix(h, u); }
-            std::uint32_t u;
-            std::memcpy(&u, &s.emaRealWeight, 4);
-            h = mix(h, u);
+            h = azharness::mixSampleEma(h, s);
         }
         for (const auto &s : samples) {
             if (!cfg.searchEmaHp) break;
@@ -232,8 +141,7 @@ namespace {
             for (int k = 0; k < n; ++k)
                 res.maxHpRealGap = std::max(res.maxHpRealGap, std::abs(s.hpTargetQ[k] / 255.0 - (lo + k == real ? 1.0 : 0.0)));
             if (n > 0 && (real < lo || real >= lo + n)) res.maxHpRealGap = 1;
-            h = mix(h, static_cast<std::uint64_t>(lo));
-            for (auto q : s.hpTargetQ) h = mix(h, q);
+            h = azharness::mixSampleHpQ(h, s);
             if (amber) {
                 res.hpOk = res.hpOk && s.hpFloorTarget.size() == static_cast<std::size_t>(azbench::kFloors) &&
                            s.hpFloor.size() == s.hpFloorTarget.size();
@@ -243,9 +151,7 @@ namespace {
                     const float x = s.hpFloorTarget[f - 1];
                     res.hpOk = res.hpOk && (f < fl ? x == -1.f : (x >= 0.f && x <= 1.f)) && (f < fl) == (s.hpFloor[f - 1] < 0);
                     if (f >= fl) res.maxHpRealGap = std::max(res.maxHpRealGap, std::abs(x - std::clamp<int>(s.hpFloor[f - 1], 0, 255) / 255.0));
-                    std::uint32_t u;
-                    std::memcpy(&u, &x, 4);
-                    h = mix(h, u);
+                    h = mixFloat(h, x);
                 }
             }
         }
