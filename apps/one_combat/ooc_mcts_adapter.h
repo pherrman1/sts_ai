@@ -35,16 +35,14 @@ struct OocContinuationMetrics {
     // Explicit LEAF_POLICY=heart1: separate from both tree-prior and V4 rollout use.
     std::uint64_t heart1LeafSteps = 0, heart1LeafFallbacks = 0;
     std::map<std::string, std::uint64_t> heart1LeafReasons;
-    // STS_OOC_MCTS_LEAF_STUDENT: leaves valued by the §494 student, and those that kept their rollout.
+    // Always 0: the §494 student leaf (STS_OOC_MCTS_LEAF_STUDENT) was removed; the support trace keeps its keys.
     std::uint64_t studentLeafEvaluations = 0, studentLeafFallbacks = 0;
     // STS_OOC_MCTS_LEAF_HEART1_VALUE: leaf values from the heart1 value head, and those that kept X2-B.
     std::uint64_t heart1ValueLeafEvaluations = 0, heart1ValueLeafFallbacks = 0;
 };
 class ScreenLeafNet;
 class ScreenLeafGbm;
-class RolloutStudent;
 struct CompactTreeNet;
-class HeartLeafModel;
 namespace heart1 { class Net; }
 // Learned OOC stop (STS_OOC_MCTS_LEARNED_STOP): features in tools/ooc_learned_stop.py order, model loader,
 // and the ooclearnedstoptest parity command.
@@ -113,12 +111,8 @@ struct OocAdapterOptions {
     // place of the process v_win (STS_OOC_MCTS_LEAF_WIN_MODEL).
     std::shared_ptr<const CompactTreeNet> leafWinNet;
     std::string leafWinPath;
-    // Research option (default unset, issue #605): Heart-objective leaf, a residual
-    // on the pinned public X2-B (STS_OOC_MCTS_LEAF_HEART_MODEL=<manifest>).
-    std::shared_ptr<const HeartLeafModel> heartLeaf;
-    std::string heartLeafPath;
     unsigned leafCombats = 0;
-    // Referee rollouts (STS_OOC_SIBLING_REFEREE, STS_OOC_MCTS_LEAF_COMPARE_REFEREE; set only in a forked child): rollouts
+    // Referee rollouts (STS_OOC_SIBLING_REFEREE, refereeRootActions; set only in a forked child): rollouts
     // ignore leafCombats and play on to the end of the game, so they score only deaths (0) and Heart kills (1).
     bool refereeRollout = false;
     // STS_OOC_REFEREE_ACT_END=a1,a2,a3,a4:b (research): a referee rollout also notes its act-end value, the calibrated
@@ -149,11 +143,6 @@ struct OocAdapterOptions {
     // heart1full): rollouts also hand every card select (remove, transform, ...) to heart1 instead of
     // the chain. Same caveat as targetPrior for student C.
     bool heart1LeafSelects = false;
-    // Research option (default unset, STS_OOC_MCTS_LEAF_STUDENT=<weights>): nonterminal
-    // leaves with a public heart1 record take the §494 rollout-target student's
-    // prediction on their X2-B anchor instead of a rollout; others keep the rollout.
-    std::shared_ptr<const RolloutStudent> rolloutStudent;
-    std::string rolloutStudentPath;
     // Research option (default unset, STS_OOC_MCTS_LEAF_HEART1_VALUE=<weights.bin>): the X2-B evaluation at
     // the end of a leaf rollout (and at any other native anchor) becomes sigmoid(value head) of these
     // heart1-format weights (e.g. AZ gen 1b) wherever heart1 encodes the state; elsewhere it stays X2-B.
@@ -184,7 +173,7 @@ struct OocAdapterOptions {
     // without Cursed Key, leave an empty reward screen), and bottle, duplicate
     // and bonfire selectors offer one choice per distinct card.
     bool treeRules = false;
-    // Card-rule research (STS_OOC_MCTS_CARD_RULE_BOSS_EDGE=1): the map step into the act boss is a sole-action tree
+    // Root-probe grid research (STS_OOC_ROOT_PROBE_GRID): the map step into the act boss is a sole-action tree
     // edge (the boss fight is sampled like any other) instead of a leaf boundary.
     bool bossEdge = false;
     // Live search samples unknown futures. False is retained for exact native replay fixtures.
@@ -389,16 +378,11 @@ public:
     bool isDeterministicTransition(sts::search::OocStateId, sts::search::OocActionId) const override;
     std::optional<std::uint64_t> outcomeEquivalenceKey(sts::search::OocStateId) const override;
     std::optional<sts::search::OocEndpoint> endpoint(sts::search::OocStateId) const override;
-    // Particle planners: 1 when the edge into this state resolved a combat with the combat model.
-    unsigned edgeCombats(sts::search::OocStateId) const override;
     // The leaf anchor (calibrated if configured) of a stored state, without a rollout.
     double leafAnchor(sts::search::OocStateId id) const { return leafAnchorValue(state(id), pathHistory(id)); }
-    // The leaf with `spentCombats` subtracted from the rollout's combats (no-op without a combat horizon).
-    sts::search::OocLeafEvaluation evaluateLeafAfterCombats(sts::search::OocStateId, std::mt19937_64 &,
-                                                           unsigned spentCombats) override;
-    // Value-head plan stage 2 (STS_OOC_MCTS_LEAF_COMPARE): n referee rollouts (to the end of the game, no X2-B) from
-    // each root action, with stream r shared by the actions (common random numbers). Runs in a forked child, so the
-    // model is unchanged.
+    // n referee rollouts (to the end of the game, no X2-B) from each root action, with stream r shared by the actions
+    // (common random numbers). Runs in a forked child, so the model is unchanged. Only the self-test calls it now (it
+    // covers STS_OOC_REFEREE_ACT_END); its research caller STS_OOC_MCTS_LEAF_COMPARE was removed.
     nlohmann::json refereeRootActions(const std::vector<sts::search::OocActionId> &, unsigned n, std::uint64_t seed);
     // Campfire price (STS_OOC_CAMPFIRE_PRICE): for every legal root action, n rollouts of the search's own leaf and n
     // rollouts to the act's end valued by refereeActEndCalibration, stream r shared by the actions. Changes the
@@ -445,8 +429,6 @@ bool liveOocMctsTreeRules();
 // STS_OOC_MCTS_SCREENS (#854; ADR-TBD map-only A20 default): this real root's screen is not searched; student_sel
 // decides it.
 bool liveOocMctsScreenExcluded(const GameContext &gc);
-// STS_OOC_MCTS_CARD_RULE (research, default unset): this real root is a card-reward screen that the card rule decides.
-bool liveOocCardRuleApplies(const GameContext &gc);
 // Root choice key of the search: with tree rules, copies of one card are one
 // choice for bottle, duplicate and bonfire selectors.
 std::string oocMctsChoiceKey(sts::search::OocSemanticAction action, const GameContext &gc, bool treeRules);
@@ -486,9 +468,6 @@ nlohmann::json scoreLiveOocMctsDecision(const GameContext &, const PathHistory &
 bool executeOocMctsRoot(GameContext &, const OocGameContextModel::Candidate &, std::string &error);
 bool oocMctsPolicyStep(GameContext &, const PathHistory &, std::uint64_t runSeed,
     std::uint64_t decisionIndex, LiveOocMctsMetrics &);
-// The card rule's decision at a card-reward root (liveOocCardRuleApplies): oocMctsPolicyStep with the rule's root.
-bool oocCardRulePolicyStep(GameContext &, const PathHistory &, std::uint64_t runSeed,
-    std::uint64_t decisionIndex, LiveOocMctsMetrics &);
 // STS_OOC_CAMPFIRE_PRICE=PATH (research, default off): at each real rest site, before anything decides it, append one
 // JSONL row pricing every legal campfire action (priceRootActions in a forked child). The run is unchanged.
 void observeOocCampfirePrice(const GameContext &, const PathHistory &, std::uint64_t runSeed,
@@ -505,15 +484,6 @@ void observeOocRootProbe(const GameContext &, const PathHistory &, std::uint64_t
 // Executes the live search model's root candidate whose key is `key` (STS_OOC_FORCE_DECISION). False with `error`
 // when no root candidate has that key; the policy thread state is left as before.
 bool executeOocRootKey(GameContext &, const PathHistory &, const std::string &key, std::string &error);
-// STS_OOC_VALUE_CHOOSER=CMD (research, default off; §725 follow-up): at real decisions on the listed screens
-// (STS_OOC_VALUE_CHOOSER_SCREENS, default rewards,boss_relic,card_select) in the listed acts (STS_OOC_VALUE_CHOOSER_ACTS,
-// default 1,2), after the rule chain and before student_sel, the top STS_OOC_VALUE_CHOOSER_TOP (default 3) root
-// candidates by prior each get the public record of a sampled successor; the external scorer CMD (one process per run,
-// JSON lines on stdin/stdout: {"act":A,"records":[...]} -> {"values":[...]}) prices them and the best is executed
-// (ties: higher prior). On REWARDS only card picks (take a card / skip) when the prior's top is one, keys, relics,
-// potions and leaving stay production. STS_OOC_VALUE_CHOOSER_LOG=PATH appends one row per choice. False when it does
-// not apply.
-bool valueChooserStep(GameContext &, const PathHistory &, std::uint64_t runSeed, std::uint64_t decisionIndex);
 // Policy-target capture (heartoutcomegen policy). arm: the next
 // oocMctsPolicyStep records its root (heart1 record, candidate keys, heart1
 // tokens, prior/visits/Q, checkpoints, selection, flags) without changing the

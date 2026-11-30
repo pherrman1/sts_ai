@@ -659,7 +659,7 @@ At ascension 20 the rollout3 leaf does not end in raw X2-B by default: ADR-0057 
 Heart-kill probability, sigmoid(a_act + 1.0535 · logit X2-B) with a = (−2.5384, −2.9227, −3.6523, −3.6334) (value-head
 plan M0; value-level A/B +2.15 pp). It does so only on this public X2-B file, which M0 was fit on, and the live
 advisor's research stack does the same when its leaves run rollout3. `STS_OOC_MCTS_LEAF_CALIBRATION=0` restores raw
-X2-B; B0, other leaves, live checkpoint leaves, captures and the leaf compare keep it.
+X2-B; B0, other leaves, live checkpoint leaves and captures keep it.
 The default-off X2-B candidate is `models/candidates/v_win_x2b_trees.txt`,
 selected explicitly with `STS_WIN_NET` for simulator policies. Its adjacent
 identity JSON binds the exact frozen UBJ, ordered features and exported bytes;

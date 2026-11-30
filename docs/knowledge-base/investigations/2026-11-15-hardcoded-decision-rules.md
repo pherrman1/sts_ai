@@ -80,8 +80,8 @@ higher Heart rate (68% vs 25%), which only says these games are longer (more rew
 ### B. Old default chain (`STS_OOC_HEART1_PPO` unset)
 
 Order in `realOocChainStepBody`: `forced_boss_relic` (research) → `heart_key` → `heart1` (student_sel, without OOC
-MCTS) → `chest_rule` → `relic_rule` → `tree_rule` (with OOC MCTS) → `match_and_keep` → `card_rule` (research) →
-`value_chooser` (research) → `heart1_screen` (A20 map-only default: non-map screens) → `mcts` → `heart1_fallback` →
+MCTS) → `chest_rule` → `relic_rule` → `tree_rule` (with OOC MCTS) → `match_and_keep` → `card_rule` (research, removed 2026-11-30) →
+`value_chooser` (research, removed 2026-11-30) → `heart1_screen` (A20 map-only default: non-map screens) → `mcts` → `heart1_fallback` →
 `runFullRunOocPolicyStep` (`heart_key`, `heart_key_mask`, `match_and_keep`, `chest_rule`, `relic_rule`,
 `gbm_ranker`, `action_nn`, `map_route_search`, `v4_*`, `map_path_v`/`map_heuristic`, `event_v`, `free_reward`,
 `card_reward_heuristic`, `shop_beam`, `shop_v_planner`, `shop_remove_v`, `rest_win`, `upgrade_select_*`, `rest_v`,

@@ -58,6 +58,14 @@ def main():
     # An explicit value is the research option: every ascension, no scope.
     line = banner({"STS_OOC_MCTS_LEAF_CALIBRATION": "-2.5,-2.9,-3.6,-3.7:1.05"})
     assert calibration(line) == [-2.5, -2.9, -3.6, -3.7, 1.05] and SCOPE not in line, line
+    # A closed research arm removed 2026-11-30 fails closed at startup, before any banner or seed.
+    for removed in ("STS_OOC_VALUE_CHOOSER", "STS_OOC_MCTS_CARD_RULE"):
+        command = ["bash", str(repo / "tools/seed_guard.sh"), str(binary), "bestbench", "10000", "1", "20",
+                   "46009000", "/tmp/ooc-leaf-calibration-default.csv"]
+        result = subprocess.run(command, cwd=repo, env={**base, **mcts, removed: "1"}, text=True,
+                                capture_output=True, timeout=600)
+        output = result.stdout + result.stderr
+        assert result.returncode != 0 and f"{removed} was removed 2026-11-30" in output, (removed, output[-2000:])
     print("PASS leaf calibration default")
 
 

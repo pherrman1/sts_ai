@@ -200,4 +200,4 @@ $Z(s,a,\omega_m)$ serves every search configuration at once (look up the action 
 
 [variance-reduction.md](variance-reduction.md) (#883), §707 (#881), §710 (#882), §712 (#874), §706 (#888),
 [operations/environment-variables.md](../../operations/environment-variables.md) (`STS_OOC_ROOT_PROBE`,
-`STS_OOC_FORCE_DECISION`, `STS_OOC_MCTS_CARD_RULE`).
+`STS_OOC_FORCE_DECISION`; `STS_OOC_MCTS_CARD_RULE` was removed 2026-11-30, see git history).
