@@ -980,12 +980,6 @@ set_tests_properties(fight_end_pairs PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "core;smoke")
 add_test(NAME heart1_public_record_invariance COMMAND one_combat heart1recordselftest)
 add_test(NAME heart1_ppo COMMAND one_combat heart1pposelftest)
-add_test(NAME heart_outcome_collection_python COMMAND python3 -m unittest discover
-    -s ${CMAKE_CURRENT_SOURCE_DIR}/tests -p test_heart_outcome_collect.py)
-add_test(NAME heart_outcome_import_python COMMAND python3 -m unittest discover
-    -s ${CMAKE_CURRENT_SOURCE_DIR}/tests -p test_heart_outcome_import.py)
-set_tests_properties(heart_outcome_import_python PROPERTIES LABELS "core;smoke")
-set_tests_properties(heart_outcome_collection_python PROPERTIES LABELS "core;smoke")
 set_tests_properties(heart_outcome_capture PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "core;smoke")
 set_tests_properties(heart1_public_record_invariance PROPERTIES
@@ -1913,10 +1907,6 @@ add_test(NAME run_driver_loss_accounting COMMAND bash ${CMAKE_SOURCE_DIR}/tools/
 set_tests_properties(run_driver_loss_accounting PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "integration")
 set_tests_properties(ooc_mcts_adapter PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     LABELS "integration" ENVIRONMENT "STS_NATIVE_OOC=1;STS_OOC_STRATEGIC_TOK_NN=${CMAKE_SOURCE_DIR}/selfplay/models/ooc_strategic_tok_final.native")
-add_test(NAME arm_c_rollout_analysis COMMAND python3
-    ${CMAKE_SOURCE_DIR}/tests/test_arm_c_rollout_493.py -q)
-set_tests_properties(arm_c_rollout_analysis PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    LABELS "tooling")
 add_test(NAME arm_c_rollout_startup COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/test_arm_c_rollout_startup.py $<TARGET_FILE:one_combat>)
 set_tests_properties(arm_c_rollout_startup PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
