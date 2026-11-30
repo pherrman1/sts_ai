@@ -200,8 +200,8 @@ class ValueEmaTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_TORCH, "torch missing")
-class WeightEmaLrAnnealTest(unittest.TestCase):
-    """--weight-ema (Polyak average of the weights) and --lr-anneal-* / LR_ANNEAL (cosine decay of the lr)."""
+class LrAnnealTest(unittest.TestCase):
+    """--lr-anneal-* / LR_ANNEAL (cosine decay of the lr)."""
 
     def test_lr_anneal_factor(self):
         sp = load()
@@ -218,29 +218,6 @@ class WeightEmaLrAnnealTest(unittest.TestCase):
             v = f(st, [100, 50, 0.0])
             self.assertLessEqual(v, prev)
             prev = v
-
-    def test_weight_ema_update_by_hand(self):
-        sp = load()
-        p = [torch.zeros(3), torch.zeros(2, 2)]
-        ema = [t.clone() for t in p]
-        decays = []
-        for n in range(200):
-            for t in p:
-                t.fill_(float(n + 1))
-            prev = [e.clone() for e in ema]
-            d = sp.weight_ema_update(ema, p, 0.9, n)
-            decays.append(d)
-            self.assertAlmostEqual(d, min(0.9, (1 + n) / (10 + n)))
-            for e, e0, t in zip(ema, prev, p):
-                self.assertTrue(torch.allclose(e, d * e0 + (1 - d) * t))
-        self.assertEqual(decays[0], 0.1)    # warm-up: the first update takes 90 % of the new weights
-        self.assertEqual(decays[-1], 0.9)
-        # a constant target: the average converges to it
-        for t in p:
-            t.fill_(5.0)
-        for n in range(200, 400):
-            sp.weight_ema_update(ema, p, 0.9, n)
-        self.assertTrue(all(torch.allclose(e, torch.full_like(e, 5.0)) for e in ema))
 
 
 @unittest.skipUnless(HAVE_TORCH, "torch missing")

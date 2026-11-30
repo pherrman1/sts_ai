@@ -39,22 +39,12 @@ python3 tools/az_bench/gpu_forward_bench.py --arch combat --arrays DIR        # 
 
 No game seeds are driven, so the seed guard does not apply.
 
-## Whole-net kernel (2026-11-17)
+## Whole-net kernel (removed 2026-11-30)
 
-`fused_net.py` runs the whole AmberNet forward (input embedding, all encoder layers, summary, value heads, policy over
-the legal actions) as one Triton kernel per batch, as Amber Eye describes its GPU side (FP16 weights in L2, one
-kernel, MFU counted after discounting padded attention). Consecutive rows are grouped into tiles of at most 64 tokens
-(longer rows: a 128-token launch; above that, rare, forward_packed on a sub-batch); attention runs padded within a
-tile. Same math as
-`AmberNet.forward_packed`, fp32 residual stream. `selfplay.py --packed-h2d --fused-net` uses it (default off);
-`--gpu-timing` logs GPU ms per second of the inference and training streams. PC check 2026-11-18 (ledger
-§818): correct, but 0.82× the compiled path at best (272k vs 331k pos/s), so it is not used.
-
-```
-TRITON_INTERPRET=1 python3 -m pytest tests/test_fused_net.py        # correctness on a CPU
-python3 tools/az_bench/fused_net_bench.py                            # GPU: fused vs. compiled forward_packed, MFU
-python3 tools/az_bench/fused_net_bench.py --sweep                    # tile / warp settings
-```
+`fused_net.py` (the whole AmberNet forward as one Triton kernel per batch), its bench `fused_net_bench.py` and
+`selfplay.py --fused-net` were removed on 2026-11-30: PC check 2026-11-18 (ledger §818) found it correct but 0.82×
+the compiled path at best (272k vs 331k pos/s), so it was never used. Last commit holding them: `0231564d0`. `--gpu-timing` (GPU ms per second of the
+inference and training streams) stays.
 
 ## Heart search probe (2026-11-18)
 
@@ -64,14 +54,10 @@ budget (moves before the Heart use the normal flags); plays go to `heart_probe.j
 (`--init-net CKPT --min-replay 1000000000000 --keep-full 0`). `heart_probe_report.py heart_probe.jsonl` prints the
 paired per-start damage difference against arm 0. First use: ledger "Heart search probe" (2026-11-18).
 
-## CPU affinity and time split (2026-11-20)
+## Time split (2026-11-20)
 
-`selfplay.py --pin-inference CPUS` (default off, Linux): the inference thread runs on the given logical CPUs and every
-other thread of the process (workers, trainer, main, library pools) on the remaining ones; the sweep over
-`/proc/self/task` is repeated at every report, so threads started later follow. `CPUS` is a list such as `5,11` or
-`auto` (the SMT siblings of the highest-numbered allowed CPU, one physical core). Give it both siblings of a core:
-the pack threads the inference thread starts inherit its CPUs. It changes scheduling only. Live check on the Stage 1
-run on the 6-core PC (ledger §820, one before/after comparison): moves/s +10.2 %.
+`selfplay.py --pin-inference` (CPU affinity of the inference thread; ledger §820/§821/§825, the run stayed without
+pinning) was removed on 2026-11-30.
 
 Every report row of `metrics.jsonl` carries the time split (logging only):
 
