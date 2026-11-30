@@ -29991,7 +29991,9 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
     (ii) mean rolling self-play win rate over hours 36-48 minus the mean over the 12 h before the change.
     Rise = (i) above 0, or (ii) ≥ +3 pp with (i) not negative: continue, re-read every 72 h. Fall = (i) below 0, or
     (ii) ≤ −3 pp with (i) not positive: the student route ends, P17. Neither: one more pair (60-72 h) against the
-    pair before, (ii) over hours 60-72; still neither = no measurable anchor effect, P17, Philipp decides.
+    pair before, (ii) over hours 60-72; still neither = no measurable anchor effect, Philipp decides. Recommended at
+    this node (AGREED-4, adopted 11-30 11:05 CET): one 48 h test of `--root-target tree` on the student, λ 0
+    unchanged, same read-out rule; P17 otherwise.
   - Why not the literal (d): it would mix a weaker net's predictions into a stronger net's labels.
 - **P17 = the (e) resume configuration** (also used if the student route ends).
   - `ckpt_1828683` with optimizer state, 64/16 (the 1.2M ran 64/32 before, so no result reads as "LR alone"),
@@ -30003,6 +30005,8 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
     unseen outcome cross-entropy better (paired run-bootstrap interval below 0) with AUC not lower and bench pair
     ≥ 36.9 %. Stalled = cross-entropy not better and bench pair < 37.9 %: `--root-target tree` plus a sample/label
     audit against the page before more volume. Otherwise one more pair at 96 h.
+  - The 72 h read-out also reports separation (won minus lost P(win)) and the P(win) bias, as in §876 (AGREED-4,
+    adopted 11-30 11:05 CET).
   - Needs his typed go and a new seed range (200,000,000-209,999,999 runs out about 12-02).
 
 **Benches so far:**
