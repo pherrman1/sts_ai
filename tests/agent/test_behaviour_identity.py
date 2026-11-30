@@ -5,8 +5,10 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -96,6 +98,23 @@ class CompareTests(unittest.TestCase):
 
     def test_length_difference_is_reported(self):
         self.assertEqual(bi.first_difference(["a"], ["a", "b"]), {"line": 1, "base_lines": 1, "head_lines": 2})
+
+
+class ReuseTests(unittest.TestCase):
+    def test_artifacts_reused_only_from_identical_build_inputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, key in (("aaaaaaaaaaaa", "k1"), ("bbbbbbbbbbbb", "k2")):
+                d = root / "build" / "baselines" / name
+                d.mkdir(parents=True)
+                (d / "BUILD_INPUTS").write_text(key + "\n", encoding="utf-8")
+                (d / "az-identity").write_text(name, encoding="utf-8")
+            with mock.patch.object(bi, "ROOT", root), \
+                 mock.patch.object(bi, "build_inputs_key", return_value="k2"):
+                left = bi.reuse_artifacts("c" * 40, ["az-identity", "one_combat"], lambda m: None)
+            self.assertEqual(left, ["one_combat"])
+            copied = root / "build" / "baselines" / ("c" * 12) / "az-identity"
+            self.assertEqual(copied.read_text(encoding="utf-8"), "bbbbbbbbbbbb")
 
 
 class MatrixTests(unittest.TestCase):

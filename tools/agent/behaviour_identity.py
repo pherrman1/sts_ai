@@ -150,10 +150,43 @@ def configure_presets() -> tuple[str, str]:
     return "linux-gcc-release", "linux-gcc-build"
 
 
+# Everything the built targets compile or configure from. Two commits with the same trees here build the same
+# binaries, so a commit that changes only tools, tests or docs reuses the artifacts of one already built.
+BUILD_INPUTS = ("CMakeLists.txt", "CMakePresets.json", "cmake", "src", "include", "apps", "bindings", "extern",
+                "json", "pybind11")
+
+
+def build_inputs_key(sha: str) -> str:
+    return hashlib.sha256(git("ls-tree", sha, "--", *BUILD_INPUTS).encode()).hexdigest()
+
+
+def reuse_artifacts(sha: str, missing: list[str], log) -> list[str]:
+    """Copies missing artifacts from another commit with identical build inputs; returns what is still missing."""
+    key = build_inputs_key(sha)
+    baselines = ROOT / "build" / "baselines"
+    for donor in sorted(baselines.iterdir()) if baselines.is_dir() else []:
+        stamp = donor / "BUILD_INPUTS"
+        if not stamp.exists():   # a baseline_build.py directory (named by its commit): stamp it once
+            try:
+                stamp.write_text(build_inputs_key(resolve(donor.name)) + "\n", encoding="utf-8")
+            except IdentityError:
+                continue
+        if donor == baseline_dir(sha) or stamp.read_text(encoding="utf-8").strip() != key:
+            continue
+        for t in list(missing):
+            src = donor / artifact_name(t)
+            if src.is_file():
+                baseline_dir(sha).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, baseline_dir(sha) / artifact_name(t))
+                log(f"build {sha[:12]}: {t} reused from {donor.name} (identical build inputs)")
+                missing.remove(t)
+    return missing
+
+
 def build(sha: str, targets: list[str], jobs: int, log) -> dict[str, Path]:
     """Release-builds the missing targets of one commit in one export (cached); returns target -> artifact."""
     out = {t: baseline_dir(sha) / artifact_name(t) for t in targets}
-    missing = [t for t in targets if not out[t].exists()]
+    missing = reuse_artifacts(sha, [t for t in targets if not out[t].exists()], log)
     if missing:
         configure, build_preset = configure_presets()
         command = [sys.executable, str(BASELINE_BUILD), sha, "--configure-preset", configure,
@@ -168,6 +201,9 @@ def build(sha: str, targets: list[str], jobs: int, log) -> dict[str, Path]:
         if result.returncode != 0:
             raise IdentityError(f"baseline build of {sha[:12]} failed:\n{result.stdout[-4000:]}")
         log(f"build {sha[:12]}: done in {time.monotonic() - started:.0f} s")
+    stamp = baseline_dir(sha) / "BUILD_INPUTS"
+    if not stamp.exists():
+        stamp.write_text(build_inputs_key(sha) + "\n", encoding="utf-8")
     return out
 
 
@@ -380,6 +416,8 @@ for name in sorted(dir(m)):
             if k.startswith("__") and k not in ("__init__",):
                 continue
             v = vars(obj)[k]
+            if isinstance(v, (staticmethod, classmethod)):
+                v = v.__func__
             members[k] = getattr(v, "__doc__", None) if callable(v) or isinstance(v, property) else repr(type(v))
         out[name] = {"kind": "class", "doc": obj.__doc__, "members": members}
     elif callable(obj):
