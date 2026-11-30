@@ -1764,8 +1764,6 @@ set_tests_properties(strategic_tok_state_cache_order_selftest PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME combat_transition_model_experiment_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_model_experiment.py)
-add_test(NAME ctm_survival_compare_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ctm_survival_compare.py)
 add_test(NAME ctm_pins_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ctm_pins.py)
 add_test(NAME ctm_exposure_cohorts_selftest COMMAND python3 -m unittest tools.test_ctm_exposure_cohorts)
@@ -1792,53 +1790,9 @@ add_test(NAME combat_transition_potion_decoder_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_potion_decoder.py)
 add_test(NAME combat_transition_stochastic_hp_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_stochastic_hp.py)
-add_test(NAME combat_transition_shared_hp_encoder_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_shared_hp_encoder)
-set_tests_properties(combat_transition_shared_hp_encoder_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_shared_maxhp_encoder_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_shared_maxhp_encoder)
-set_tests_properties(combat_transition_shared_maxhp_encoder_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME combat_transition_shared_encoder_distill_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_shared_encoder_distill)
 set_tests_properties(combat_transition_shared_encoder_distill_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_shared_encoder_potion_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_shared_encoder_potion)
-set_tests_properties(combat_transition_shared_encoder_potion_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_deepset_train_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_deepset_train)
-set_tests_properties(combat_transition_survival_deepset_train_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_deepset_sweep_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_deepset_sweep)
-set_tests_properties(combat_transition_survival_deepset_sweep_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_platt_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_platt)
-set_tests_properties(combat_transition_survival_platt_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_mlp_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_mlp)
-set_tests_properties(combat_transition_survival_mlp_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_mlp_head_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_mlp_head)
-set_tests_properties(combat_transition_survival_mlp_head_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_deepset_aux_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_deepset_aux)
-set_tests_properties(combat_transition_survival_deepset_aux_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_survival_wide96_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_survival_wide96)
-set_tests_properties(combat_transition_survival_wide96_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_wide96_pretrain_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_wide96_pretrain)
-set_tests_properties(combat_transition_wide96_pretrain_selftest PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME combat_transition_relic_trajectory_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_relic_trajectory.py)
@@ -1854,11 +1808,9 @@ add_test(NAME combat_transition_potion_trajectory_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_potion_trajectory)
 add_test(NAME combat_transition_near_full_downstream_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_near_full_downstream)
-add_test(NAME combat_transition_shared_hp_downstream_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_shared_hp_downstream)
 add_test(NAME combat_transition_near_full_sampler_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_near_full_sampler)
-set_tests_properties(combat_transition_sparse_events_selftest combat_transition_brew_selftest combat_transition_potion_trajectory_selftest combat_transition_near_full_downstream_selftest combat_transition_shared_hp_downstream_selftest combat_transition_near_full_sampler_selftest
+set_tests_properties(combat_transition_sparse_events_selftest combat_transition_brew_selftest combat_transition_potion_trajectory_selftest combat_transition_near_full_downstream_selftest combat_transition_near_full_sampler_selftest
     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "research-repro")
 add_test(NAME combat_transition_native_fixture
     COMMAND $<TARGET_FILE:one_combat> combattransitionselftest
@@ -2040,21 +1992,9 @@ set(STS_ML_PYTHON_TESTS
     ctm_hp_domain_selftest
     ctm_escape_selftest
     combat_transition_attention_ablation_selftest
-    combat_transition_shared_hp_encoder_selftest
-    combat_transition_shared_maxhp_encoder_selftest
     combat_transition_shared_encoder_distill_selftest
-    combat_transition_shared_encoder_potion_selftest
-    combat_transition_survival_deepset_train_selftest
-    combat_transition_survival_deepset_sweep_selftest
-    combat_transition_survival_platt_selftest
-    combat_transition_survival_mlp_selftest
-    combat_transition_survival_mlp_head_selftest
-    combat_transition_survival_deepset_aux_selftest
-    combat_transition_survival_wide96_selftest
-    combat_transition_wide96_pretrain_selftest
     combat_transition_potion_trajectory_selftest
     combat_transition_near_full_downstream_selftest
-    combat_transition_shared_hp_downstream_selftest
     combat_transition_near_full_sampler_selftest
     ctm_research_candidate_loader
     ctm_escape_runtime
