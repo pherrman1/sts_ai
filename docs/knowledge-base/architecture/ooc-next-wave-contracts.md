@@ -32,6 +32,10 @@ loader but is deferred — leaf-value choice is the lesson from §85.
 
 ## 2. B1 contract — shop beam search (apps/one_combat.cpp)
 
+The B1 shop beam (`STS_OOC_SHOP_BEAM*`) was removed 2026-11-30 after §85;
+setting those names stops `one_combat` at startup. The contract below is
+historical.
+
 - New policy `oocShopBeamPolicy(GameContext&)` behind `STS_OOC_SHOP_BEAM=1`
   (default off; `STS_OOC_SHOP_BEAM_WIDTH` default 32, `STS_OOC_SHOP_BEAM_DEPTH`
   default 0 = until leave/no affordable actions). Runs on SHOP_ROOM **instead

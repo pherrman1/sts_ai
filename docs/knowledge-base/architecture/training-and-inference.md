@@ -417,8 +417,8 @@ models for play (ADR-0020); only the parity tools use these libraries.
   artifacts.
 - `v_server.py` documents the implemented 1,017-value `RAW` layout with
   `apps/one_combat.cpp::vFeatCsv` as the schema owner.
-- `OocCheckpointNet::load` and `OocStrategicNet::load` check every payload read
-  (issue 08, closed).
+- `OocStrategicNet::load` checks every payload read (issue 08, closed; the
+  `OocCheckpointNet` loader was removed 2026-11-30).
 - `strategicgen` has a maintained contract since 2026-08-02: every legal action
   is logged with structured candidate fields (`actionType`, `c1..c3`,
   `cand1..c3` resolved per screen) and a `chosen` flag; only chosen rows carry
@@ -456,7 +456,7 @@ models for play (ADR-0020); only the parity tools use these libraries.
   `finishOocCounterfactual`) and `stepFrozenV4Ooc` (`strategicmarggen`,
   `oocfactoreval`) all play `deployedOocPolicyStep`
   (`apps/one_combat/run_driver.cpp`): `runFullRunOocPolicyStep` with shop
-  value on and rest value from `STS_REST_V`, the step `bestbench` plays with
+  value on and rest value off (`STS_REST_V` was removed 2026-11-30), the step `bestbench` plays with
   live OOC MCTS off. Opt-in `STS_OOC_STRATEGIC_*` V4 gates and the other
   opt-in layers apply wherever their env flags are set. Inside a
   `finishOocCounterfactual` branch the act-fight and boss-draft oracles stand
@@ -471,9 +471,8 @@ models for play (ADR-0020); only the parity tools use these libraries.
   `strategicgen`, removal by shop value outside shops in the continuation and
   V4 step, no Match and Keep rule, opt-in layers ignored), so data generated
   with them followed a policy that was never deployed; §431 measures how
-  much. The act-fight oracle's trunk (`checkpointedActFightUtility`) keeps its
-  own chain: it is REPRO_ONLY and calling the deployed step there would
-  recurse into the oracle. The `strategicmarggen` fallback comparator and the
+  much. (The act-fight oracle's trunk `checkpointedActFightUtility`, which kept
+  its own chain, was removed 2026-11-30 with `STS_ACT_FIGHT_PROBE_ALL_OOC`.) The `strategicmarggen` fallback comparator and the
   `counterfactual_gen.cpp` generators (`datagen2`, `pathcfgen`, `oocnextgen`)
   still use their own chains for their main trajectories (**Open question**
   whether they should follow); their branch continuations, like those in

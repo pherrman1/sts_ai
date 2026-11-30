@@ -677,8 +677,7 @@ launch-only checks, or route any game-seed execution through
 ```
 
 Useful flags include `STS_STOP_AFTER_ACT`, `STS_REFIGHT_FLOOR`, and
-`STS_REFIGHT_N`. With `STS_OOC_CHECKPOINT_NN`, tracing prints scores on several
-OOC screens.
+`STS_REFIGHT_N`.
 
 `runTraceRun` does not execute exactly the same policy as `runFullRunOOC`:
 its event/treasure scores are diagnostic, some fallthrough layers are omitted,
