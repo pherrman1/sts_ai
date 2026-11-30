@@ -100,6 +100,9 @@ target_include_directories(screen_leaf_continuations_test PRIVATE include json/i
 add_executable(combat_parity_probe apps/combat_parity_probe.cpp
     apps/one_combat/combat_parity.cpp
     apps/one_combat/live_silver_importer.cpp
+    apps/one_combat/live_silver_importer_flags.cpp
+    apps/one_combat/live_silver_importer_legacy.cpp
+    apps/one_combat/live_silver_importer_runic_dome.cpp
     apps/one_combat/live_silver_mapping.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(combat_parity_probe PRIVATE include json/include apps)
@@ -107,6 +110,9 @@ target_link_options(combat_parity_probe PRIVATE -Wl,--gc-sections)
 add_executable(combat_parity_projection_test tests/combat_parity_projection_test.cpp
     apps/one_combat/combat_parity.cpp
     apps/one_combat/live_silver_importer.cpp
+    apps/one_combat/live_silver_importer_flags.cpp
+    apps/one_combat/live_silver_importer_legacy.cpp
+    apps/one_combat/live_silver_importer_runic_dome.cpp
     apps/one_combat/live_silver_mapping.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(combat_parity_projection_test PRIVATE include json/include apps)
@@ -119,6 +125,9 @@ add_executable(one_combat_advisor
     apps/one_combat/advisor_stdio.cpp
     apps/one_combat/advisor_protocol.cpp
     apps/one_combat/live_silver_importer.cpp
+    apps/one_combat/live_silver_importer_flags.cpp
+    apps/one_combat/live_silver_importer_legacy.cpp
+    apps/one_combat/live_silver_importer_runic_dome.cpp
     apps/one_combat/live_silver_mapping.cpp
     apps/one_combat/native_silver_advisor.cpp)
 target_include_directories(one_combat_advisor PUBLIC json/include)
@@ -201,6 +210,8 @@ link_ctm_crypto(live_ctm_importer_test)
 
 add_executable(live_silver_importer_test apps/live_silver_importer_test.cpp
     apps/one_combat/live_silver_importer.cpp apps/one_combat/live_silver_mapping.cpp
+    apps/one_combat/live_silver_importer_flags.cpp apps/one_combat/live_silver_importer_legacy.cpp
+    apps/one_combat/live_silver_importer_runic_dome.cpp
     apps/one_combat/native_silver_advisor.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(live_silver_importer_test PRIVATE include json/include apps)
