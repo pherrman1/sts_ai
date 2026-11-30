@@ -165,10 +165,6 @@ target_sources(one_combat_advisor PRIVATE
     apps/one_combat/run_features.cpp
     apps/one_combat/live_ooc_importer.cpp
     apps/one_combat/ooc_mcts_adapter.cpp
-    apps/one_combat/ooc_mcts_live_config.cpp
-    apps/one_combat/ooc_mcts_leaf_probe.cpp
-    apps/one_combat/ooc_mcts_policy_step.cpp
-    apps/one_combat/ooc_mcts_adapter_selftest.cpp
     apps/one_combat/ooc_tree_rules.cpp
     apps/one_combat/ooc_native_fallback.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
@@ -190,10 +186,6 @@ add_executable(test_live_ooc_policy apps/test_live_ooc_policy.cpp
     apps/one_combat/live_ooc_policy.cpp apps/one_combat/ooc_v4_encoding.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
     apps/one_combat/run_features.cpp apps/one_combat/ooc_mcts_adapter.cpp apps/one_combat/ooc_tree_rules.cpp
-    apps/one_combat/ooc_mcts_live_config.cpp
-    apps/one_combat/ooc_mcts_leaf_probe.cpp
-    apps/one_combat/ooc_mcts_policy_step.cpp
-    apps/one_combat/ooc_mcts_adapter_selftest.cpp
     apps/one_combat/ooc_native_fallback.cpp
     apps/one_combat/compact_tree.cpp apps/one_combat/combat_predictor_input.cpp
     apps/one_combat/combat_transition.cpp apps/one_combat/combat_transition_near_full.cpp
@@ -211,10 +203,6 @@ add_executable(live_ooc_parity_test apps/live_ooc_parity_test.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
     apps/one_combat/ooc_v4_encoding.cpp apps/one_combat/run_features.cpp
     apps/one_combat/ooc_mcts_adapter.cpp apps/one_combat/ooc_tree_rules.cpp apps/one_combat/compact_tree.cpp
-    apps/one_combat/ooc_mcts_live_config.cpp
-    apps/one_combat/ooc_mcts_leaf_probe.cpp
-    apps/one_combat/ooc_mcts_policy_step.cpp
-    apps/one_combat/ooc_mcts_adapter_selftest.cpp
     apps/one_combat/ooc_native_fallback.cpp
     apps/one_combat/combat_predictor_input.cpp apps/one_combat/combat_transition.cpp
     apps/one_combat/combat_transition_near_full.cpp apps/one_combat/combat_transition_runtime.cpp
