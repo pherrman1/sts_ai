@@ -459,7 +459,7 @@ and `STS_OOC_MCTS_ACTIVE_LIZARD=1`. These rollbacks are exact only below A20: an
 `STS_OOC_MCTS_COMBAT_MODEL` or `STS_OOC_MCTS_BREW_FALLBACK_MODEL` override leaves the
 automatic stack, so the ascension-20 pathb-a20 stack (ADR-0033) is not loaded and
 `STS_OOC_MCTS_A20_CTM=1` then fails at startup (`a20Compatible` in
-`ooc_mcts_adapter.cpp`). Rollback to the
+`ooc_mcts_live_config.cpp`). Rollback to the
 #418 stack: `STS_OOC_MCTS_COMBAT_MODEL=selfplay/models/combat_transition_deepsets_pathb_r2.native`,
 `STS_OOC_MCTS_BREW_FALLBACK_MODEL=selfplay/models/combat_transition_near_full_escape_pathb_r2.native`
 and `STS_OOC_MCTS_ACTIVE_LIZARD=1`. Rollback to the pre-#418 stack:
