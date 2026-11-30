@@ -105,8 +105,7 @@ namespace sts::search {
     // index 7 or more. When `actions` has more than kAmberMaxActions entries, reorders its MULTI_CARD_SELECT actions
     // (stable, in the slots they occupy) by distance from the two ends of the hand: empty and whole hand, each single
     // card and all but one, pairs and all but two, ...; ties keep the engine's order. The set of actions is unchanged;
-    // lists of at most 96 actions are left alone. handSize = BattleContext::cards.cardsInHand. Env
-    // STS_AZ_MULTISELECT_BALANCED=0 turns it off (read once; default on).
+    // lists of at most 96 actions are left alone. handSize = BattleContext::cards.cardsInHand. Unconditional (§860).
     void amberBalanceMultiSelect(std::vector<search::Action> &actions, int handSize);
 
     // MAP tokens amberEncodeGame writes at most: env STS_AZ_MAP_TOKENS (kAmberMapTokensDefault .. the MAP capacity

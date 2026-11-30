@@ -1,11 +1,9 @@
 # Included from the root CMakeLists.txt (include(), so paths and CMAKE_CURRENT_* stay those of the root).
 # CTest: engine regression tests.
 
-# SELECT_MANY order for the Amber encoders (amberBalanceMultiSelect): the first 96 masks reach every hand index; STS_AZ_MULTISELECT_BALANCED=0 restores the engine order.
+# SELECT_MANY order for the Amber encoders (amberBalanceMultiSelect, §860): the first 96 masks reach every hand index.
 add_test(NAME multiselect_order COMMAND multiselect_order_test)
 set_tests_properties(multiselect_order PROPERTIES LABELS "core;smoke")
-add_test(NAME multiselect_order_ascending COMMAND multiselect_order_test)
-set_tests_properties(multiselect_order_ascending PROPERTIES LABELS "core;smoke" ENVIRONMENT "STS_AZ_MULTISELECT_BALANCED=0")
 add_test(NAME hidden_layout_resample COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh
     $<TARGET_FILE:hidden_layout_resample_test> 200)
 set_tests_properties(hidden_layout_resample PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "core;smoke")

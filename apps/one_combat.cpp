@@ -1286,6 +1286,11 @@ int main(int argc, char **argv) {
             std::cerr << "error: " << removed << " was removed 2026-11-30 (closed research arm); unset it\n";
             return 2;
         }
+    // Kill-switch of the hidden-future sampler fix (OocHiddenFuture.cpp), folded 2026-11-30: its =0 arm is gone.
+    if (std::getenv("STS_HIDDEN_LAYOUT_FIX")) {
+        std::cerr << "error: STS_HIDDEN_LAYOUT_FIX was removed 2026-11-30 (fix is unconditional); unset it\n";
+        return 2;
+    }
     // ADR-0020: Silver is the only combat searcher. The native searchers and
     // their known-RNG regime were removed, so a request for them fails.
     if (const char *d = std::getenv("STS_SILVER_SEARCH"); d && std::atoi(d) == 0) {

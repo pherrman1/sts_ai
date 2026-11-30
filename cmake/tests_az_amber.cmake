@@ -23,16 +23,20 @@ add_test(NAME az_run_driver_aux_fights COMMAND $<TARGET_FILE:az-run-driver> --wo
          --seed-base 1 --seconds 300 --aux-fights)
 set_tests_properties(az_run_driver_aux_fights PROPERTIES LABELS "core;smoke")
 # A fight decided before its first decision (Neow's Lament + Mercury Hourglass: the monsters start at 1 HP and take 3 at
-# the start of turn 1) is left as won, not counted as a no-legal-action stall; STS_AZ_FIGHT_START_END=0 restores the old
-# stall. Also runs the stall log (--stall-log).
+# the start of turn 1) is left as won, not counted as a no-legal-action stall (§842). Also runs the stall log (--stall-log).
 add_test(NAME az_run_driver_fight_start_end COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 2 --runs 6 --fast
          --test-relic NEOWS_LAMENT --test-relic MERCURY_HOURGLASS --stall-log az_run_driver_fight_start_end.jsonl)
 set_tests_properties(az_run_driver_fight_start_end PROPERTIES LABELS "core;smoke"
                      PASS_REGULAR_EXPRESSION "no_legal 0; fights ended at start [1-9]")
-add_test(NAME az_run_driver_fight_start_end_off COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 2 --runs 6 --fast
-         --test-relic NEOWS_LAMENT --test-relic MERCURY_HOURGLASS --stall-log az_run_driver_fight_start_end_off.jsonl)
-set_tests_properties(az_run_driver_fight_start_end_off PROPERTIES LABELS "core;smoke" ENVIRONMENT "STS_AZ_FIGHT_START_END=0"
-                     PASS_REGULAR_EXPRESSION "no_legal [1-9][0-9]*; fights ended at start 0.*stall log: [1-9]")
+# Stall log write path (--stall-log): a 1-move fight cap makes every run stall, one record each.
+add_test(NAME az_run_driver_stall_log COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 2 --fast
+         --seed-base 1 --max-fight-moves 1 --stall-log az_run_driver_stall_log.jsonl)
+set_tests_properties(az_run_driver_stall_log PROPERTIES LABELS "core;smoke"
+                     PASS_REGULAR_EXPRESSION "stall log: [1-9][0-9]* records")
+# The kill-switches folded 2026-11-30 (STS_AZ_FIGHT_START_END and nine more) fail closed when set, before any run starts.
+add_test(NAME az_run_driver_removed_env COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 1 --fast)
+set_tests_properties(az_run_driver_removed_env PROPERTIES LABELS "core;smoke" ENVIRONMENT "STS_AZ_FIGHT_START_END=0"
+                     PASS_REGULAR_EXPRESSION "STS_AZ_FIGHT_START_END was removed 2026-11-30 \\(fix is unconditional\\); unset it")
 # Death log (--death-log, diagnostic, default off): one record per finished run.
 add_test(NAME az_run_driver_death_log COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
          --seed-base 1 --seconds 300 --death-log az_run_driver_death_log.jsonl)
