@@ -111,7 +111,10 @@ is named `unit-test` in CMake with `OUTPUT_NAME test` (CTest reserves the name
 `test`); `apps/test.cpp::main` is a manual command dispatcher that with no
 arguments prints `incorrect arguments` and exits successfully, and with a
 known subcommand runs the targeted search/terminal checks; unknown
-subcommands fail nonzero (see
+subcommands fail nonzero. The test bodies live in `apps/unit_tests/*.cpp`
+(one file per test family, declarations in `apps/unit_tests/unit_tests.h`,
+shared fixtures in `apps/unit_tests/test_support.cpp`) and the
+`apps/test_ooc_*.cpp` files (see
 [`architecture/combat-search.md`](../architecture/combat-search.md)).
 `apps/parity_test.cpp` has a CMake target `parity_test`; `parity_test.py`
 locates the binary via `STS_PARITY_BIN` or `build/parity_test`.

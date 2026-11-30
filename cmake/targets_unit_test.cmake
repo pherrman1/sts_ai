@@ -6,6 +6,10 @@
 add_executable(unit-test apps/test.cpp
     apps/test_ooc_reward_continuation.cpp apps/test_ooc_semantic.cpp
     apps/test_ooc_semantic_pipeline.cpp
+    apps/unit_tests/card_pile_tests.cpp apps/unit_tests/java_parity_tests.cpp
+    apps/unit_tests/ooc_semantic_smith_tests.cpp apps/unit_tests/silver_search_tests.cpp
+    apps/unit_tests/silver_wire_tests.cpp apps/unit_tests/simulator_fidelity_tests.cpp
+    apps/unit_tests/test_support.cpp
     apps/one_combat/combat_predictor_input.cpp
     apps/one_combat/combat_transition.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
