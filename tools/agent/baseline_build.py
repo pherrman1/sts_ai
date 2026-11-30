@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build one target from a Git archive without creating another worktree."""
+"""Build one or more targets from one Git archive without creating another worktree."""
 
 from __future__ import annotations
 
@@ -96,13 +96,50 @@ def preset_binary_dir(source: Path, build_preset: str) -> Path:
     return Path(value.replace("${sourceDir}", str(source)))
 
 
+def plan_outputs(args: argparse.Namespace, commit: str) -> list[tuple[str, str, Path]]:
+    """Return (target, artifact name, output path) for every requested target."""
+    targets = args.target or ["one_combat"]
+    if len(set(targets)) != len(targets):
+        raise BaselineBuildError(f"duplicate --target: {' '.join(targets)}")
+    names = args.artifact_name or []
+    if names and len(names) != len(targets):
+        raise BaselineBuildError(
+            "--artifact-name must be given once per --target, in the same order "
+            f"({len(names)} names for {len(targets)} targets)"
+        )
+    names = names or targets
+    if len(set(names)) != len(names):
+        raise BaselineBuildError(f"duplicate artifact name: {' '.join(names)}")
+    if args.output is not None and len(targets) != 1:
+        raise BaselineBuildError("--output takes one target; use --output-dir")
+    if args.output is not None and args.output_dir is not None:
+        raise BaselineBuildError("--output and --output-dir are mutually exclusive")
+    directory = args.output_dir or ROOT / "build" / "baselines" / commit[:12]
+    plans = []
+    for target, name in zip(targets, names):
+        output = args.output if args.output is not None else directory / name
+        plans.append((target, name, output.resolve()))
+    return plans
+
+
 def run(args: argparse.Namespace) -> int:
     commit = capture("git", "rev-parse", "--verify", f"{args.ref}^{{commit}}")
-    artifact_name = args.artifact_name or args.target
-    output = args.output or ROOT / "build" / "baselines" / commit[:12] / artifact_name
-    output = output.resolve()
-    if output.exists():
-        raise BaselineBuildError(f"refusing to overwrite existing baseline artifact: {output}")
+    plans = plan_outputs(args, commit)
+    existing = [plan for plan in plans if plan[2].exists()]
+    if existing and args.skip_existing:
+        for target, _name, output in existing:
+            print(
+                f"baseline_exists ref={args.ref} commit={commit} "
+                f"target={target} output={output}"
+            )
+        plans = [plan for plan in plans if not plan[2].exists()]
+        if not plans:
+            return 0
+    elif existing:
+        raise BaselineBuildError(
+            "refusing to overwrite existing baseline artifact: "
+            + ", ".join(str(plan[2]) for plan in existing)
+        )
 
     with tempfile.TemporaryDirectory(prefix="sts-ai-baseline-") as temporary:
         source = Path(temporary) / "source"
@@ -118,35 +155,59 @@ def run(args: argparse.Namespace) -> int:
                 "--preset",
                 args.build_preset,
                 "--target",
-                args.target,
+                *(target for target, _name, _output in plans),
             ],
             cwd=source,
             check=True,
         )
-        artifact = preset_binary_dir(source, args.build_preset) / artifact_name
-        if not artifact.is_file():
-            raise BaselineBuildError(f"built artifact not found: {artifact}")
-        output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(artifact, output)
+        binary_dir = preset_binary_dir(source, args.build_preset)
+        artifacts = [binary_dir / name for _target, name, _output in plans]
+        for artifact in artifacts:
+            if not artifact.is_file():
+                raise BaselineBuildError(f"built artifact not found: {artifact}")
+        for artifact, (_target, _name, output) in zip(artifacts, plans):
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(artifact, output)
 
-    print(
-        f"baseline_built ref={args.ref} commit={commit} "
-        f"target={args.target} output={output}"
-    )
+    for target, _name, output in plans:
+        print(
+            f"baseline_built ref={args.ref} commit={commit} "
+            f"target={target} output={output}"
+        )
     return 0
 
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("ref", help="Git commit or ref to export")
-    result.add_argument("--target", default="one_combat")
+    result.add_argument(
+        "--target",
+        action="append",
+        help="CMake target to build; repeat to build several targets from one "
+        "export and one configure (default: one_combat)",
+    )
     result.add_argument(
         "--artifact-name",
-        help="executable filename when it differs from the CMake target name",
+        action="append",
+        help="executable filename when it differs from the CMake target name; "
+        "with several --target options, give it once per target in the same order",
     )
     result.add_argument("--configure-preset", default="linux-gcc-release")
     result.add_argument("--build-preset", default="linux-gcc-build")
-    result.add_argument("--output", type=Path)
+    result.add_argument(
+        "--output", type=Path, help="artifact path (single --target only)"
+    )
+    result.add_argument(
+        "--output-dir",
+        type=Path,
+        help="directory for <artifact-name> files (default: build/baselines/<sha12>)",
+    )
+    result.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="keep artifacts that already exist and build only the missing ones "
+        "(default: refuse when any output exists)",
+    )
     return result
 
 
