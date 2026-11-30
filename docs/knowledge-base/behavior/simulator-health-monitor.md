@@ -10,7 +10,7 @@ Last verified: 2026-11-02 for stalls under the native backend; 2026-09-24 for th
 
 Catch impossible runtime combat states automatically during ordinary
 benchmark/self-play/datagen runs instead of relying on manual CSV inspection or
-the legacy `STS_DEBUG_BATTLE_BREAKS` flag. The monitor turns normal runs into a
+the legacy `STS_DEBUG_BATTLE_BREAKS` flag (since removed). The monitor turns normal runs into a
 form of semantic fuzz testing over naturally reachable game states: a small set
 of high-confidence invariants is checked at real combat decision boundaries and
 battle-loop exits, and a failing state is reported and (opt-in) captured as a

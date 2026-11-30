@@ -7,7 +7,7 @@ live (student_sel, ADR-0042/ADR-0047) and the planned AZ-loop training record:
 `heart1::Record` built by `heart1::buildChoice` and serialized by
 `recordToJson` (schema `heart1-public-record-v2` in captures), plus the
 battle-start and Match and Keep leaf extensions of `buildPublicLeafRecord`
-(`apps/one_combat/heart1_policy.cpp`). Other models' inputs are out of scope.
+(`apps/one_combat/heart1_features.cpp`). Other models' inputs are out of scope.
 
 Status: **not live-parity qualified.** Captures keep
 `recordPublicParityQualified:false` (`heart_outcome_capture.cpp`). Simulator
@@ -82,7 +82,7 @@ run counters as -1 and adds nothing for missing fought encounters or prices.
 student_sel (`student_sel.bin` sha256 `cf6bf7fb…`) has the student extension
 inputs (`x_act`, `x_deck_misc`, `x_relic_counter`), so each relic's counter
 enters the network as a number clamped to [-1, 999]
-(`heart1_policy.cpp`, `relicCounter_`). In the simulator a relic without a
+(`heart1_net.cpp`, `relicCounter_`). In the simulator a relic without a
 counter (Burning Blood, Bag of Marbles, …) holds `data = 0`
 (`GameContext::obtainRelic`). Live, `nativeRelicData` copies Java's counter for
 nonpositive values, and Java's default counter is -1: the real captures

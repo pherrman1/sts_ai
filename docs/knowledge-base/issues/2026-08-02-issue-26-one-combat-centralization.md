@@ -2,7 +2,7 @@
 
 - **Status:** open
 - **Tier:** Low
-- **Last verified:** 2026-08-02
+- **Last verified:** 2026-11-30 (code locations); 2026-08-02
 - **Source:** [`architecture/overview.md`](../architecture/overview.md), "Known limitations"; [`architecture/out-of-combat.md`](../architecture/out-of-combat.md)
 
 ## Symptom
@@ -16,7 +16,7 @@ that intent.
 
 ## Evidence
 
-- `apps/one_combat.cpp::runFullRunOOC` (line 2094): ordered branch chain.
+- `apps/one_combat/run_driver.cpp::runFullRunOOC`: ordered branch chain.
 - `overview.md`: repository contains no explicit decision record for the
   workbench intent.
 
@@ -34,7 +34,10 @@ the long-term boundary.
 
 ## Relevant code
 
-- `apps/one_combat.cpp::runFullRunOOC`, `main`
+- `apps/one_combat/run_driver.cpp::runFullRunOOC`; `apps/one_combat.cpp::main`
+  (driver globals and mode dispatch; helpers were split move-only into
+  `apps/one_combat/{training_provenance,bestbench,ooc_counterfactual,act_fight_probe,strategic_gate,card_cf_maps}.cpp`,
+  declared through `apps/one_combat/one_combat_internal.h` and `driver_shared.h`)
 - `docs/knowledge-base/architecture/overview.md`
 
 ## Resolution (2026-08-02)

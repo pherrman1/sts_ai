@@ -1,7 +1,7 @@
 """Who decides in heart1 PPO games: decision sources, fallbacks and rule-shadow counts from trajectory parts (#1055).
 
 Read-only and offline. Input: heart1-ppo-traj-v1 JSONL parts as `ppoStep`/`ppoEndGame` write them
-(apps/one_combat/heart1_policy.cpp), plain or gzipped (a `ppo_cloud.py` store keeps them gzipped in its
+(apps/one_combat/heart1_runtime.cpp), plain or gzipped (a `ppo_cloud.py` store keeps them gzipped in its
 traj-NNNN-pK refs). No net is evaluated and no game is played.
 
     python3 tools/heart1/ppo_decision_sources.py PART_OR_DIR [...] [--out report.json]
@@ -43,7 +43,7 @@ POTIONS_H = os.path.join(HERE, "..", "..", "include", "constants", "Potions.h")
 
 SCREENS = {0: "invalid", 1: "event", 2: "rewards", 3: "boss_relic", 4: "card_select", 5: "map", 6: "treasure",
            7: "rest", 8: "shop", 9: "battle"}
-# apps/one_combat/heart1_policy.{h,cpp}: fixed-action ids.
+# apps/one_combat/heart1_policy.h: fixed-action ids.
 FA_SKIP, FA_RECALL, FA_TAKE_KEY, FA_OPEN_CHEST = 1, 6, 164, 165
 FA_DISCARD, FA_MATCH_FIRST, FA_MATCH_LAST, FA_EVENT_FIRST, FA_DRINK = 166, 167, 169, 170, 178
 # apps/one_combat/ooc_tree_rules.cpp reviewedRewardRelic (Philipp's list, 2026-10-07).

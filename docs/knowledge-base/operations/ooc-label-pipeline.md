@@ -60,7 +60,7 @@ that boundary's state row (`stateIndex`). `on` and `off` output bytes are
 unchanged; only `policy` adds the header keys `policyTargets: true` and
 `decisionSchema: "ooc-policy-target-v1"` and the footer counts `decisions`
 and `searchedDecisions`. The §497 `tools/heart_outcome_collect.py` validator
-accepts only `on|off` files; `policy` files need a new reader.
+(removed 2026-11-30, PR #1221; see git history) accepted only `on|off` files; `policy` files need a new reader.
 
 Every decision row has `decisionIndex`, `by` (the real driver's handler:
 `mcts`, `chain`, `heart_key`, `tree_rule`, ...), `mctsConsulted` and
@@ -843,7 +843,7 @@ on the A1 pilot; `PARITY_PERCENT=5` selects an outcome-independent 5% by the
 manifested seed/decision hash for main collection. Parity compares the source
 suffix and branch trace, including later semantic decision keys, recorded
 combat actions, fight outcomes and terminal/post-afterBattle HP, then checks
-the final run result. The old `combatevalgen` output path remains unchanged.
+the final run result. The old `combatevalgen` output path remains unchanged (mode removed 2026-11-30, PR #1232).
 The trace is an OOC/real-combat trajectory trace for this check; the separate
 `STS_OOC_MCTS_LEAF_TRACE` MCTS leaf-state probe is deferred until its #363 seam
 is available.
@@ -1444,7 +1444,7 @@ Stage-A B reference files.
 
 `one_combat ooccfpilotgen N_SEEDS OUT_PREFIX SEED_OFFSET TEACHER.json FUTURES
 [STATES_PER_SEED] [CARD_BOSSES] [GEN] [TYPES] [TARGET.json|-] [FUTURE_START]`
-(`apps/one_combat/combat_datasets.cpp::oocCounterfactualPilotGen`). It is
+(`apps/one_combat/datasets/vwin_refresh.cpp::oocCounterfactualPilotGen`). It is
 seed-guarded, and the launcher is
 `docs/experiments/evidence/ooc_cf_pilot_20261007/run_corpus.sh`. The source
 run and the per-type reservoir are those of `vwinrefreshgen` with K=1. Each

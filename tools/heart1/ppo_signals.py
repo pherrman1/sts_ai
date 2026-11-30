@@ -79,7 +79,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SCREENS = {0: "invalid", 1: "event", 2: "rewards", 3: "boss_relic", 4: "card_select", 5: "map", 6: "treasure",
            7: "rest", 8: "shop", 9: "battle"}   # include/game/GameContext.h ScreenState
 BOSS_FLOOR = {1: 16, 2: 33, 3: 50}
-# apps/one_combat/heart1_policy.cpp bossEncoding: fixed_observation[4] -> encounter name
+# apps/one_combat/heart1_features.cpp bossEncoding: fixed_observation[4] -> encounter name
 BOSS_CODE = ["SLIME_BOSS", "HEXAGHOST", "THE_GUARDIAN", "CHAMP", "AUTOMATON", "COLLECTOR", "TIME_EATER",
              "DONU_AND_DECA", "AWAKENED_ONE", "THE_HEART"]
 ACT3_BOSSES = {"AWAKENED_ONE", "TIME_EATER", "DONU_AND_DECA"}

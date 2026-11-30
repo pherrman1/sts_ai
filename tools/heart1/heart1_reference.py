@@ -3,7 +3,7 @@
 
 Runs daniel-ziegler/sts_lightspeed's code (a checkout at commit 84ab3ea with its
 `slaythespire` module built, plus heart1.pt) next to our native port
-(apps/one_combat/heart1_policy.cpp, STS_OOC_HEART1). No seeds; seeded modes are
+(apps/one_combat/heart1_policy.h and heart1_*.cpp, STS_OOC_HEART1). No seeds; seeded modes are
 in heart1_parity_seeds.py.
 
   score <silverbot_repo> <heart1.pt> <records.jsonl> <out.json>

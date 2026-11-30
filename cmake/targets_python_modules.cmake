@@ -42,7 +42,11 @@ if(Python_Development.Module_FOUND)
         apps/one_combat/live_ooc_importer.cpp
         apps/one_combat/differential_state.cpp
         apps/one_combat/live_ooc_policy.cpp
-        apps/one_combat/heart1_policy.cpp
+        apps/one_combat/heart1_features.cpp
+        apps/one_combat/heart1_kernels.cpp
+        apps/one_combat/heart1_net.cpp
+        apps/one_combat/heart1_runtime.cpp
+        apps/one_combat/heart1_commands.cpp
         apps/one_combat/heart_leaf.cpp
         apps/one_combat/ooc_v4_encoding.cpp
         apps/one_combat/run_features.cpp
@@ -59,6 +63,7 @@ if(Python_Development.Module_FOUND)
         apps/one_combat/combat_transition.cpp
         apps/one_combat/combat_transition_near_full.cpp
         apps/one_combat/combat_transition_runtime.cpp
+        apps/one_combat/ctm_calibration.cpp apps/one_combat/ctm_manifests.cpp apps/one_combat/combat_transition_samplers.cpp
         apps/one_combat/combat_transition_native_contract.cpp
         $<TARGET_OBJECTS:sts_core_pic_objects>)
     target_include_directories(az_bench_live PRIVATE include json/include apps/az_bench apps)

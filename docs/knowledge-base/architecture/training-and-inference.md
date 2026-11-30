@@ -326,13 +326,11 @@ leakage analysis.
 ### Runtime loading
 
 `apps/one_combat.cpp::main` owns environment parsing and load messages. Native
-OOC floor/win models are default. Separate combat value, distributional value,
-PVNet, and policy models are selected with `STS_VNET`, `STS_DIST_VNET`,
-`STS_PVNET`, and `STS_POLICY`. `STS_VNET_RANK_CORR=<path>` (experimental,
-parsed after the STS_VNET region) additionally loads the zero-mean ranking-
-correction model into `search::g_combatVNetRankCorr` /
-`search::g_useVNetRankCorr`; a missing/invalid path only warns. `STS_VNET_PER_ENCOUNTER=<dir>` (parsed after the
-STS_VNET block) calls
+OOC floor/win models are default. The separate combat value, distributional
+value, PVNet, policy and rank-correction loaders (`STS_VNET`, `STS_DIST_VNET`,
+`STS_PVNET`, `STS_POLICY`, `STS_VNET_RANK_CORR`) were removed with Searcher2
+(ADR-0020); `STS_VNET` is now only recorded in the training provenance.
+`STS_VNET_PER_ENCOUNTER=<dir>` (read by `apps/combat_model_diagnostics.cpp`) calls
 `CombatValueNet::loadEncounterModels(dir)`: per-encounter compact-tree files
 named `<ENUM_NAME>.txt` load into `encounterModels`, `<dir>/_pooled.txt` (when
 present) replaces the base fallback, and `predict(bc)` dispatches to
@@ -575,13 +573,12 @@ The `STS_VNET_QUERY_LOG` producer was removed with Searcher2 (ADR-0020).
 
 ## Relevant code
 
-- `apps/one_combat.cpp::main`, `strategicGen`,
-  `strategicGen2`, `vFeatCsv`
+- `apps/one_combat.cpp::main`, `vFeatCsv`;
+  `apps/one_combat/strategic_gen.cpp::strategicGen`, `strategicGen2`
 - `include/sim/search/ScumSearchAgent2.h` data-generation hooks
 - `src/sim/search/CombatValueNet.cpp::combatFeatureNames`,
   `combatExtractFeatures`, `combatFillActionFeatures`
 - `train_winrate.py`
-- `export_ooc_checkpoint.py`
 - `train_strategic.py`; `export_strategic.py`; `apps/ooc_strategic_net.h`
 - `train_strategic_tok.py`; `strategic_tok_net.py`; `export_strategic_tok.py`; `apps/ooc_strategic_tok_net.h`
 - `v_server.py::H.handle`, `RAW`

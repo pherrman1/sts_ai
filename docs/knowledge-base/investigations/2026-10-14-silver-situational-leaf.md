@@ -54,4 +54,4 @@ packets `docs/experiments/evidence/silver_leaf_combo_468_20261014/`, `silver_lea
 - `src/sim/search/SilverSearcher.cpp` — `evaluateEndState`, `postBattleHealedHp`.
 - `src/sim/search/NativeSilverBackend.cpp` — `SilverSearchContext` construction, run-ending test.
 - `src/sim/search/SilverWireState.cpp` — `searchContextFromWire` (live path).
-- `apps/one_combat/combat_datasets.cpp` — `ctmSilverCompareGen`, arm set `finalleaf`.
+- `apps/one_combat/datasets/ctm_silver_compare.cpp` — `ctmSilverCompareGen`, arm set `finalleaf`.

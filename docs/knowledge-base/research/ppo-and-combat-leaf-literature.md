@@ -121,7 +121,7 @@ Two questions from Philipp (2026-11-01):
    Corollary 2 and Remark 1; Verified, one read, 2026-11-02). Shaping by γΦ(s') − Φ(s) shifts every policy's value by
    −Φ and needs Φ(terminal) = 0 at γ = 1; `ppo_train.py` does set the terminal potential to 0 (code read). Plan
    consequence (Inference): V3 can only lower baseline variance against a critic that already learns the level, and
-   it is **not implemented on the actor side**: `heart1_policy.cpp` writes no `phi` field and the learner treats a
+   it is **not implemented on the actor side**: `heart1_runtime.cpp` (PPO trajectory writer) writes no `phi` field and the learner treats a
    missing `phi` as 0, so `--reward heart_pbrs` equalled `heart` (code read 2026-11-02; since #973 the learner
    refuses it without `phi`, item 7). Before V3 is run,
    either export Φ or drop V3 in favour of a critic initialised from M0. The original heart1 floor and key terms are

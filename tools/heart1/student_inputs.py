@@ -7,7 +7,7 @@ student checkpoint loads into it and computes bit-identical logits until fine-tu
 - x_relic_counter: FixedVecEmbedding of the relic counter (clamped to [-1, 999]) on each relic token;
 - x_act: Embedding(5) of the act (clamped to [0, 4]) on the fixed-observation token.
 They are added after silverbot's token sum (position embedding included); the native forward
-(apps/one_combat/heart1_policy.cpp, Net with x_act.weight present) adds them in the same order.
+(apps/one_combat/heart1_net.cpp, Net with x_act.weight present) adds them in the same order.
 
 Training rows: misc from the record's "obs.deck.misc" or the capture row's "deck_misc", act from "obs.act" or
 the row's "act"; rows without misc use 0.
