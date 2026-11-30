@@ -1,0 +1,79 @@
+# Live recipe: 0.44M student run (reverse distillation from the 1.2M), restart 2026-11-27 12:31 CET.
+# Source: docs/experiments/ledger-06.md §875, "Flags (`wd_current.env` FLAGS_CUR)", frozen code ds_repo main 0da14b3.
+# This file is FLAGS_CUR minus the machine/run-specific flags, which stay on the command line:
+#   --module-dir --device --out-dir --seed-base --hours --replay-save --replay-load --teacher-ckpt
+# (§875 values: --out-dir/--replay-save/--replay-load .../amber_scratch[/replay], --seed-base 140000000,
+#  --hours 168, --teacher-ckpt .../amber_scratch/ckpt_teacher_1828683.pt). Order follows FLAGS_CUR.
+# The live kickstart weight is changed at run time through KICKSTART_LAMBDA in --out-dir (§875), not here.
+# tests/test_sp_profile.py holds a frozen copy of FLAGS_CUR and checks this file against it.
+--ascension 0
+--curriculum
+--utility amber2-root
+--merge-cards
+--no-fast-noise
+--rng-fix
+--parallel-nodes 4
+--hp-ema-search
+--replay-hp-bytes 96
+--q-rescale
+--c-scale 0.1
+--value-ema-halflife 20
+--value-ema-search
+--value-ema-moves full
+--w-soft-policy 8
+--explore-amber
+--explore-clean-keys
+--explore-resume
+--pick-target 0.01
+--chance-on-reveal
+--cross-combat
+--sim-help
+--eval-cache
+--packed-h2d
+--train-packed
+--gpu-timing
+--compile
+--fused-layer
+--report 30
+--force-keys on
+--full-candidates 8
+--fast-candidates 8
+--malloc-trim
+--window 10000000
+--max-pending 0
+--curriculum-winrate 1.01
+--games 180
+--full-sims 64
+--fast-sims 16
+--compact-samples
+--replay-dict-tokens 3
+--replay-actions-per-sample 8
+--compress-targets
+--heart-log 0.1
+--force-rewards
+--attn-row-bounds
+--packed-heads
+--force-potions
+--ooc-canon
+--early-finish
+--net 0.44M
+--teacher-net 1.2M
+--kickstart-mix 0.5
+--aux-fights
+--stall-log
+--enemy-tokens
+--enemy-map-bias
+--enemy-gate-key
+--enemy-lr-scale 0.1
+--enemy-train-kernel
+--lr 3e-4
+--lr-anneal-start 2000000000
+--lr-anneal-steps 1
+--lr-anneal-final 1.0
+--consequences
+--run-log-loopcount
+--map-tokens 48
+--intent-emb
+--select-many-bits
+--root-target policy
+--lazy-leaf-state

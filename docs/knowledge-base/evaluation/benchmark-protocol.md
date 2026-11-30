@@ -1,7 +1,6 @@
 # Benchmark protocol
 
-Last verified: 2026-09-26 for local research execution (ADR-0024); 2026-09-25 for native-only Silver (ADR-0022); 2026-09-24 for Silver-only combat (ADR-0020) and the Searcher3 removal; 2026-08-26 against the current working tree
-tree (strict deterministic paired analysis + asserting vnettest, §134 audit).
+Last verified: 2026-11-30 for removed-code pointers and the retired self-play gate (ADR-0020); 2026-09-26 for local research execution (ADR-0024). Older scopes: git history.
 
 ## Purpose
 
@@ -175,20 +174,11 @@ verdict yet), distinct from `CAP`. `python3 tools/sprt_gate.py --self-test` chec
 
 ### Self-play gate (retired loop)
 
-`selfplay/loop.sh::gate_stats` computes a normal-theory paired mean interval
-`mean ± GATE_Z*SE` at adaptive looks. Promotion is allowed only on the final
-hard-cap look; earlier "promote" signals are advisory and downgraded to
-`continue` (the multiplicity guard against repeated looks). Equality at the
-margin does not promote; a hard-cap inconclusive result is rejected. Meta and
-policy normally use `+0.5`; a negative value margin is a latency allowance
-honored only when `VALUE_MARGIN_LATENCY=1`, otherwise clamped with a warning.
-
-`GATE_Z=2.58` remains nominal per look, not a proven 99% sequential guarantee,
-and hard-cap-only promotion costs power (a promotable candidate always pays the
-full seed budget). The meta arm runs server-backed with `STS_NATIVE_OOC=0` so
-candidate V_win/rest models own meta decisions; candidate use is evidenced by
-env plus server port liveness, not a per-decision query log. See
-[`operations/selfplay-loop.md`](../operations/selfplay-loop.md).
+The self-play loop and its `gate_stats` promotion gate were removed by
+ADR-0020. The gate rule (normal-theory paired interval at adaptive looks,
+promotion only on the final hard-cap look, `GATE_Z=2.58` nominal per look,
+latency-only negative value margin) is recorded on the
+[historical self-play loop page](../research/historical/selfplay-loop.md). Paired campaigns now use the SPRT gate above (ADR-0064).
 
 ## Known limitations
 
@@ -215,7 +205,7 @@ env plus server port liveness, not a per-decision query log. See
   handler fails loudly when the file already contains any requested seed
   (disjoint batch appends, e.g. self-play gates, are unaffected).
 - CTest registers parse/syntax checks (`ctest --test-dir build`); the `test`
-  dispatcher holds targeted Searcher2 and terminal-flag checks, and
+  dispatcher holds targeted checks (its Searcher2 checks went with ADR-0020), and
   `small-test isbattleover` covers the terminal-field derivation. Deeper
   integration invariants remain review-enforced. `tools/verify/vnettest_selftest.py
   --self-test` (CTest `vnettest_selftest`) regression-checks the asserting
@@ -247,10 +237,7 @@ These parameters do not change the win-CI decision rule or simulation budgets.
 ## Relevant code
 
 - `apps/one_combat.cpp::bestBench`, `runFullRunOOC`, `main`
-- `src/sim/search/ScumSearchAgent2.cpp::playoutBattle`, `playoutBattleFair`
-- `src/sim/search/BattleScumSearcher2.cpp::determinize`
-- `selfplay/loop.sh::gate_stats`, `run_gate_batch`
-- `selfplay/config.env`
+- `src/sim/search/ScumSearchAgent2.cpp::playoutBattle`
 - `paired_analysis.py::load`, `paired_report`
 - `apps/test.cpp::main`
 - `parity_test.py`; `apps/parity_test.cpp`

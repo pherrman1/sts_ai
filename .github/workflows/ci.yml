@@ -67,6 +67,9 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          # The default `bash -e` shell has no pipefail, so without this the
+          # step's status is tee's and repo_health hard failures pass CI.
+          set -o pipefail
           test -n "$BASE_SHA"
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           git cat-file -e "$BASE_SHA^{commit}"

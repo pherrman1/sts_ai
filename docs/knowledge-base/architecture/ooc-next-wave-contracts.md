@@ -56,7 +56,7 @@ loader but is deferred — leaf-value choice is the lesson from §85.
 - New `include/sim/search/CombatCpsiNet.h` + `src/sim/search/CombatCpsiNet.cpp`
   (own ONLY new files; the trainer's export format is the spec:
   `train_combat_cpsi.py`'s `combat_cpsi_v1` text export — read the writer to
-  get the exact block order, and `probe_cpsi.py` for the CPSINet architecture).
+  get the exact block order, and `probe_cpsi.py` (`tools/analysis/probe_cpsi.py`, removed 2026-11-30, PR #1223; see git history) for the CPSINet architecture).
 - `CombatCpsiNet::load(path)` parses the text format; `predict(scalar[11],
   deckBag[371], relics[128], potions[44], encounter)` → {death, win, hp,
   quantiles[11], potionProb[44], turns} with the exact postprocessing

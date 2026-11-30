@@ -116,8 +116,11 @@ picks it from the paths changed against `origin/main` (`--dry-run` prints the pl
   build Release only for a binary that will actually run games.
 - Reuse the build directory; do not wipe it or configure a fresh one per check.
   An incremental rebuild after a one-file change takes under 30 s.
-- Do not run the whole Python suite (`pytest tests/`), a whole self-play test
-  module (`tests/test_selfplay.py` runs real self-play, 40+ min on 4 cores) or
+- Do not run the whole Python suite (`pytest tests/`), a whole real-self-play
+  test module (`tests/test_selfplay.py`, `tests/test_selfplay_search.py`,
+  `tests/test_selfplay_ops.py` run real self-play, 40+ min together on 4
+  cores; the split-off `test_selfplay_{replay,targets,report,dashboard}.py`
+  and `test_az_run_driver_py.py` are fast) or
   the unfiltered CTest suite for a small change. Run them only when the tier
   says so or the user asks.
 - Tests that load `az_bench_native` prefer an optimized module. Build just that

@@ -1,6 +1,6 @@
 # Repository health
 
-Last verified: 2026-09-04 against baseline `3b314c3d85f02315de7666d8c6542b568190c6e6`.
+Last verified: 2026-09-04 against baseline `3b314c3d85f02315de7666d8c6542b568190c6e6`; 2026-11-30 for math stripping and the CI exit status (PR #1206).
 
 `tools/repo_health.py` is a read-only, deterministic comparison of tracked
 paths and current documentation links. It emits concise terminal output by
@@ -19,6 +19,14 @@ extensions are generated/build output; archive and decision-log tombstone paths
 are explicit policy locations. External URLs, anchors, and absolute links are
 not checked. Local links are resolved relative to their source document and
 must name a tracked or existing path.
+Like code spans, LaTeX math (`$$...$$` and single-line `$...$` with a
+non-space next to both delimiters and the closing `$` not followed by a digit)
+is stripped before links are extracted, so math such as `[...](N)` is not read
+as a link (PR #1206).
+
+The CI "Check repository health" step runs the checker under
+`set -o pipefail`, so a hard failure fails CI; before PR #1206 its exit status
+was lost in the pipe to `tee`.
 
 ## Inventory snapshot
 
