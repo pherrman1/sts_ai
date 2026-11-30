@@ -2837,13 +2837,6 @@ namespace {
                 if (dropEnergyWaste_) next.energyWasted = 0;
                 if (dropCardsDrawn_) next.cardsDrawn = 0;
                 const double p = script_.prob;
-                if (endTurn && endCalls_ == 0 && std::getenv("STS_EXACT_DEBUG")) {
-                    std::cerr << "run prefix=";
-                    for (int x : prefix) std::cerr << x << ',';
-                    std::cerr << " p=" << p << " hand=";
-                    for (int i = 0; i < next.cards.cardsInHand; ++i) std::cerr << static_cast<int>(next.cards.hand[i].id) << ' ';
-                    std::cerr << '\n';
-                }
                 if (p <= 0) { ++dead; continue; }
                 if (quiet(next)) canonicalizeIds(next);
                 // Quiet decisions and terminals merge by key; anything else (a card

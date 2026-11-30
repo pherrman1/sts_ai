@@ -593,8 +593,7 @@ check and times the MLP (and optionally a tree prior) per root. `ctmsilvergen`
 with `STS_CTMSILVER_ARMSET=mlpprior` runs `plain2k`, `plain_cpu` (budget
 `STS_CTMSILVER_PLAIN_CPU_SIMS`) and `mlp8_2k` (K = 8, scored by
 `STS_CTMSILVER_MLP_PRIOR` through the thread override
-`g_nativeSilverPriorNetOverride`; `STS_CTMSILVER_MLP_PRIOR_PREV` adds
-`mlp_prev8_2k`); `STS_SILVER_ROOT_PRIOR` and its weight must still be set.
+`g_nativeSilverPriorNetOverride`); `STS_SILVER_ROOT_PRIOR` and its weight must still be set.
 The generation-1 model (`/mnt/project-files/silver-az-mlp/gen1/`) at K = 8 and
 2k costs about 1.05x plain 2k per fight and beat plain 2,300 simulations
 (1.16x) by +0.91 fight score [+0.43, +1.40] on 3,409 paired fights (§455), the
@@ -611,8 +610,8 @@ at K = 8 beat plain Silver at equal simulations at 2,500 (+3.85 fight score [+1.
 625 (+2.56 [+0.40, +4.74]) but not at 10,000 (+0.73 [−1.45, +2.91]), and was not shown better
 than gen 5 at any budget (§476).
 `STS_CTMSILVER_ARMSET=mlpsweep` (§476) instead runs, for every budget in
-`STS_CTMSILVER_SWEEP_SIMS`, `plain<b>`, `mlp<b>` (K = 8, `STS_CTMSILVER_MLP_PRIOR`)
-and `mlpprev<b>` (`STS_CTMSILVER_MLP_PRIOR_PREV`); it is the only armset that
+`STS_CTMSILVER_SWEEP_SIMS`, `plain<b>` and `mlp<b>` (K = 8, `STS_CTMSILVER_MLP_PRIOR`);
+it is the only armset that
 accepts Ascension 20, and `STS_CTMSILVER_HALLWAY_EVERY = n` replays only about
 one normal fight in n (hash of seed and fight index).
 Self-play data for later generations comes from `one_combat silverazgen N SIMS

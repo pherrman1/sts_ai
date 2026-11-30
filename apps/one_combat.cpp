@@ -678,8 +678,6 @@ bool g_strategicSampleAll = false;   // STRATEGIC_SAMPLE_ALL=1: label every deci
 int g_strategicBranchFights = 3;     // STRATEGIC_BRANCH_FIGHTS: battles per branch
 std::vector<int> g_strategicBranchSims = {150, 100, 50}; // STRATEGIC_BRANCH_SIMS per fight
 int g_strategicBranchFutures = 1;    // STRATEGIC_BRANCH_FUTURES: branch seeds per action
-int g_strategicBranchFutureOffset = 0; // STRATEGIC_BRANCH_FUTURE_OFFSET: first branch seed index (research)
-bool g_strategicBranchReseed = false;  // STRATEGIC_BRANCH_RESEED=1: independent game RNG per branch future
 
 static std::string actFightProbeCheckpointSimsCsv() {
     std::ostringstream out;
@@ -3426,10 +3424,6 @@ int main(int argc, char **argv) {
     }
     if (const char *v = std::getenv("STRATEGIC_BRANCH_FUTURES"))
         g_strategicBranchFutures = std::max(1, std::atoi(v));
-    if (const char *v = std::getenv("STRATEGIC_BRANCH_FUTURE_OFFSET"))
-        g_strategicBranchFutureOffset = std::max(0, std::atoi(v));
-    if (const char *v = std::getenv("STRATEGIC_BRANCH_RESEED"))
-        g_strategicBranchReseed = std::atoi(v) != 0;
     if (const char *d = std::getenv("STS_BOSS_RELIC")) {    // boss relic pick via V_win (needs v_win in v_server)
         g_bossRelicV = std::atoi(d) != 0;
         if (g_bossRelicV) std::cout << "[boss-relic pick via V_win ON]\n";
