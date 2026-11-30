@@ -277,9 +277,6 @@ CombatEvalLabel combatEvalTerminal(const BattleContext &bc, MonsterEncounter enc
 
 std::string actionDescription(const search::GameAction &action, const GameContext &gc);
 
-bool advanceOocToNextBattle(GameContext &gc, int sims, std::uint64_t agentSeed,
-                                   PathHistory path, std::ostringstream *failureTrace=nullptr);
-
 void combatEvalGen(int nSeeds, int sims, int asc, const std::string &outfile,
                           long long seedOffset, const std::string &teacherPath,
                           const std::string &runoutPath = {});
@@ -512,8 +509,6 @@ int fightEndPairSelfTest(int argc, char **argv);
 void strategicMargGen(int nSeeds, int outerSims,
                              int H, int maxPerRun, const std::string &outFile,
                              long long seedOffset);
-
-extern double g_dgTemp;
 
 struct EncounterOption {
     MonsterEncounter encounter = MonsterEncounter::INVALID;
