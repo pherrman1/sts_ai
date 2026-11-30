@@ -1,6 +1,6 @@
 # Rollout leaf mix (net + Silver rollout), offline probe: result
 
-Verdict by the fixed rule of [PREREG.md](PREREG.md): **NOT_SHOWN** (ledger §TBD).
+Verdict by the fixed rule of [PREREG.md](PREREG.md): **NOT_SHOWN** (ledger §881).
 
 ## Run
 

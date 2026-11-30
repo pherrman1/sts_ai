@@ -30178,7 +30178,7 @@ upward drift was already under way before the switch (+1.16 pp over the precedin
 P(win) offset does not change rankings under the amber2-root utility only if it is constant across children).
 **Knowledge impact:** this entry.
 
-## §TBD — Rollout leaf mix (net + Silver greedy rollout as leaf value, Amber deviation) on X4's 52,924 hallway fight copies: L50 loses +0.11 HP per fight [+0.01, +0.20] more than the net-only leaf, L100 +1.14 HP and +0.12 pp deaths → NOT_SHOWN by the fixed rule (PC, 2026-11-30)
+## §881 — Rollout leaf mix (net + Silver greedy rollout as leaf value, Amber deviation) on X4's 52,924 hallway fight copies: L50 loses +0.11 HP per fight [+0.01, +0.20] more than the net-only leaf, L100 +1.14 HP and +0.12 pp deaths → NOT_SHOWN by the fixed rule (PC, 2026-11-30)
 
 **Question:** Philipp (2026-11-29): can Silver's cheap rollouts be brought into the Amber search as a leaf value that
 mixes net and rollout? On identical hallway states, does the mixed leaf lose less HP per fight without more deaths?

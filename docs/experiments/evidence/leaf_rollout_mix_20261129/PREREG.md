@@ -1,6 +1,6 @@
 # Rollout leaf mix (AlphaGo-style net + Silver rollout), offline probe: pre-registration
 
-Status: **registered 2026-11-29; run 2026-11-30 07:21-11:07 CET; result NOT_SHOWN, see RESULT.md and §TBD.**
+Status: **registered 2026-11-29; run 2026-11-30 07:21-11:07 CET; result NOT_SHOWN, see RESULT.md and §881.**
 
 ## Question
 
