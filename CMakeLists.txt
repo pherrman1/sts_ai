@@ -919,11 +919,9 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/ooc_leaf_capture_sink.cpp
     apps/one_combat/screen_leaf_snapshot.cpp
     apps/one_combat/screen_leaf_continuations.cpp
-    apps/one_combat/screen_leaf_s0.cpp
-    apps/one_combat/screen_leaf_probes.cpp
     apps/one_combat/screen_leaf_net.cpp
     apps/one_combat/screen_leaf_gbm.cpp
-    apps/one_combat/heart_leaf.cpp apps/one_combat/heart_leaf_tail.cpp
+    apps/one_combat/heart_leaf.cpp
     apps/one_combat/run_features.cpp apps/one_combat/compact_tree.cpp
     apps/one_combat/combat_predictor_input.cpp
     apps/one_combat/combat_transition.cpp
@@ -951,18 +949,14 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/run_trace.cpp
     apps/one_combat/semantic_pilot.cpp
     apps/one_combat/combat_datasets.cpp
-    apps/one_combat/turn_dominance.cpp
     apps/one_combat/ritual_writhing_setup.cpp
     apps/one_combat/silver_synth_gen.cpp
     apps/one_combat/silver_synth_replay.cpp
     apps/one_combat/turn_plan.cpp
     apps/one_combat/ctm_offline_score.cpp
     apps/one_combat/fight_replay.cpp
-    apps/one_combat/ooc_factor_eval.cpp
-    apps/one_combat/potion_price_probe.cpp
     apps/one_combat/fight_end_pairs.cpp
     apps/one_combat/strategic_gen.cpp
-    apps/one_combat/counterfactual_gen.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
     $<TARGET_OBJECTS:sts_core_objects>)
 target_include_directories(one_combat PUBLIC include)
@@ -1503,22 +1497,6 @@ add_test(NAME silver_stop_replay_analysis_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/analyze_silver_stop_replay.py --self-test)
 set_tests_properties(silver_stop_replay_analysis_selftest PROPERTIES
     LABELS "research-repro;tooling")
-add_test(NAME silver_param_screen_400_seed_guard_rejects_zero
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh guard-only
-        $<TARGET_FILE:one_combat> silverparams400gen 0 10000 0 /tmp/sp400 40000000 teacher.json)
-set_tests_properties(silver_param_screen_400_seed_guard_rejects_zero PROPERTIES WILL_FAIL TRUE)
-add_test(NAME silver_param_screen_400_rejects_non_exact_budget
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh
-        $<TARGET_FILE:one_combat> silverparams400gen 1 1000 0 /tmp/sp400-invalid 40000000 teacher.json)
-set_tests_properties(silver_param_screen_400_rejects_non_exact_budget PROPERTIES WILL_FAIL TRUE)
-add_test(NAME silver_stop_replay_seed_guard_rejects_zero
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh guard-only
-        $<TARGET_FILE:one_combat> silverstopreplaygen 0 10000 0 /tmp/ssr 42000000 teacher.json)
-set_tests_properties(silver_stop_replay_seed_guard_rejects_zero PROPERTIES WILL_FAIL TRUE)
-add_test(NAME silver_stop_replay_rejects_non_exact_budget
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh
-        $<TARGET_FILE:one_combat> silverstopreplaygen 1 1000 0 /tmp/ssr-invalid 42000000 teacher.json)
-set_tests_properties(silver_stop_replay_rejects_non_exact_budget PROPERTIES WILL_FAIL TRUE)
 # The invalid option aborts the process before any seed runs; `!` turns that
 # into a pass (WILL_FAIL does not accept an abort).
 add_test(NAME silver_learned_stop_rejects_small_boss_max

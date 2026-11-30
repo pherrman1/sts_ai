@@ -116,22 +116,4 @@ double ScreenLeafGbm::anchor(const std::vector<float> &raw) const {
     if (!std::isfinite(value) || value < 0 || value > 1) throw std::runtime_error("screen gbm: invalid anchor value");
     return value;
 }
-
-int screenLeafGbmParity(const std::string &model, const std::string &input) {
-    // Parity rows carry the 461 selected run features then the screen features.
-    std::ifstream predictor("/home/philippherrmann/Documents/sts/artifacts/vwin-refresh-334/a3-final1024-x2b-finalist-20261003-49c28d80/tune/X2/predictor.json");
-    if (!predictor) throw std::runtime_error("screen gbm parity: cannot read X2 predictor feature order");
-    const auto order = Json::parse(predictor).at("feature_names").get<std::vector<std::string>>();
-    std::unordered_map<std::string, int> idx;
-    for (std::size_t i = 0; i < order.size(); ++i) idx[order[i]] = int(i);
-    ScreenLeafGbm gbm(model, idx, int(order.size()));
-    std::ifstream in(input); std::string line; double maxError = 0; int rows = 0;
-    while (std::getline(in, line)) {
-        const auto row = Json::parse(line);
-        const auto x = row.at("x").get<std::vector<float>>();
-        maxError = std::max(maxError, std::abs(gbm.residual(x) - row.at("margin").get<double>())); ++rows;
-    }
-    std::cout << Json{{"rows", rows}, {"maxAbsMarginError", maxError}, {"pass", rows > 0 && maxError < 1e-4}}.dump() << "\n";
-    return rows > 0 && maxError < 1e-4 ? 0 : 1;
-}
 }

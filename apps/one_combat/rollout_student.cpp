@@ -314,27 +314,4 @@ std::optional<double> RolloutStudent::predict(const nlohmann::json &record, doub
     return 1.0 / (1.0 + std::exp(-(double(out) + std::log(base / (1 - base)))));
 }
 
-int rolloutStudentScoreCommand(int argc, char **argv) {
-    if (argc != 5) {
-        std::fprintf(stderr, "usage: one_combat rolloutstudentscore <weights.bin> <rows.jsonl> <out.jsonl>\n");
-        return 2;
-    }
-    const RolloutStudent student(argv[2]);
-    std::ifstream in(argv[3]);
-    std::ofstream out(argv[4]);
-    if (!in || !out) throw std::runtime_error("rolloutstudentscore: cannot open input or output");
-    std::string line;
-    int n = 0, unsupported = 0;
-    while (std::getline(in, line)) {
-        if (line.empty()) continue;
-        const auto row = nlohmann::json::parse(line);
-        const auto value = student.predict(row.at("record"), row.at("x2b").get<double>());
-        out << (value ? nlohmann::json{{"value", *value}} : nlohmann::json{{"unsupported", true}}).dump() << '\n';
-        ++n;
-        unsupported += !value;
-    }
-    std::printf("rolloutstudentscore rows=%d unsupported=%d -> %s\n", n, unsupported, argv[4]);
-    return 0;
-}
-
 }  // namespace one_combat

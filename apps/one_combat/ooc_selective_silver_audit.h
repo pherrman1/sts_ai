@@ -7,7 +7,6 @@ int runSelectiveSilverAudit(std::uint64_t seed, const std::string &plan, const s
     std::shared_ptr<const CombatTransitionSampler>, OocAdapterOptions, sts::search::OocMctsConfig,
     const AuditFork &);
 nlohmann::json selectiveAuditSourcePolicy();
-nlohmann::json oocSelectiveSilverAuditSpec();
 int oocSelectiveSilverAccountingSelfTest();
 int selectiveSilverAccountingSelfTest(const AuditFork &);
 int oocSelectiveSilverAuditGen(std::uint64_t seed, const std::string &plan, const std::string &out);
