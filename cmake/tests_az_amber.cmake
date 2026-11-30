@@ -28,6 +28,11 @@ add_test(NAME az_run_driver_fight_start_end COMMAND $<TARGET_FILE:az-run-driver>
          --test-relic NEOWS_LAMENT --test-relic MERCURY_HOURGLASS --stall-log az_run_driver_fight_start_end.jsonl)
 set_tests_properties(az_run_driver_fight_start_end PROPERTIES LABELS "core;smoke"
                      PASS_REGULAR_EXPRESSION "no_legal 0; fights ended at start [1-9]")
+# Stall log write path (--stall-log): a 1-move fight cap makes every run stall, one record each.
+add_test(NAME az_run_driver_stall_log COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 2 --fast
+         --seed-base 1 --max-fight-moves 1 --stall-log az_run_driver_stall_log.jsonl)
+set_tests_properties(az_run_driver_stall_log PROPERTIES LABELS "core;smoke"
+                     PASS_REGULAR_EXPRESSION "stall log: [1-9][0-9]* records")
 # The kill-switches folded 2026-11-30 (STS_AZ_FIGHT_START_END and nine more) fail closed when set, before any run starts.
 add_test(NAME az_run_driver_removed_env COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 1 --fast)
 set_tests_properties(az_run_driver_removed_env PROPERTIES LABELS "core;smoke" ENVIRONMENT "STS_AZ_FIGHT_START_END=0"

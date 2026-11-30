@@ -81,9 +81,11 @@ The `STS_AZGEN_*` variables in `NativeSilverBackend.h` / `SilverSearcher.h` belo
 - **Fair play (ADR-0002):** the search and the net see a fight only through
   `publicCombatRoot`: the draw pile is the information set, and Runic Dome intents are hidden.
 - **Out-of-combat action rules:**
-  - Singing Bowl actions (`appendSingingBowlActions`).
-  - Potion discards that make room for an offered potion, and Fruit Juice / Blood Potion
-    drinks (`appendPotionReplacementDiscards`, `appendOocPotionDrinks`).
+  - Singing Bowl actions (`appendSingingBowlActions`): one `RewardsActionType::CARD (group, 5)`
+    (+2 Max HP) per card reward, which `GameAction::getAllActionsInState` never lists.
+  - Potion discards that make room for an offered potion (bits `0xC0000000 | slot`) and Fruit
+    Juice / Blood Potion drinks (bits `0x80000000 | slot`) (`appendPotionReplacementDiscards`,
+    `appendOocPotionDrinks`), counted in `ooc_potion_discards` / `ooc_potion_drinks`.
   - Forced moves from `--force-keys`, `--force-rewards` and `--force-potions`. These are
     deviations from Amber Eye that Philipp chose; see each flag's help text.
 - **Targets:**
