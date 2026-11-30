@@ -100,7 +100,9 @@ positional draw-pile facts and of public pre-roll monster state.
 
 ## Native Silver search
 
-`SilverSearcher` (`src/sim/search/SilverSearcher.cpp`) is a port of the Silver
+`SilverSearcher` (`src/sim/search/SilverSearcher.cpp`; the root entry points and
+Gumbel root search in `SilverSearcherRoot.cpp`, the `STS_*` readers in
+`SilverSearcherEnv.cpp`) is a port of the Silver
 fork's `BattleSearcher` production path on the main `BattleContext`, installed
 by `NativeSilverBackend`. At each decision the backend copies the live state,
 turns the draw pile into the player's information set from the knowledge
@@ -693,6 +695,7 @@ Primary code:
   `include/combat/CardPile.h`
 - `include/sim/search/Action.h`, `src/sim/search/Action.cpp`
 - `include/sim/search/SilverSearcher.h`, `src/sim/search/SilverSearcher.cpp`,
+  `src/sim/search/SilverSearcherRoot.cpp`, `src/sim/search/SilverSearcherEnv.cpp`,
   `src/sim/search/SilverRolloutAgent.cpp`, `src/sim/search/SearchRng.cpp`
 - `src/sim/search/NativeSilverBackend.cpp` (with `NativeSilverInstall.cpp`,
   `NativeSilverTrace.cpp` and the internal `NativeSilverBackendDetail.h`),
