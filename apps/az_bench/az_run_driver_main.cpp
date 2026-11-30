@@ -9,7 +9,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <memory>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -160,7 +162,14 @@ int main(int argc, char **argv) {
     azbench::FlatBuffers fb{tokType.data(), ids.data(), f.data(), mask.data(), aType.data(), aSrc.data(), aTgt.data(),
                             aF.data(), aMask.data()};
 
-    azbench::RunDriver d(cfg);
+    std::unique_ptr<azbench::RunDriver> driver;
+    try {
+        driver = std::make_unique<azbench::RunDriver>(cfg);
+    } catch (const std::invalid_argument &e) {   // a bad config or a removed env name: no abort, exit 2
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 2;
+    }
+    azbench::RunDriver &d = *driver;
     d.start();
     std::mt19937_64 rng(7);
     std::uniform_real_distribution<float> U(0.f, 1.f);
