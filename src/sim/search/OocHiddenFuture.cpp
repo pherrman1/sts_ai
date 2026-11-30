@@ -23,17 +23,6 @@ GameContext detachedGameCopy(const GameContext &parent) {
 }
 namespace {
 
-    // STS_HIDDEN_LAYOUT_FIX: unset or 1 = resample the Match and Keep face-down layout and the rewards an event fight
-    // rolled when it was chosen (2026-11-18, M1 of the Amber search review); 0 = the earlier sampler, which kept both
-    // as the real run rolled them.
-    bool hiddenLayoutFix() {
-        static const bool on = [] {
-            const char *v = std::getenv("STS_HIDDEN_LAYOUT_FIX");
-            return !(v && std::string(v) == "0");
-        }();
-        return on;
-    }
-
     // An event fight whose rewards were rolled when the fight was chosen (the engine keeps them in info, see
     // GameContext::chooseEventOption) and stay hidden until it ends: Colosseum's Nob fight (rare + uncommon relic),
     // Dead Adventurer (relic if one is left, gold), Mind Bloom's boss fight (rare relic), Mysterious Sphere (rare
@@ -181,8 +170,8 @@ void sampleNoncombatFuture(GameContext &gc, std::mt19937_64 &rng) {
         stream->counter = counter; // native thresholds depend on past draw counts
     }
     // Relics an event fight rolled when it was chosen are hidden until it ends: back into their pools, drawn
-    // again below from the shuffled pools.
-    const auto fightReward = hiddenLayoutFix() ? eventFightReward(gc) : EventFightReward::NONE;
+    // again below from the shuffled pools (2026-11-18, M1 of the Amber search review).
+    const auto fightReward = eventFightReward(gc);
     if (fightReward == EventFightReward::COLOSSEUM) {
         returnToPool(gc, gc.info.bossRelics[1]);
         returnToPool(gc, gc.info.bossRelics[0]);
@@ -294,7 +283,7 @@ void sampleNoncombatFuture(GameContext &gc, std::mt19937_64 &rng) {
             break;
         case EventFightReward::NONE: break;
     }
-    if (hiddenLayoutFix() && isMatchAndKeep(gc)) resampleMatchAndKeep(gc, rng);
+    if (isMatchAndKeep(gc)) resampleMatchAndKeep(gc, rng);   // the face-down layout (M1, 2026-11-18)
 }
 
 namespace {

@@ -2,7 +2,7 @@
 // states, the ADR-0063 rules restrict the legal out-of-combat actions. Sapphire: the Act-3 treasure-row chest
 // (row >= 8) offers only the key; Ruby: the last Act-3 campfire (row 14) offers only Recall; Emerald: on the Act-3 map
 // only edges that still reach the burning elite, a single such edge is forced. Elsewhere nothing changes. The driver
-// refuses forceKeys under non-default STS_KEY_* rules. Key holes (STS_AZ_KEY_HOLES, default closed): the act-3 Secret
+// refuses forceKeys under non-default STS_KEY_* rules. Key holes (§836, §844, closed): the act-3 Secret
 // Portal offers only its leave option while a key is missing, and Smoke Bomb is not enumerated at the act-3 burning elite
 // without the Emerald Key.
 #include <cstdio>
@@ -110,20 +110,14 @@ int main() {
     gc.act = 3; gc.blueKey = true; gc.redKey = false; gc.greenKey = true;
     v = GameAction::getAllActionsInState(gc);
     require(v.size() == 2 && v[0].getIdx1() == 0 && v[1].getIdx1() == 1, "portal offers accept and leave");
-    if (azbench::keyHolesClosed()) {
-        require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == 1 && v[0].getIdx1() == 1,
-                "portal with Ruby missing: only leave");
-    } else {
-        require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == 2, "STS_AZ_KEY_HOLES=0: portal open");
-    }
+    require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == 1 && v[0].getIdx1() == 1,
+            "portal with Ruby missing: only leave");
     // A Fruit Juice drink in slot 0 (bits 0x80000000 | 0, idx1 0) is no portal accept and stays.
     gc.potionCapacity = 3; gc.potionCount = 1; gc.potions[0] = Potion::FRUIT_JUICE;
     v = GameAction::getAllActionsInState(gc);
     require(azbench::appendOocPotionDrinks(gc, v) == 1 && v.size() == 3, "portal: Fruit Juice drink offered");
-    if (azbench::keyHolesClosed()) {
-        require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == 2 && v[0].getIdx1() == 1 &&
-                v[1].bits == GameAction(0x80000000u).bits, "portal with Ruby missing: leave and the slot-0 drink");
-    }
+    require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == 2 && v[0].getIdx1() == 1 &&
+            v[1].bits == GameAction(0x80000000u).bits, "portal with Ruby missing: leave and the slot-0 drink");
     gc.potionCapacity = 0; gc.potionCount = 0; gc.potions[0] = Potion::EMPTY_POTION_SLOT;
     gc.redKey = true;
     v = GameAction::getAllActionsInState(gc);
@@ -133,8 +127,7 @@ int main() {
     require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == 2, "portal, keys disabled: a decision");
     gc.keysEnabled = true; gc.curEvent = Event::INVALID;
 
-    // N'loth's Hungry Face (STS_AZ_KEY_HOLES2): a charged face empties the next chest, Sapphire missing.
-    const bool holes2 = azbench::keyHoles2Closed();
+    // N'loth's Hungry Face (§844): a charged face empties the next chest, Sapphire missing.
     gc.blueKey = false; gc.redKey = true; gc.greenKey = true;
     gc.screenState = ScreenState::TREASURE_ROOM; gc.act = 2; gc.curMapNodeY = 8;
     v = GameAction::getAllActionsInState(gc);
@@ -142,11 +135,8 @@ int main() {
     require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == n, "act-2 chest without the face: a decision");
     gc.relics.add({RelicId::NLOTHS_HUNGRY_FACE, 1});
     v = GameAction::getAllActionsInState(gc);
-    if (holes2)
-        require(azbench::keyBackstopActions(gc, v) == 0 && v.size() == 1 && v[0].bits == GameAction(0).bits,
-                "act-2 chest, charged face: opened to spend the charge");
-    else
-        require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == n, "STS_AZ_KEY_HOLES2=0: chest a decision");
+    require(azbench::keyBackstopActions(gc, v) == 0 && v.size() == 1 && v[0].bits == GameAction(0).bits,
+            "act-2 chest, charged face: opened to spend the charge");
     gc.relics.getRelicValueRef(RelicId::NLOTHS_HUNGRY_FACE) = 0;
     v = GameAction::getAllActionsInState(gc);
     require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == n, "spent face: a decision");
@@ -160,9 +150,8 @@ int main() {
     v = GameAction::getAllActionsInState(gc);
     require(has(v, GameAction(1)), "Face Trader offers the trade");
     n = v.size();
-    if (holes2)
-        require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == n - 1 && !has(v, GameAction(1)),
-                "Face Trader after the act-2 treasure row, Sapphire missing: no trade");
+    require(azbench::keyBackstopActions(gc, v) == 3 && v.size() == n - 1 && !has(v, GameAction(1)),
+            "Face Trader after the act-2 treasure row, Sapphire missing: no trade");
     gc.curMapNodeY = 5;
     v = GameAction::getAllActionsInState(gc);
     require(azbench::keyBackstopActions(gc, v) == -1 && v.size() == n, "Face Trader before the treasure row: a decision");
@@ -179,15 +168,14 @@ int main() {
     v = GameAction::getAllActionsInState(gc);
     require(azbench::appendOocPotionDrinks(gc, v) == 1 && v.size() == 4, "map offers three edges and a drink");
     const GameAction drink2(0x80000000u | 2u);
-    require(azbench::keyBackstopActions(gc, v) == 3 && has(v, drink2) == holes2 && v.size() == (holes2 ? 3u : 2u),
-            "route mask: drink kept (STS_AZ_KEY_HOLES2=0: masked by its slot)");
+    require(azbench::keyBackstopActions(gc, v) == 3 && has(v, drink2) && v.size() == 3u,
+            "route mask: drink kept");
     gc.potionCapacity = 0; gc.potionCount = 0; gc.potions[2] = Potion::EMPTY_POTION_SLOT;
 
     // Smoke Bomb at the act-3 burning elite (1,2) without the Emerald Key: the fight's context drops the escape.
     gc.screenState = ScreenState::MAP_SCREEN; gc.greenKey = false; gc.curMapNodeX = 1; gc.curMapNodeY = 2;
     gc.curRoom = Room::ELITE;
-    const bool holes = azbench::keyHolesClosed();
-    require(azbench::keyEscapeForfeitsEmerald(gc, true) == holes, "burning act-3 elite, no Emerald: escape forfeits");
+    require(azbench::keyEscapeForfeitsEmerald(gc, true), "burning act-3 elite, no Emerald: escape forfeits");
     require(!azbench::keyEscapeForfeitsEmerald(gc, false), "forceKeys off: escape allowed");
     gc.greenKey = true;
     require(!azbench::keyEscapeForfeitsEmerald(gc, true), "Emerald owned: escape allowed");

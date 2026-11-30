@@ -697,8 +697,9 @@ Primary code:
 - `include/sim/search/SilverSearcher.h`, `src/sim/search/SilverSearcher.cpp`,
   `src/sim/search/SilverSearcherRoot.cpp`, `src/sim/search/SilverSearcherEnv.cpp`,
   `src/sim/search/SilverRolloutAgent.cpp`, `src/sim/search/SearchRng.cpp`
-- `src/sim/search/NativeSilverBackend.cpp`, `src/sim/search/SilverConversion.cpp`,
-  `src/sim/search/SilverWireState.cpp`
+- `src/sim/search/NativeSilverBackend.cpp` (with `NativeSilverInstall.cpp`,
+  `NativeSilverTrace.cpp` and the internal `NativeSilverBackendDetail.h`),
+  `src/sim/search/SilverConversion.cpp`, `src/sim/search/SilverWireState.cpp`
 - `include/sim/search/ScumSearchAgent2.h`,
   `src/sim/search/ScumSearchAgent2.cpp`
 - `apps/one_combat.cpp`, `apps/one_combat/native_silver_advisor.cpp`

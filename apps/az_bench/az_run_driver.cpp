@@ -32,26 +32,6 @@ namespace sts::azbench {
     using search::AmberTokenType;
     using search::GameAction;
 
-    // STS_AZ_KEY_HOLES=0 restores the old forceKeys behaviour: Smoke Bomb allowed at the act-3 burning elite and the
-    // act-3 Secret Portal enterable without the three keys (both end the run keyless, 2026-11-21).
-    bool keyHolesClosed() {
-        static const bool on = [] {
-            const char *v = std::getenv("STS_AZ_KEY_HOLES");
-            return !(v && std::strcmp(v, "0") == 0);
-        }();
-        return on;
-    }
-
-    // STS_AZ_KEY_HOLES2=0 restores the forceKeys behaviour of #1158 (2026-11-21, second round): N'loth's Hungry Face
-    // may eat the act-3 Sapphire chest, and the act-3 route mask reads an out-of-combat drink's slot as a map x.
-    bool keyHoles2Closed() {
-        static const bool on = [] {
-            const char *v = std::getenv("STS_AZ_KEY_HOLES2");
-            return !(v && std::strcmp(v, "0") == 0);
-        }();
-        return on;
-    }
-
     // N'loth's Hungry Face with its charge left: the next chest opened is empty and offers no Sapphire Key.
     bool hungryFaceCharged(const GameContext &gc) {
         return gc.hasRelic(RelicId::NLOTHS_HUNGRY_FACE) && gc.relics.getRelicValue(RelicId::NLOTHS_HUNGRY_FACE) > 0;
@@ -60,7 +40,7 @@ namespace sts::azbench {
     // forceKeys: the act-3 burning elite with the Emerald Key still missing, the last one of the run (a Smoke Bomb
     // escape there forfeits the Emerald Key and so the Heart; NativeSilverBackend's ADR-0041 rule).
     bool keyEscapeForfeitsEmerald(const GameContext &gc, bool forceKeys) {
-        return forceKeys && keyHolesClosed() && gc.keysEnabled && gc.act == 3 && gc.curRoom == Room::ELITE &&
+        return forceKeys && gc.keysEnabled && gc.act == 3 && gc.curRoom == Room::ELITE &&
                !gc.hasKey(Key::EMERALD_KEY) && gc.map && gc.map->burningEliteX == gc.curMapNodeX &&
                gc.map->burningEliteY == gc.curMapNodeY;
     }
@@ -964,16 +944,16 @@ namespace sts::azbench {
             }
         }
         // The act-3 Secret Portal jumps to the boss past the treasure row, the last campfire and the burning elite: with
-        // a key still missing it is a keyless victory at best, so only its leave option stays (STS_AZ_KEY_HOLES=0: open).
-        const bool portalBlocked = keyHolesClosed() && gc.screenState == ScreenState::EVENT_SCREEN &&
+        // a key still missing it is a keyless victory at best, so only its leave option stays (§836).
+        const bool portalBlocked = gc.screenState == ScreenState::EVENT_SCREEN &&
                                    gc.curEvent == Event::SECRET_PORTAL && gc.keysEnabled && gc.act == 3 &&
                                    gc.outcome == GameOutcome::UNDECIDED &&
                                    !(gc.hasKey(Key::RUBY_KEY) && gc.hasKey(Key::EMERALD_KEY) && gc.hasKey(Key::SAPPHIRE_KEY));
-        // Sapphire against N'loth's Hungry Face (STS_AZ_KEY_HOLES2): a charged face empties the next chest opened, and
+        // Sapphire against N'loth's Hungry Face (§844): a charged face empties the next chest opened, and
         // the Sapphire waits for the act-3 treasure row. So with the Sapphire missing, (a) a chest before that row is
         // opened (Cursed Key or not) to spend the charge, and (b) Face Trader's trade (a random face, maybe the hungry
         // one) is not offered after the act-2 treasure row, from where no sure chest is left before the act-3 one.
-        const bool sapphireOpen = keyHoles2Closed() && gc.keysEnabled && gc.outcome == GameOutcome::UNDECIDED &&
+        const bool sapphireOpen = gc.keysEnabled && gc.outcome == GameOutcome::UNDECIDED &&
                                   !gc.hasKey(Key::SAPPHIRE_KEY);
         if (sapphireOpen && gc.screenState == ScreenState::TREASURE_ROOM && hungryFaceCharged(gc) && before > 1 &&
                 std::any_of(v.begin(), v.end(), [](const GameAction &a) { return a.bits == GameAction(0).bits; })) {
@@ -984,11 +964,10 @@ namespace sts::azbench {
                                       gc.curEvent == Event::FACE_TRADER && gc.act == 2 && gc.curMapNodeY >= 8 &&
                                       !gc.hasRelic(RelicId::NLOTHS_HUNGRY_FACE);
         // Out-of-combat drinks (0x80000000 | slot) are no map moves: the Emerald route mask leaves them alone.
-        const bool drinksFree = keyHoles2Closed();
         std::vector<GameAction> kept;
         kept.reserve(before);
         for (const auto &a : v) {
-            if (drinksFree && a.isPotionAction()) { kept.push_back(a); continue; }
+            if (a.isPotionAction()) { kept.push_back(a); continue; }
             if (portalBlocked && a.bits == GameAction(0).bits) continue;
             if (faceTradeBlocked && a.bits == GameAction(1).bits) continue;
             if (search::heartKeyActionAllowed(gc, true, a)) kept.push_back(a);
@@ -1178,6 +1157,14 @@ namespace sts::azbench {
     }
 
     RunDriver::RunDriver(RunConfig cfg) : cfg_(cfg) {
+        // Kill-switches of default-on fixes folded 2026-11-30 (§836, §842, §844, §851, §860): their =0 arm is gone, so
+        // a set one fails closed instead of being silently ignored.
+        for (const char *removed : {"STS_AZ_KEY_HOLES", "STS_AZ_KEY_HOLES2", "STS_AZ_POOL_TRIM", "STS_AZ_EDGE_SHRINK",
+                                    "STS_AZ_SINGING_BOWL", "STS_AZ_OOC_POTIONS", "STS_AZ_FIGHT_START_END",
+                                    "STS_AZ_HP_TARGET_GUARD", "STS_AZ_MULTISELECT_BALANCED", "STS_HIDDEN_LAYOUT_FIX"})
+            if (std::getenv(removed))
+                throw std::invalid_argument(std::string(removed) +
+                                            " was removed 2026-11-30 (fix is unconditional); unset it");
         if (cfg_.ascension < 0 || cfg_.ascension >= kAscensions) throw std::invalid_argument("run driver: ascension 0..20");
         ascension_.store(cfg_.ascension);
         setForceKeys(cfg_.forceKeys);
@@ -1376,18 +1363,14 @@ namespace sts::azbench {
         std::vector<GameAction> gacts;
         double lastPublish = cpuSeconds();
         double lastMem = lastPublish;
-        const char *trimEnv = std::getenv("STS_AZ_POOL_TRIM");
-        const bool poolTrim = !(trimEnv && std::strcmp(trimEnv, "0") == 0);
         const std::size_t poolKeep = static_cast<std::size_t>(std::max(cfg.fullSims, cfg.fastSims) +
                                                               std::max(cfg.fullCandidates, cfg.fastCandidates)) + 2;
         // Node edge lists (2026-11-19 memory creep): a reused slot's vector keeps the largest capacity it ever had, so
         // over hours every slot ratchets up to the largest action list it met (jemalloc heap profile: the growing
         // allocation is Node::edges in request). A list now much smaller than its capacity gets an exact-size
-        // vector. STS_AZ_EDGE_SHRINK=0 restores the old behaviour.
-        const char *shrinkEnv = std::getenv("STS_AZ_EDGE_SHRINK");
-        const bool edgeShrink = !(shrinkEnv && std::strcmp(shrinkEnv, "0") == 0);
-        auto sizeEdges = [edgeShrink](std::vector<RunEdge> &edges, std::size_t n) {
-            if (edgeShrink && edges.capacity() > 2 * n + 16) std::vector<RunEdge>(n).swap(edges);
+        // vector.
+        auto sizeEdges = [](std::vector<RunEdge> &edges, std::size_t n) {
+            if (edges.capacity() > 2 * n + 16) std::vector<RunEdge>(n).swap(edges);
             else edges.resize(n);
         };
         auto memGauges = [&] {
@@ -1434,35 +1417,16 @@ namespace sts::azbench {
         // forceRewards: then the forced chest / relic choices (forcedRewardActions; its result in *rewardRule);
         // forcePotions: then the reward potion pickup (forcedRewardPotionActions, *potionRule); oocCanon: last, the
         // duplicate card selections (canonicalOocSelectActions, the number removed in *canonRemoved).
-        // Singing Bowl actions (appendSingingBowlActions) come first, so a forced relic restricts them too;
-        // STS_AZ_SINGING_BOWL=0 restores the old action list.
-        const char *bowlEnv = std::getenv("STS_AZ_SINGING_BOWL");
-        const bool singingBowl = !(bowlEnv && std::strcmp(bowlEnv, "0") == 0);
+        // Singing Bowl actions (appendSingingBowlActions) come first, so a forced relic restricts them too.
         // Out-of-combat potion actions: discards that make room for an offered potion and Fruit Juice / Blood Potion
-        // drinks (appendPotionReplacementDiscards, appendOocPotionDrinks), also before the forced rules;
-        // STS_AZ_OOC_POTIONS=0 restores the old list.
-        const char *oocPotionEnv = std::getenv("STS_AZ_OOC_POTIONS");
-        const bool oocPotions = !(oocPotionEnv && std::strcmp(oocPotionEnv, "0") == 0);
-        // A real fight can be decided before its first decision: Neow's Lament leaves its monsters at 1 HP and Mercury
-        // Hourglass hits them for 3 at the start of turn 1 (as in the game, the fight is won). The run then leaves the
-        // fight like after a decided step; before 2026-11-21 it found no legal action and the run counted as a stall
-        // loss. STS_AZ_FIGHT_START_END=0 restores the old behaviour.
-        const char *fightStartEnv = std::getenv("STS_AZ_FIGHT_START_END");
-        const bool fightStartEnd = !(fightStartEnv && std::strcmp(fightStartEnv, "0") == 0);
-        // A search floor-HP row that is no distribution (NaN, no mass) is skipped in the floor's EMA chain, and an
-        // empty 8-bit target falls back to the real HP, both counted, instead of ending the process with a
-        // logic_error. STS_AZ_HP_TARGET_GUARD=0 restores the old behaviour.
-        const char *hpGuardEnv = std::getenv("STS_AZ_HP_TARGET_GUARD");
-        const bool hpTargetGuard = !(hpGuardEnv && std::strcmp(hpGuardEnv, "0") == 0);
+        // drinks (appendPotionReplacementDiscards, appendOocPotionDrinks), also before the forced rules.
         auto oocActions = [&](const GameContext &gc, bool forceKeys, int *keyRule = nullptr,
                               int *rewardRule = nullptr, int *potionRule = nullptr,
                               int *canonRemoved = nullptr) -> std::vector<GameAction> {
             auto v = GameAction::getAllActionsInState(gc);
-            if (singingBowl) appendSingingBowlActions(gc, v);
-            if (oocPotions) {
-                appendPotionReplacementDiscards(gc, v);
-                appendOocPotionDrinks(gc, v);
-            }
+            appendSingingBowlActions(gc, v);
+            appendPotionReplacementDiscards(gc, v);
+            appendOocPotionDrinks(gc, v);
             if (cfg.simHelp)
                 v.erase(std::remove_if(v.begin(), v.end(), [&](const GameAction &a) {
                     return !search::isSupportedAutonomousOocAction(gc, a);
@@ -1967,8 +1931,8 @@ namespace sts::azbench {
                         }
                         if (hi < 0) {
                             // Only an unnormalised chain (a search row with NaN or no mass) gets here: a distribution
-                            // over 256 classes always has one class >= 1/256. Fall back to the real HP of the floor.
-                            if (!hpTargetGuard) throw std::logic_error("run driver: empty floor HP target");
+                            // over 256 classes always has one class >= 1/256. Fall back to the real HP of the floor
+                            // (§851: counted instead of ending the process).
                             ++wk.st.hpTargetFallbacks;
                             q.fill(0);
                             lo = hi = hpClass(hpEnd);
@@ -1988,7 +1952,7 @@ namespace sts::azbench {
                         dsum += d[k];
                     }
                     if (dok && std::abs(dsum - 1.0) > 1e-3) dok = false;
-                    if (dok || !hpTargetGuard)
+                    if (dok)
                         for (int k = 0; k < kHpClasses; ++k) t[k] = (1.0 - lam) * d[k] + lam * t[k];
                     else
                         ++wk.st.hpTargetBadRows;   // a search row that is no distribution: the chain keeps its target
@@ -2758,7 +2722,10 @@ namespace sts::azbench {
             while (true) {
                 if (!g.active) return;
                 if (g.gc.outcome != GameOutcome::UNDECIDED) { endRun(g, gi); return; }
-                if (fightStartEnd && g.inBattle && g.bc.outcome != Outcome::UNDECIDED) {
+                // A real fight can be decided before its first decision: Neow's Lament leaves its monsters at 1 HP and
+                // Mercury Hourglass hits them for 3 at the start of turn 1 (as in the game, the fight is won). The run
+                // leaves the fight like after a decided step (§842; before 2026-11-21 a stall loss).
+                if (g.inBattle && g.bc.outcome != Outcome::UNDECIDED) {
                     ++wk.st.fightsEndedAtStart;
                     g.bc.exitBattle(g.gc);
                     g.inBattle = false;
@@ -2799,15 +2766,13 @@ namespace sts::azbench {
             }
             // savescum off (setSavescum(false)): a run in progress plays fair from its next searched move.
             if (g.savescum && !savescum_.load(std::memory_order_relaxed)) g.savescum = false;
-            if (poolTrim) {
-                // Release what the last search left in the run's node slots (2026-11-19 memory creep): the fight-start
-                // game states that crossCombat combat nodes share (otherwise each slot pins a stale copy until it is
-                // reused), and the slots above the usual search size, which only rare large searches (exploreAmber
-                // extra candidates) reach and which otherwise keep their game state / real fight for the run's
-                // lifetime and every later run of the slot. STS_AZ_POOL_TRIM=0 restores the old behaviour.
-                if (g.pool.size() > poolKeep) g.pool.resize(poolKeep);
-                for (auto &n : g.pool) n.outer.reset();
-            }
+            // Release what the last search left in the run's node slots (2026-11-19 memory creep): the fight-start
+            // game states that crossCombat combat nodes share (otherwise each slot pins a stale copy until it is
+            // reused), and the slots above the usual search size, which only rare large searches (exploreAmber
+            // extra candidates) reach and which otherwise keep their game state / real fight for the run's
+            // lifetime and every later run of the slot.
+            if (g.pool.size() > poolKeep) g.pool.resize(poolKeep);
+            for (auto &n : g.pool) n.outer.reset();
             g.poolUsed = 0;
             g.spent = 0;
             const HeartArm *arm = g.heartJob >= 0 && g.inBattle
