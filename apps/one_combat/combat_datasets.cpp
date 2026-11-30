@@ -106,7 +106,6 @@ nlohmann::json effectiveOocPolicySpecification() {
     };
     if (g_floorNet.ok) addModel("floor", g_floorNet.path);
     if (g_winNet.ok) addModel("win", g_winNet.path);
-    if (g_oocActionNN && g_oocCheckpointNet.ok) addModel("ooc_checkpoint", g_oocCheckpointNet.path);
     if (g_oocStrategicNet.ok) addModel("ooc_strategic", g_oocStrategicNet.path);
     if (g_oocStrategicTokNet.ok) addModel("ooc_strategic_tok", g_oocStrategicTokNet.path);
     if (g_oocMapRoute && g_cpsiNet.loaded()) addModel("cpsi", g_cpsiNet.path);

@@ -17,7 +17,6 @@
 #include "one_combat/a4_perturb.h"
 #include "one_combat/differential_replay_native.h"
 
-OocCheckpointNet g_oocCheckpointNet;
 OocStrategicNet g_oocStrategicNet;
 OocStrategicTokNet g_oocStrategicTokNet;
 
@@ -471,14 +470,17 @@ void vDisconnect() {
 // marginals read slightly pessimistic so a fuller deck wins. Positive thresholds
 // still fall off a cliff. (Old deck-only V best was 0.0.) Override via STS_SKIP_THR.
 double g_cardSkipThresh = -0.5;
-// A/B: route card picks through the WIN model (P(win) marginal) instead of V_floor.
-// Own skip scale (win-prob units, ~0..0.05) so g_cardSkipThresh (floor units) doesn't apply.
-bool g_cardWin = false;          // env STS_CARD_WIN=1
+// Removed 2026-11-30 (closed research arms): STS_CARD_WIN/_SKIP (§24), STS_SHOP_WIN (§25),
+// STS_OOC_ACTION_NN (§66m), STS_OOC_CHECKPOINT_NN (§67), STS_OOC_MAP_ROUTE (§93),
+// STS_OOC_SHOP_BEAM (§85), STS_CARD_NN (§34b) and the all-OOC act-fight probe (§111). main()
+// refuses those variables; these constants keep their old defaults only because
+// effectiveOocPolicySpecification() records them in the policy identity of manifests.
+bool g_cardWin = false;
 static bool g_nativeCardWinRankTrace = false;
-double g_cardWinSkip = 0.0;      // env STS_CARD_WIN_SKIP: skip iff best P(win) marginal < this
-bool g_shopWin = false;          // env STS_SHOP_WIN=1: score shop bundles by P(win) not V_floor
+double g_cardWinSkip = 0.0;
+bool g_shopWin = false;
 bool g_nativeOoc = false;
-bool g_oocActionNN = false;          // env STS_OOC_ACTION_NN=1
+bool g_oocActionNN = false;
 double g_oocStrategicMargin = 1.0;   // env STS_OOC_STRATEGIC_MARGIN: one-ply gate in V units
 // Per-screen one-ply gate overrides (env STS_OOC_STRATEGIC_MARGIN_*): default
 // -1.0 = unset, i.e. fall back to g_oocStrategicMargin so behavior is unchanged.
@@ -504,11 +506,9 @@ double g_oocStrategicMarginMap = -1.0; // env STS_OOC_STRATEGIC_MARGIN_MAP (defa
 // (RNG-tied divergence) the policy falls back to the margin rule.
 bool   g_oocStrategicGateRegret = false; // env STS_OOC_STRATEGIC_GATE=regret
 double g_oocStrategicGateEps = 0.03;     // env STS_OOC_STRATEGIC_GATE_EPS: regret threshold ε
-// M2 short-horizon map route search (plan 5.6.2): C_psi combat surrogate +
-// strategic V head at the leaf. Hidden-info clean: encounters/bosses are
-// sampled from the act's visible pool, never the true future.
-bool   g_oocMapRoute = false;         // env STS_OOC_MAP_ROUTE=1
-int    g_oocMapRouteHorizon = 3;      // env STS_OOC_MAP_ROUTE_HORIZON (clamped 2..5)
+// M2 map route search: removed 2026-11-30 (§93); recorded policy identity only.
+bool   g_oocMapRoute = false;
+int    g_oocMapRouteHorizon = 3;
 search::CombatCpsiNet g_cpsiNet;      // env STS_CPSI_NN=<path>: combat outcome surrogate
 int    g_oocStrategicTok = 0;        // env STS_OOC_STRATEGIC_TOK_NN: V4 token net loaded
 bool   g_oocStrategicTokCheck = false; // env STS_OOC_STRATEGIC_TOK_CHECK=1: first-decision glob parity hook
@@ -521,15 +521,13 @@ thread_local bool t_shopV = false;            // runFullRunOOC's shopV param, fo
 // relic (counter data 0) and removes it from the draw pools so the run cannot
 // naturally roll a duplicate. Enables paired A/B with the relic guaranteed.
 RelicId g_forceRelic = RelicId::INVALID;
-// B1 shop beam search (ooc-next-wave-contracts.md §2): multi-step lookahead over
-// deterministic shop purchases, replacing the one-ply shop gate when enabled.
-bool   g_oocShopBeam = false;        // env STS_OOC_SHOP_BEAM=1
-int    g_oocShopBeamWidth = 32;      // env STS_OOC_SHOP_BEAM_WIDTH (clamped 4..256)
-int    g_oocShopBeamDepth = 0;       // env STS_OOC_SHOP_BEAM_DEPTH (0 = until leave / no affordable actions)
-int    g_oocShopBeamBudget = 4096;   // env STS_OOC_SHOP_BEAM_BUDGET: max expanded nodes per shop decision
+// B1 shop beam search: removed 2026-11-30 (§85); recorded policy identity only.
+bool   g_oocShopBeam = false;
+int    g_oocShopBeamWidth = 32;
+int    g_oocShopBeamDepth = 0;
+int    g_oocShopBeamBudget = 4096;
 int nativeFloorCardPick(GameContext &, int);
 double nativeFloorValue(GameContext &);
-bool oocShopBeamPolicy(GameContext &);          // B1 multi-step shop beam search (§2)
 // Wave B regret decision: returns the index of the action to take (Q-max when
 // Qmax − Q(a_heur) > eps, else a_heur), or -1 when a_heur is unidentifiable
 // (caller falls back to the margin rule). Runs `heuristic` on a pre-state copy
@@ -543,11 +541,10 @@ bool regretGateTail(GameContext &, const std::vector<search::GameAction> &,
                            void (*)(GameContext &, search::ScumSearchAgent2 &),
                            const search::ScumSearchAgent2 &);
 std::string nativeShopPlan(GameContext &);
-// A/B: route card picks through the deck-set NN (P(win) marginal), optionally blended with
-// the v_win GBM: marg = w*NN + (1-w)*GBM. Own skip scale (P(win) units).
-bool   g_cardNN     = false;     // env STS_CARD_NN=1
-double g_cardNNW    = 1.0;       // env STS_CARD_NN_W: blend weight on NN (1=pure NN)
-double g_cardNNSkip = 0.0;       // env STS_CARD_NN_SKIP: skip iff best P(win) marginal < this
+// Deck-set NN card picks: removed 2026-11-30 (§34b); recorded policy identity only.
+bool   g_cardNN     = false;
+double g_cardNNW    = 1.0;
+double g_cardNNSkip = 0.0;
 // Direct paired action-value model (offered cards + skip), optionally with the
 // full map graph. Unlike marginal value models, it learns its own skip action.
 bool   g_cardAction = false;     // env STS_CARD_ACTION=1 (CA server op)
@@ -616,56 +613,33 @@ double g_actFightProbeFloorDecay = 0.985; // STS_ACT_FIGHT_PROBE_FLOOR_DECAY
 // Optional inner-search base budgets by reached checkpoint, e.g. 400,200,100.
 // The live run's combat budget is unaffected; room-tier overrides still take
 // precedence through fightSims().
-std::vector<int> g_actFightProbeCheckpointSims; // STS_ACT_FIGHT_PROBE_CHECKPOINT_SIMS
-// -1 scores every remaining fight in the current act; a positive value scores only the
-// next N combat checkpoints.  This is a horizon in fights, not map nodes, so
-// routes with shops/events are not given a structurally different objective.
-int    g_actFightProbeMaxCheckpoints = -1; // STS_ACT_FIGHT_PROBE_MAX_CHECKPOINTS
+// The every-OOC checkpoint variant (STS_ACT_FIGHT_PROBE_ALL_OOC, _CHECKPOINT_SIMS,
+// _MAX_CHECKPOINTS, _ENCOUNTER_NN, _TERM_WIN, _LOG, _PARALLEL) was removed 2026-11-30
+// (§66j, §111); these constants remain only for the recorded policy identity.
+std::vector<int> g_actFightProbeCheckpointSims;
+int    g_actFightProbeMaxCheckpoints = -1;
 bool   g_actFightProbeTrace = false; // STS_ACT_FIGHT_PROBE_TRACE=1
-// Parallelize the independent immediate-action × sampled-future branches of a
-// single OOC decision.  Off by default so ordinary multi-seed benches retain
-// their existing outer OpenMP scheduling.
-static bool   g_actFightProbeParallelBranches = false; // STS_ACT_FIGHT_PROBE_PARALLEL=1
-// Broader version used only for a deliberately expensive Act-1 experiment:
-// evaluate every legal OOC action (map, rewards, events, shop, rest, selects),
-// not just cards.  This is separate so the card-only oracle remains available.
-bool   g_actFightProbeAllOoc = false; // STS_ACT_FIGHT_PROBE_ALL_OOC=1
+bool   g_actFightProbeAllOoc = false;
 // Score and advance checkpoint fights with the entity combat model instead of
 // running MCTS.  This is deliberately separate from STS_VNET: the latter is a
 // leaf evaluator inside real combat search, while this one supplies both heads
 // needed for a virtual post-combat transition.
 bool   g_actFightProbePredict = false; // STS_ACT_FIGHT_PROBE_PREDICT=1
-bool   g_actFightProbeEncounterNN = false; // STS_ACT_FIGHT_PROBE_ENCOUNTER_NN=1
+bool   g_actFightProbeEncounterNN = false;
 double g_actFightProbePredictWinThreshold = 0.5;
 static std::string g_actFightProbePredictNetPath = "selfplay/models/v_combat_entity_iter34.txt";
 search::CombatValueNet g_actFightProbePredictNet;
-// Optional terminal pricing for the capped checkpoint objective: after the
-// final scored checkpoint, price each option's resulting branch state with the
-// native win model (P(run victory)) and add it to the utility, blended by this
-// weight.  HP-only checkpoint safety misses resource compounding (gold, relics,
-// deck) that the trunk simulation carries forward but never prices.
-double g_actFightProbeTermWin = 0.0; // STS_ACT_FIGHT_PROBE_TERM_WIN=alpha (0 = off)
-// Margin gate: when > 0, the all-OOC oracle overrides a decision only if its
+double g_actFightProbeTermWin = 0.0;
+// Margin gate: when > 0, the draft oracle overrides a decision only if its
 // best action's utility beats the runner-up by at least this margin; otherwise
 // control falls through to the ordinary policy stack.  Greedy full-run oracle
 // replacement is a recorded regression (EXPERIMENTS.md 66j/66m/67); the margin
 // is the design-doc deployment contract for learned override layers.
 double g_actFightProbeMargin = 0.0; // STS_ACT_FIGHT_PROBE_MARGIN=m (0 = always fire)
 int    g_stopAfterAct = 0;            // STS_STOP_AFTER_ACT=N, benchmark horizon
-// Optional durable per-action teacher data for the all-OOC oracle.  The file
-// is append-only because benchmark runs may be stopped and resumed.
-static std::string g_actFightProbeLogPath;   // STS_ACT_FIGHT_PROBE_LOG=/path/teacher.csv
-static std::ofstream g_actFightProbeLog;
-static std::mutex g_actFightProbeLogMutex;
 thread_local int t_actFightProbeDecisionIdx = 0;
 thread_local int t_actFightProbeActionIdx = -1;
 thread_local int t_actFightProbeFutureIdx = -1;
-
-static int actFightProbeCheckpointSims(int defaultSims, int checkpointIdx) {
-    if (checkpointIdx >= 0 && checkpointIdx < (int)g_actFightProbeCheckpointSims.size())
-        return g_actFightProbeCheckpointSims[checkpointIdx];
-    return defaultSims;
-}
 
 // --- strategicgen2 (Tier-B one-ply labels) knobs ---
 // Per sampled decision, every legal action is branched from a pre-decision copy
@@ -678,15 +652,6 @@ bool g_strategicSampleAll = false;   // STRATEGIC_SAMPLE_ALL=1: label every deci
 int g_strategicBranchFights = 3;     // STRATEGIC_BRANCH_FIGHTS: battles per branch
 std::vector<int> g_strategicBranchSims = {150, 100, 50}; // STRATEGIC_BRANCH_SIMS per fight
 int g_strategicBranchFutures = 1;    // STRATEGIC_BRANCH_FUTURES: branch seeds per action
-
-static std::string actFightProbeCheckpointSimsCsv() {
-    std::ostringstream out;
-    for (int i = 0; i < (int)g_actFightProbeCheckpointSims.size(); ++i) {
-        if (i) out << ';';
-        out << g_actFightProbeCheckpointSims[i];
-    }
-    return out.str();
-}
 
 // --- V-informed pathing: the next-fight features are a shared encounter QUEUE
 // (route-independent at a decision), so V(state) is ~flat across immediate map
@@ -705,31 +670,14 @@ int rowsToHardFight(const GameContext &gc) {
     return 14 - std::max(gc.curMapNodeY, 0);
 }
 
-// --- potion keep-value (HP-equiv): high in easy fights when a hard fight is near
-// (hoard), low in the hard fight itself (spend), modulated by the potion DROP
-// chance. The removed Searcher2 used it in its end-state value; it now only
-// feeds the combat-transition predictor input.
-static int    g_potionSave    = 0;      // STS_POTION_SAVE=1: enable dynamic potion keep-value
-static int    g_potionWindow  = 5;      // STS_POTION_WINDOW: only save when a hard fight is <= this many rows away
-static double g_potionBonus   = 18.0;   // STS_POTION_BONUS: extra HP-equiv keep-value at max urgency
-static double g_potionSpend   = 1.0;    // STS_POTION_SPEND: keep-value DURING an elite/boss (low = spend)
-static double g_potionDesired = 2.5;    // STS_POTION_DESIRED: potions we'd like entering a hard fight
+// --- potion keep-value (HP-equiv) for the combat-transition predictor input. The
+// dynamic potion-saving arm (STS_POTION_SAVE and its knobs, §35) was removed
+// 2026-11-30; every fight now uses the engine's original constant, as it did by default.
 static const double kPotionBaseKeep = 4.0;   // the engine's original constant (neutral default)
 
 // Per-fight potion keep-value (HP-equiv).
-double potionKeepValue(const GameContext &gc) {
-    if (!g_potionSave) return kPotionBaseKeep;
-    const Room r = gc.curRoom;
-    if (r == Room::ELITE || r == Room::BOSS || r == Room::BOSS_TREASURE)
-        return g_potionSpend;                       // the hard fight itself -> spend freely
-    const int hardDist = std::min(rowsToNextElite(gc), rowsToHardFight(gc));  // rows to nearest elite/boss
-    if (hardDist <= 0 || hardDist > g_potionWindow) return kPotionBaseKeep;   // nothing hard soon
-    const double p = gc.hasRelic(RelicId::WHITE_BEAST_STATUE)
-                       ? 1.0 : std::clamp((double)gc.potionChance / 100.0, 0.0, 1.0);
-    const double expDrops  = hardDist * p;          // potions we'll likely gain before the hard fight
-    const double scarcity  = std::clamp(1.0 - expDrops / g_potionDesired, 0.0, 1.0);  // less save if refilling
-    const double proximity = (double)(g_potionWindow - hardDist + 1) / g_potionWindow; // closer = more urgent
-    return kPotionBaseKeep + g_potionBonus * proximity * scarcity;
+double potionKeepValue(const GameContext &) {
+    return kPotionBaseKeep;
 }
 
 int vConnect() {
@@ -844,13 +792,11 @@ std::string mapSpecialCsv(const GameContext &gc) {
 int vQuery(GameContext &gc, int rIdx, double bossW) {
     auto &r = gc.info.rewardsContainer;
     const int n = r.cardRewards[rIdx].size();
-    if (g_nativeOoc && bossW < 0.0 && !g_cardWin && !g_cardNN && !g_cardAction)
+    if (g_nativeOoc && bossW < 0.0 && !g_cardAction)
         return nativeFloorCardPick(gc, rIdx);
     std::string req;
     if (g_cardAction) req += "CA;";                           // direct card/skip action value
     else if (bossW >= 0.0) { req += "CB;"; req += std::to_string(bossW); req += ';'; }  // boss-V blend
-    else if (g_cardNN) { req += "CN;"; req += std::to_string(g_cardNNW); req += ';'; }  // deck-set NN marginal
-    else if (g_cardWin) req += "CW;";   // route card pick through the win model (P(win) marginal)
     for (int i = 0; i < n; ++i) {
         if (i) req += ',';
         const Card &card = r.cardRewards[rIdx][i];
@@ -881,11 +827,8 @@ int vQuery(GameContext &gc, int rIdx, double bossW) {
         std::cerr << " reqHash=" << std::hash<std::string>{}(req)
                   << " response=" << idx << ':' << marg << "]\n";
     }
-    // boss blend returns a floor-scale v_rich marginal, so use the floor skip bar there
-    const double skipThr = (bossW >= 0.0) ? g_cardSkipThresh
-                         : g_cardNN        ? g_cardNNSkip
-                         : (g_cardWin ? g_cardWinSkip : g_cardSkipThresh);
-    if (!g_cardAction && idx != 5 && marg < skipThr) return 5; // direct action model selects skip itself
+    // Floor-scale marginals (v_rich, and the boss blend's v_rich marginal) use the floor skip bar.
+    if (!g_cardAction && idx != 5 && marg < g_cardSkipThresh) return 5; // direct action model selects skip itself
     return idx;
 }
 
@@ -916,27 +859,6 @@ double vStateWinNativeFeatures(const std::vector<float> &raw);
 bool   winNetOk();
 static double winNetPredict(const std::vector<float> &raw);
 
-// Native win-model card pick (P(win) marginal), mirrors server decide_win but socket-free.
-int nativeWinCardPick(GameContext &gc, int rIdx) {
-    auto &r = gc.info.rewardsContainer;
-    const int nc = r.cardRewards[rIdx].size();
-    const auto &idx = richIdxMap();
-    const std::vector<float> base = richFeatureVec(gc);
-    const double b = winNetPredict(base);
-    const int dsz = idx.at("deckSize");
-    int barg = 0; double bmarg = -1e18;
-    for (int i = 0; i < nc; ++i) {
-        const int cid = (int)r.cardRewards[rIdx][i].getId();
-        std::vector<float> v = base;
-        auto it = idx.find("d" + std::to_string(cid));
-        if (it != idx.end()) v[it->second] += 1.0f;
-        v[dsz] += 1.0f;
-        const double m = winNetPredict(v) - b;
-        if (m > bmarg) { bmarg = m; barg = i; }
-    }
-    return bmarg < g_cardWinSkip ? 5 : barg;    // skip if best marginal below the win-scale bar
-}
-
 // --- BOSS-RELIC + NEOW choice via V_win: pick the option whose RESULTING state has the
 // highest P(win). Same "which resulting state is best" frame as shop/rest, now applied to two
 // high-impact decisions the default heuristic used to own. Each candidate is applied to a COPY
@@ -954,7 +876,7 @@ WinNet g_altBootFloorNet;
 WinNet g_altBootWinNet;
 bool altBootstrapEnabled() { return g_altBootFloorNet.ok && g_altBootWinNet.ok; }
 bool nativeWinPolicyAvailable() { return g_nativeOoc && g_winNet.ok; }
-bool nativeFloorPolicyAvailable() { return g_nativeOoc && !g_shopWin && g_floorNet.ok; }
+bool nativeFloorPolicyAvailable() { return g_nativeOoc && g_floorNet.ok; }
 bool nativeRestWinPolicy(GameContext &gc) {
     static const PathHistory emptyPath;
     return one_combat::nativeWinRestStep(gc, t_curPath ? *t_curPath : emptyPath,
@@ -1047,8 +969,8 @@ double vStateWin(GameContext &gc) {
     std::sscanf(vSendRecv("VW;" + vFeatCsv(gc)).c_str(), "%lf", &v);
     return v;
 }
-int g_pathV  = 0;   // STS_PATH_V:  model-driven pathing
-int g_eventV = 0;   // STS_EVENT_V: model-driven events
+int g_pathV  = 0;   // set by STS_PATH_ACTION (STS_PATH_V itself was removed 2026-11-30, §41)
+int g_eventV = 0;   // STS_EVENT_V removed 2026-11-30 (§41); recorded policy identity only
 // send an already-built request line, return the response line (empty on error)
 std::string vTransact(const std::string &req) {
     int fd = vConnect();
@@ -1111,7 +1033,7 @@ int vQueryUpgradeWin(GameContext &gc, const std::vector<int> &candIds, double *g
 // heal-vs-smith choice (keys/dig/single-option).
 // index (into candIds) of the card whose REMOVAL most raises V (0 on error)
 int vQueryRemove(GameContext &gc, const std::vector<int> &candIds) {
-    if (g_nativeOoc && !g_shopWin && g_floorNet.ok) {
+    if (g_nativeOoc && g_floorNet.ok) {
         static const PathHistory emptyPath;
         return one_combat::nativeFloorRemovePick(gc, t_curPath ? *t_curPath : emptyPath,
                                                  g_floorNet, candIds);
@@ -1133,7 +1055,7 @@ int vQueryRemove(GameContext &gc, const std::vector<int> &candIds) {
 // true if it acted on the shop screen.
 // ---------------------------------------------------------------------------
 std::string vQueryShop(GameContext &gc) {
-    if (g_nativeOoc && !g_shopWin) return nativeShopPlan(gc);
+    if (g_nativeOoc) return nativeShopPlan(gc);
     const Shop &sh = gc.info.shop;
     std::string cardsCsv, relicsCsv;
     for (int i = 0; i < 7; ++i) {
@@ -1146,7 +1068,7 @@ std::string vQueryShop(GameContext &gc) {
         const int price = search::isSupportedAutonomousOocAction(gc, action) ? sh.relicPrice(j) : -1;
         relicsCsv += std::to_string((int)sh.relics[j]) + ":" + std::to_string(price);
     }
-    std::string req = std::string(g_shopWin ? "SW;" : "S;") + std::to_string(sh.removeCost)
+    std::string req = "S;" + std::to_string(sh.removeCost)
                     + ";" + cardsCsv + ";" + relicsCsv + ";" + vFeatCsv(gc) + "\n";
     return vTransact(req);
 }
@@ -1353,11 +1275,9 @@ static bool bestBench(int sims, int nSeeds, int asc, std::uint64_t seedOffset = 
             results.flush();
         }
     };
-    // Do not create a one-iteration outer OpenMP team when the all-OOC oracle
-    // is asked to parallelize its branches; that would otherwise serialize the
-    // nested region. Multi-seed benches keep the proven outer parallelism.
-    if (nSeeds == 1 && g_actFightProbeParallelBranches) {
-        const std::uint64_t seed = seedOffset;
+    #pragma omp parallel for reduction(+:wins,floor,hp,sec,completed) schedule(dynamic)
+    for (int s = 0; s < nSeeds; ++s) {
+        const std::uint64_t seed = seedOffset + (std::uint64_t)s;
         try {
             RunResult r = runFullRunOOC(seed, sims, asc, restV, true);
             wins += r.won; floor += r.floor; hp += r.hpEnd; sec += r.sec; ++completed;
@@ -1367,36 +1287,15 @@ static bool bestBench(int sims, int nSeeds, int asc, std::uint64_t seedOffset = 
             const RunResult &r = e.partial;
             floor += r.floor; hp += r.hpEnd; sec += r.sec; ++completed;
             writeRow(seed, r);
+            #pragma omp critical(bestbench_failures)
             aborts.emplace_back(seed, r.floor, e.what());
             prog.tick(false, r.floor, r.hpEnd);
         } catch (const std::exception &e) {
+            #pragma omp critical(bestbench_failures)
             failures.emplace_back(seed, e.what());
         } catch (...) {
+            #pragma omp critical(bestbench_failures)
             failures.emplace_back(seed, "unknown non-standard exception");
-        }
-    } else {
-        #pragma omp parallel for reduction(+:wins,floor,hp,sec,completed) schedule(dynamic)
-        for (int s = 0; s < nSeeds; ++s) {
-            const std::uint64_t seed = seedOffset + (std::uint64_t)s;
-            try {
-                RunResult r = runFullRunOOC(seed, sims, asc, restV, true);
-                wins += r.won; floor += r.floor; hp += r.hpEnd; sec += r.sec; ++completed;
-                writeRow(seed, r);
-                prog.tick(r.won, r.floor, r.hpEnd);
-            } catch (const CombatAbort &e) {
-                const RunResult &r = e.partial;
-                floor += r.floor; hp += r.hpEnd; sec += r.sec; ++completed;
-                writeRow(seed, r);
-                #pragma omp critical(bestbench_failures)
-                aborts.emplace_back(seed, r.floor, e.what());
-                prog.tick(false, r.floor, r.hpEnd);
-            } catch (const std::exception &e) {
-                #pragma omp critical(bestbench_failures)
-                failures.emplace_back(seed, e.what());
-            } catch (...) {
-                #pragma omp critical(bestbench_failures)
-                failures.emplace_back(seed, "unknown non-standard exception");
-            }
         }
     }
     prog.done();
@@ -1952,70 +1851,6 @@ bool actFightProbeDraftPolicy(GameContext &gc) {
 }
 
 
-// Conditional enemy pools at a concrete combat checkpoint. Normal and elite
-// entries retain the game's no-repeat constraints; event fights are fixed by
-// their event option. This gives a probability distribution without a hand-made
-// difficulty tier.
-std::vector<EncounterOption> possibleEncounterOptions(const GameContext &gc) {
-    std::vector<EncounterOption> out;
-    const int actIdx = std::max(0, std::min(2, gc.act - 1));
-    if (gc.curRoom == Room::MONSTER) {
-        const int used = gc.monsterListOffset - 1; // battle already consumed this queue slot
-        const bool weak = used < (gc.act == 1 ? 3 : 2);
-        const MonsterEncounter *pool = weak ? MonsterEncounterPool::weakEnemies[actIdx]
-                                            : MonsterEncounterPool::strongEnemies[actIdx];
-        const float *weights = weak ? MonsterEncounterPool::weakWeights[actIdx]
-                                    : MonsterEncounterPool::strongWeights[actIdx];
-        const int count = weak ? MonsterEncounterPool::weakCount[actIdx]
-                               : MonsterEncounterPool::strongCount[actIdx];
-        double total = 0.0;
-        for (int i = 0; i < count; ++i) {
-            const bool repeat1 = used > 0 && pool[i] == gc.monsterList[used - 1];
-            const bool repeat2 = used > 1 && pool[i] == gc.monsterList[used - 2];
-            if (!repeat1 && !repeat2) total += weights[i];
-        }
-        for (int i = 0; i < count; ++i) {
-            const bool repeat1 = used > 0 && pool[i] == gc.monsterList[used - 1];
-            const bool repeat2 = used > 1 && pool[i] == gc.monsterList[used - 2];
-            if (!repeat1 && !repeat2) out.push_back({pool[i], weights[i] / total});
-        }
-    } else if (gc.curRoom == Room::ELITE) {
-        const int used = gc.eliteMonsterListOffset - 1;
-        const MonsterEncounter prev = used > 0 ? gc.eliteMonsterList[used - 1] : MonsterEncounter::INVALID;
-        int count = 0;
-        for (int i = 0; i < 3; ++i) if (MonsterEncounterPool::elites[actIdx][i] != prev) ++count;
-        for (int i = 0; i < 3; ++i) {
-            const MonsterEncounter e = MonsterEncounterPool::elites[actIdx][i];
-            if (e != prev) out.push_back({e, 1.0 / count});
-        }
-    } else if (gc.curRoom == Room::BOSS) {
-        // Unlike the normal and elite queues, the boss was selected when the
-        // act was generated and is public information.  Do not average in
-        // alternative bosses the player will never face.
-        out.push_back({gc.boss, 1.0});
-    } else {
-        out.push_back({gc.info.encounter, 1.0});
-    }
-    return out;
-}
-
-// One sampled progression trunk per candidate/future provides realistic deck,
-// relic and HP checkpoints. At each reached combat, every possible enemy is
-// fought independently from that same pre-fight state; this avoids a recursive
-// full-act continuation for each action/enemy combination.
-struct CheckpointFightComponent {
-    int floor = 0;
-    Room room = Room::INVALID;
-    MonsterEncounter encounter = MonsterEncounter::INVALID;
-    double probability = 0.0;
-    bool passed = false;
-    int hp = 0;
-    int maxHp = 1;
-    double safety = 0.0;
-    double contribution = 0.0;
-    int sims = 0;
-};
-
 static PredictedCheckpointFight predictCheckpointFight(const GameContext &gc,
                                                         MonsterEncounter encounter) {
     BattleContext bc{};
@@ -2030,210 +1865,6 @@ static PredictedCheckpointFight predictCheckpointFight(const GameContext &gc,
     };
 }
 
-// Complete a battle without a combat search.  BattleContext::exitBattle still
-// takes the ordinary victory route (including Burning Blood and reward setup),
-// but no cards, potions, or combat RNG are consumed.  That missing combat-side
-// transition state is the known approximation of this fast benchmark mode.
-static bool applyPredictedCheckpointFight(GameContext &gc, MonsterEncounter encounter,
-                                          PredictedCheckpointFight *out = nullptr) {
-    const auto prediction = predictCheckpointFight(gc, encounter);
-    if (out) *out = prediction;
-    if (!prediction.predictedWin) {
-        gc.outcome = GameOutcome::PLAYER_LOSS;
-        return false;
-    }
-    BattleContext virtualBattle{};
-    virtualBattle.init(gc, encounter);
-    virtualBattle.player.curHp = prediction.endHpIfWin;
-    virtualBattle.outcome = Outcome::PLAYER_VICTORY;
-    virtualBattle.exitBattle(gc);
-    return gc.outcome == GameOutcome::UNDECIDED;
-}
-
-struct OocEncounterPrediction {
-    double winProbability = -1.0;
-    double hpFraction = 0.0;
-};
-
-// Test seam: replaces the encounter-NN server round trip (self-tests only).
-static thread_local std::function<std::string(const std::string &)> t_oocEncounterTransactForTest;
-
-static std::vector<OocEncounterPrediction> queryOocEncounterPredictions(
-        const std::string &rootState, std::uint32_t actionBits, int screen, int act,
-        const std::vector<MonsterEncounter> &encounters) {
-    std::ostringstream req;
-    req << "OE;" << actionBits << ';';
-    for (int i = 0; i < (int)encounters.size(); ++i) {
-        if (i) req << ',';
-        req << (int)encounters[i];
-    }
-    req << ';' << screen << ';' << act << ';' << rootState << '\n';
-    std::istringstream in(t_oocEncounterTransactForTest ? t_oocEncounterTransactForTest(req.str())
-                                                        : vTransact(req.str()));
-    std::vector<OocEncounterPrediction> out;
-    for (int i = 0; i < (int)encounters.size(); ++i) {
-        std::string token;
-        if (!(in >> token)) break;
-        const auto comma = token.find(',');
-        if (comma == std::string::npos) break;
-        out.push_back({std::atof(token.substr(0, comma).c_str()),
-                       std::atof(token.substr(comma + 1).c_str())});
-    }
-    return out;
-}
-
-static double checkpointedActFightUtility(GameContext gc, int sims, std::uint64_t agentSeed,
-                                           PathHistory path, int decisionFloor,
-                                           const std::string &rootState,
-                                           std::uint32_t rootActionBits,
-                                           int rootScreen, int rootAct,
-                                           std::vector<CheckpointFightComponent> *components = nullptr) {
-    search::ScumSearchAgent2 trunkAgent;
-    trunkAgent.simulationCountBase = sims;
-    trunkAgent.rng = std::default_random_engine(agentSeed);
-    t_curPath = &path;
-    double utility = 0.0;
-    int steps = 0;
-    int checkpointCount = 0;
-    using RT = search::GameAction::RewardsActionType;
-    while (gc.outcome == GameOutcome::UNDECIDED && gc.act >= 1 && gc.act <= 3) {
-        if (++steps > 160) {
-            std::cerr << "[checkpoint trunk safety stop floor=" << gc.floorNum
-                      << " screen=" << (int)gc.screenState << "]\n";
-            break;
-        }
-        if (g_actFightProbeTrace)
-            std::cerr << "[checkpoint trunk step=" << steps << " floor=" << gc.floorNum
-                      << " room=" << (int)gc.curRoom << " screen=" << (int)gc.screenState << "]\n";
-        path.update(gc);
-        const bool inRemoveSelect = gc.screenState == ScreenState::CARD_SELECT
-                                    && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
-        if (gc.screenState == ScreenState::BATTLE) {
-            if (g_actFightProbeMaxCheckpoints > 0
-                && checkpointCount >= g_actFightProbeMaxCheckpoints) break;
-            const Room room = gc.curRoom;
-            const int floor = gc.floorNum;
-            const int checkpointSims = actFightProbeCheckpointSims(sims, checkpointCount);
-            double expected = 0.0;
-            const auto options = possibleEncounterOptions(gc);
-            std::vector<MonsterEncounter> optionEncounters;
-            for (const auto &option : options) optionEncounters.push_back(option.encounter);
-            const bool useEncounterNN = g_actFightProbeEncounterNN && checkpointCount == 0
-                                     && !rootState.empty() && !optionEncounters.empty();
-            const auto encounterPredictions = useEncounterNN
-                ? queryOocEncounterPredictions(rootState, rootActionBits, rootScreen, rootAct,
-                                               optionEncounters)
-                : std::vector<OocEncounterPrediction>{};
-            const bool lastCheckpoint = g_actFightProbeTermWin > 0.0
-                && g_actFightProbeMaxCheckpoints > 0
-                && checkpointCount + 1 >= g_actFightProbeMaxCheckpoints;
-            double expectedWin = 0.0;
-            for (int i = 0; i < (int)options.size(); ++i) {
-                GameContext local = detachedCounterfactualCopy(gc);
-                bool passed = false;
-                int hp = local.curHp, maxHp = local.maxHp;
-                double safety = -1.0;
-                if (useEncounterNN && i < (int)encounterPredictions.size()
-                    && encounterPredictions[i].winProbability >= 0.0) {
-                    const auto &prediction = encounterPredictions[i];
-                    passed = prediction.winProbability >= g_actFightProbePredictWinThreshold;
-                    hp = std::max(1, std::min(local.maxHp,
-                        (int)std::lround(prediction.hpFraction * local.maxHp)));
-                    maxHp = std::max(1, local.maxHp);
-                    safety = prediction.winProbability * nonlinearHpSafety(hp, maxHp)
-                           + (1.0 - prediction.winProbability) * -1.0;
-                } else if (g_actFightProbePredict) {
-                    const auto prediction = predictCheckpointFight(local, options[i].encounter);
-                    passed = prediction.predictedWin;
-                    hp = prediction.endHpIfWin;
-                    maxHp = prediction.maxHp;
-                    // The model heads predict P(win) and E[end HP | win].
-                    // Keep the oracle's loss penalty in the expected utility.
-                    safety = prediction.winProbability * nonlinearHpSafety(hp, maxHp)
-                           + (1.0 - prediction.winProbability) * -1.0;
-                } else {
-                    search::ScumSearchAgent2 fightAgent;
-                    fightAgent.simulationCountBase = fightSims(local, checkpointSims);
-                    fightAgent.rng = std::default_random_engine(
-                        agentSeed ^ (0xd6e8feb86659fd93ULL * (std::uint64_t)(i + 1))
-                                  ^ (0xa0761d6478bd642fULL * (std::uint64_t)(floor + 1)));
-                    local.info.encounter = options[i].encounter;
-                    BattleContext bc{};
-                    fightAgent.playoutBattle(local, bc); bc.exitBattle(local);
-                    passed = bc.outcome == Outcome::PLAYER_VICTORY;
-                    hp = local.curHp;
-                    maxHp = local.maxHp;
-                    safety = passed ? nonlinearHpSafety(hp, maxHp) : -1.0;
-                    // Terminal pricing: the post-fight branch state (HP already
-                    // updated) is priced by the native win model in P(win)
-                    // units, scale-compatible with the HP-safety sigmoid.
-                    if (lastCheckpoint && passed && g_winNet.ok) {
-                        const double pw = winNetPredict(richFeatureVec(local));
-                        expectedWin += options[i].probability
-                            * (local.outcome == GameOutcome::PLAYER_VICTORY ? 1.0 : pw);
-                    }
-                }
-                expected += options[i].probability * safety;
-                if (components) components->push_back({
-                    floor, room, options[i].encounter, options[i].probability, passed,
-                    hp, maxHp, safety,
-                    std::pow(g_actFightProbeFloorDecay, std::max(0, floor - decisionFloor))
-                        * options[i].probability * safety,
-                    (g_actFightProbePredict || useEncounterNN) ? 0 : fightSims(local, checkpointSims),
-                });
-            }
-            const double decay = std::pow(g_actFightProbeFloorDecay,
-                                          std::max(0, floor - decisionFloor));
-            utility += decay * expected;
-            if (lastCheckpoint)
-                utility += decay * g_actFightProbeTermWin * expectedWin;
-            ++checkpointCount;
-
-            // The final scored checkpoint needs no actual trunk battle: no
-            // later deck/HP state can contribute to a capped objective.
-            if (g_actFightProbeMaxCheckpoints > 0
-                && checkpointCount >= g_actFightProbeMaxCheckpoints) break;
-
-            // Advance only this one sampled trunk; future checkpoints are then
-            // naturally weighted by the probability that the trunk reaches them.
-            if (g_actFightProbePredict) {
-                if (!applyPredictedCheckpointFight(gc, gc.info.encounter)) break;
-            } else {
-                trunkAgent.simulationCountBase = fightSims(gc, checkpointSims);
-                BattleContext actual{}; trunkAgent.playoutBattle(gc, actual); actual.exitBattle(gc);
-            }
-            if (room == Room::BOSS) break;
-        } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
-            search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
-        } else if (gc.screenState == ScreenState::REWARDS) {
-            auto &r = gc.info.rewardsContainer;
-            if      (r.goldRewardCount > 0) search::GameAction(RT::GOLD, 0).execute(gc);
-            else if (r.relicCount > 0)      search::GameAction(RT::RELIC, 0).execute(gc);
-            else if (r.potionCount > 0)     search::GameAction(RT::POTION, 0).execute(gc);
-            else if (g_collectKeys && r.emeraldKey) search::GameAction(RT::KEY, 0).execute(gc);
-            else if (g_collectKeys && r.sapphireKey) search::GameAction(RT::KEY, 0).execute(gc);
-            else if (r.cardRewardCount == 0) search::GameAction(RT::SKIP).execute(gc);
-            else one_combat::serverCardRewardPolicy(gc);
-        } else if (gc.screenState == ScreenState::SHOP_ROOM) {
-            one_combat::shopVPolicy(gc);
-        } else if (inRemoveSelect) {
-            one_combat::removeSelectVPolicy(gc);
-        } else if (gc.screenState == ScreenState::REST_ROOM) {
-            if (search::heartRecallRequired(gc, g_collectKeys)) {
-                search::GameAction(2, 0).execute(gc);   // recall: take the ruby key
-            } else {
-                auto actions = search::GameAction::getAllActionsInState(gc);
-                if (actions.empty()) break;
-                actions.front().execute(gc);
-            }
-        } else {
-            trunkAgent.stepOutOfCombatPolicy(gc);
-        }
-    }
-    t_curPath = nullptr;
-    return utility;
-}
-
 std::string csvQuote(const std::string &s) {
     std::string out = "\"";
     for (const char c : s) {
@@ -2243,213 +1874,6 @@ std::string csvQuote(const std::string &s) {
     return out + "\"";
 }
 
-std::string actionDescription(const search::GameAction &action, const GameContext &gc) {
-    std::ostringstream out;
-    action.printDesc(out, gc);
-    // A few event actions have no human-readable printer; retain their stable
-    // encoded action bits rather than silently logging an empty legal action.
-    return out.str().empty() ? "bits=" + std::to_string(action.bits) : out.str();
-}
-
-std::string joinLegalActions(const std::vector<search::GameAction> &actions,
-                                    const GameContext &gc) {
-    std::ostringstream out;
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        if (i) out << " | ";
-        out << i << ':' << actionDescription(actions[i], gc);
-    }
-    return out.str();
-}
-
-static std::string serializeFightComponents(const std::vector<std::vector<CheckpointFightComponent>> &all) {
-    std::ostringstream out;
-    for (int future = 0; future < (int)all.size(); ++future) {
-        if (future) out << ';';
-        out << "f" << future << '=';
-        for (int i = 0; i < (int)all[future].size(); ++i) {
-            if (i) out << '|';
-            const auto &c = all[future][i];
-            out << c.floor << ':' << roomStrings[(int)c.room] << ':'
-                << monsterEncounterStrings[(int)c.encounter]
-                << ":p=" << c.probability << ":win=" << c.passed
-                << ":hp=" << c.hp << '/' << c.maxHp
-                << ":safety=" << c.safety << ":contrib=" << c.contribution
-                << ":sims=" << c.sims;
-        }
-    }
-    return out.str();
-}
-
-static bool initActFightProbeLog() {
-    if (g_actFightProbeLogPath.empty()) return true;
-    std::ifstream existing(g_actFightProbeLogPath);
-    const bool needsHeader = !existing.good() || existing.peek() == std::ifstream::traits_type::eof();
-    g_actFightProbeLog.open(g_actFightProbeLogPath, std::ios::app);
-    if (!g_actFightProbeLog.is_open()) {
-        std::cerr << "[all-acts checkpoint teacher log failed to open: " << g_actFightProbeLogPath << "]\n";
-        return false;
-    }
-    if (needsHeader) {
-        // stateFeatures is vFeatCsv(gc), whose stable schema is richStateHeader().
-        g_actFightProbeLog
-            << "seed,decisionIdx,act,floor,mapX,mapY,screen,knownBoss,maxCheckpoints,checkpointSims,actionIdx,action,legalActions,"
-               "futures,futureSeeds,futureUtilities,meanUtility,sampleSd,standardError,"
-               "checkpointComponents,stateFeatures\n";
-        g_actFightProbeLog.flush();
-    }
-    std::cout << "[all-acts checkpoint teacher log: " << g_actFightProbeLogPath << "]\n";
-    return true;
-}
-
-static void appendActFightProbeLog(const GameContext &gc, int decisionIdx,
-                                   const std::vector<search::GameAction> &actions, int actionIdx,
-                                   const std::vector<std::uint64_t> &futureSeeds,
-                                   const std::vector<double> &utilities,
-                                   const std::vector<std::vector<CheckpointFightComponent>> &components) {
-    // A Match and Keep valuation is not a decision the run faces: no teacher row.
-    if (!g_actFightProbeLog.is_open() || t_oocHypotheticalStep) return;
-    double mean = 0.0;
-    for (const double utility : utilities) mean += utility;
-    mean /= std::max(1, (int)utilities.size());
-    double sq = 0.0;
-    for (const double utility : utilities) sq += (utility - mean) * (utility - mean);
-    const double sampleSd = utilities.size() > 1 ? std::sqrt(sq / (utilities.size() - 1)) : 0.0;
-    const double standardError = utilities.empty() ? 0.0 : sampleSd / std::sqrt((double)utilities.size());
-
-    std::ostringstream seeds, values;
-    for (int f = 0; f < (int)futureSeeds.size(); ++f) {
-        if (f) { seeds << ';'; values << ';'; }
-        seeds << futureSeeds[f];
-        values << utilities[f];
-    }
-    const std::string action = actionDescription(actions[actionIdx], gc);
-    std::lock_guard<std::mutex> lock(g_actFightProbeLogMutex);
-    g_actFightProbeLog
-        << gc.seed << ',' << decisionIdx << ',' << gc.act << ',' << gc.floorNum << ','
-        << gc.curMapNodeX << ',' << gc.curMapNodeY << ',' << (int)gc.screenState << ','
-        << csvQuote(monsterEncounterStrings[(int)gc.boss]) << ',' << g_actFightProbeMaxCheckpoints << ','
-        << csvQuote(actFightProbeCheckpointSimsCsv()) << ',' << actionIdx << ','
-        << csvQuote(action) << ',' << csvQuote(joinLegalActions(actions, gc)) << ','
-        << utilities.size() << ',' << csvQuote(seeds.str()) << ',' << csvQuote(values.str()) << ','
-        << mean << ',' << sampleSd << ',' << standardError << ','
-        << csvQuote(serializeFightComponents(components)) << ',' << csvQuote(vFeatCsv(gc)) << '\n';
-    g_actFightProbeLog.flush();
-}
-
-// All-acts experiment: extend the checkpointed objective from card rewards to
-// every legal strategic action in Acts 1--3. This includes boss-relic choices:
-// their resulting next-act state is scored at its next combat checkpoints.
-bool actFightProbeAllOocPolicy(GameContext &gc) {
-    if (t_oocContinuation) return false;  // branch continuations never consult oracles
-    if (!g_actFightProbeAllOoc || gc.act < 1 || gc.act > 3) return false;
-    auto actions = search::GameAction::getAllActionsInState(gc);
-    if (actions.empty()) return false;
-
-    const PathHistory *const savedPath = t_curPath;
-    const PathHistory basePath = savedPath ? *savedPath : PathHistory{};
-    const int decisionIdx = t_actFightProbeDecisionIdx++;
-    double bestScore = -1e100;
-    int best = -1;
-    std::vector<double> scores(actions.size(), -1e100);
-    std::vector<bool> valid(actions.size(), false);
-    for (int a = 0; a < (int)actions.size(); ++a) valid[a] = actions[a].isValidAction(gc);
-
-    struct BranchResult {
-        std::uint64_t seed = 0;
-        double utility = 0.0;
-        std::vector<CheckpointFightComponent> components;
-    };
-    const int futures = g_actFightProbeFutures;
-    std::vector<BranchResult> branches(actions.size() * futures);
-    const bool parallelBranches = g_actFightProbeParallelBranches && !g_actFightProbeTrace
-                                  && !g_potionSave;
-    // The root state is the live decision state with the live path. Compute it
-    // once: each serial branch clears t_curPath on return, and OpenMP workers
-    // start with their own null t_curPath.
-    const std::string rootState = vFeatCsv(gc);
-
-    // Each branch owns its GameContext, RNG, combat searchers, TCP connection
-    // (t_vSock is thread-local), and output slot.  Candidate-independent seeds
-    // preserve common random numbers exactly as in the serial oracle.
-    #pragma omp parallel for schedule(dynamic) if(parallelBranches)
-    for (int task = 0; task < (int)branches.size(); ++task) {
-        const int a = task / futures;
-        const int f = task % futures;
-        t_actFightProbeActionIdx = a;
-        t_actFightProbeFutureIdx = f;
-        const std::uint64_t branchSeed = gc.seed
-            ^ (0x9e3779b97f4a7c15ULL * (std::uint64_t)(f + 1))
-            ^ (0x94d049bb133111ebULL * (std::uint64_t)(gc.floorNum + 97 * gc.curMapNodeY));
-        BranchResult &result = branches[task];
-        result.seed = branchSeed;
-        if (!valid[a]) continue;
-        GameContext branch = detachedCounterfactualCopy(gc);
-        // Resample before the immediate action: a map choice can create its
-        // next battle immediately, and it is hidden information too.
-        resampleRemainingActEncounters(branch, branchSeed);
-        actions[a].execute(branch);
-        result.utility = checkpointedActFightUtility(
-            std::move(branch), g_actFightProbeSims, branchSeed, basePath, gc.floorNum,
-            rootState, actions[a].bits, (int)gc.screenState, gc.act,
-            &result.components);
-    }
-
-    // A serial branch temporarily installs its copied path for server feature
-    // parity and clears it on return. Restore the live path before emitting the
-    // teacher state/log rows below.
-    t_curPath = savedPath;
-
-    // Reduce in fixed action/future order. This retains deterministic scores,
-    // logs, and tie-breaking independent of OpenMP scheduling.
-    for (int a = 0; a < (int)actions.size(); ++a) {
-        if (!valid[a]) continue;
-        double total = 0.0;
-        std::vector<std::uint64_t> futureSeeds;
-        std::vector<double> futureUtilities;
-        std::vector<std::vector<CheckpointFightComponent>> components;
-        for (int f = 0; f < futures; ++f) {
-            const BranchResult &result = branches[a * futures + f];
-            futureSeeds.push_back(result.seed);
-            futureUtilities.push_back(result.utility);
-            components.push_back(result.components);
-            total += result.utility;
-        }
-        scores[a] = total / std::max(1, futures);
-        appendActFightProbeLog(gc, decisionIdx, actions, a, futureSeeds, futureUtilities, components);
-        if (scores[a] > bestScore) { bestScore = scores[a]; best = a; }
-    }
-    if (best < 0) { t_curPath = savedPath; return false; }
-    if (g_actFightProbeMargin > 0.0) {
-        double second = -1e100;
-        for (int a = 0; a < (int)actions.size(); ++a) {
-            if (!valid[a] || a == best) continue;
-            if (scores[a] > second) second = scores[a];
-        }
-        if (bestScore - second < g_actFightProbeMargin) {
-            if (g_actFightProbeTrace)
-                std::cerr << "[all-ooc act-fight margin " << bestScore - second
-                          << " < " << g_actFightProbeMargin << " -> fallback]\n";
-            t_curPath = savedPath;
-            return false;
-        }
-    }
-    if (g_actFightProbeTrace) {
-        std::cerr << "[all-ooc act-fight floor=" << gc.floorNum << " screen="
-                  << (int)gc.screenState << ']';
-        for (int a = 0; a < (int)actions.size(); ++a) {
-            std::ostringstream desc; actions[a].printDesc(desc, gc);
-            std::cerr << ' ' << desc.str() << '=' << scores[a];
-        }
-        std::cerr << " -> "; actions[best].printDesc(std::cerr, gc); std::cerr << '\n';
-    }
-    actions[best].execute(gc);
-    t_curPath = savedPath;
-    return true;
-}
-
-// Every branch of one all-OOC oracle decision must send the encounter NN the
-// same root state, built with the live path (audit 2026-10-11 finding 6: all
-// branches after the first used an empty path, so pv* were 0).
 // Match and Keep values a card by running the real policy on a detached lone
 // card offer. A combat-playing draft oracle must be able to fight there instead
 // of aborting the run (audit 2026-10-11 finding 5).
@@ -2558,97 +1982,6 @@ static int matchAndKeepCurseSelfTest() {
     try { click("2"); } catch (const std::runtime_error &) { threw = true; }
     require(threw, "an invalid switch value is fatal");
     std::cout << "Match and Keep curse selftest: PASS\n";
-    return 0;
-}
-
-static int actFightProbeRootStateSelfTest() {
-    auto require = [](bool ok, const std::string &message) {
-        if (!ok) throw std::runtime_error("act-fight root-state selftest: " + message);
-    };
-    struct Guard {
-        bool allOoc = g_actFightProbeAllOoc, nn = g_actFightProbeEncounterNN,
-             predict = g_actFightProbePredict, trace = g_actFightProbeTrace,
-             parallel = g_actFightProbeParallelBranches;
-        int futures = g_actFightProbeFutures, checkpoints = g_actFightProbeMaxCheckpoints,
-            decision = t_actFightProbeDecisionIdx;
-        double margin = g_actFightProbeMargin, termWin = g_actFightProbeTermWin;
-        const PathHistory *path = t_curPath;
-        bool hypothetical = t_oocHypotheticalStep;
-        ~Guard() {
-            g_actFightProbeAllOoc = allOoc; g_actFightProbeEncounterNN = nn;
-            g_actFightProbePredict = predict; g_actFightProbeTrace = trace;
-            g_actFightProbeParallelBranches = parallel; g_actFightProbeFutures = futures;
-            g_actFightProbeMaxCheckpoints = checkpoints; t_actFightProbeDecisionIdx = decision;
-            g_actFightProbeMargin = margin; g_actFightProbeTermWin = termWin;
-            t_curPath = path; t_oocEncounterTransactForTest = nullptr;
-            t_oocHypotheticalStep = hypothetical;
-            if (g_actFightProbeLog.is_open()) g_actFightProbeLog.close();
-        }
-    } guard;
-    g_actFightProbeAllOoc = true; g_actFightProbeEncounterNN = true;
-    g_actFightProbePredict = false; g_actFightProbeTrace = false;
-    g_actFightProbeParallelBranches = false;
-    g_actFightProbeFutures = 2; g_actFightProbeMaxCheckpoints = 1;
-    g_actFightProbeMargin = 0.0; g_actFightProbeTermWin = 0.0;
-
-    GameContext gc(CharacterClass::IRONCLAD, 74007000, 0);
-    for (int i = 0; i < 16 && gc.screenState != ScreenState::MAP_SCREEN; ++i) {
-        const auto actions = search::GameAction::getAllActionsInState(gc);
-        require(!actions.empty(), "fixture reaches the first map screen");
-        actions.front().execute(gc);
-    }
-    require(gc.screenState == ScreenState::MAP_SCREEN && gc.act == 1, "fixture is an Act 1 map decision");
-    PathHistory path;
-    path.roomVisits = {2, 1, 1, 0, 1, 0, 0, 0, 0, 0};
-    path.lastNodeKey = 7;
-    t_curPath = &path;
-    const std::string expected = richRow(gc, path);
-    require(expected != richRow(gc, PathHistory{}), "fixture path is visible in the root state");
-
-    // Every first checkpoint is answered by the stub, so no combat is played.
-    std::vector<std::string> roots;
-    t_oocEncounterTransactForTest = [&](const std::string &req) {
-        std::size_t pos = 0;
-        for (int field = 0; field < 5; ++field) pos = req.find(';', pos) + 1;
-        std::string root = req.substr(pos);
-        if (!root.empty() && root.back() == '\n') root.pop_back();
-        roots.push_back(root);
-        std::string response;
-        for (int i = 0; i < 16; ++i) response += "1.0,0.9 ";
-        return response + "\n";
-    };
-    // Teacher log: a hypothetical (Match and Keep) decision writes no rows; a real one does.
-    const std::string logPath = (std::filesystem::temp_directory_path()
-                                 / ("act_fight_probe_root_state_" + std::to_string(getpid()) + ".csv")).string();
-    std::remove(logPath.c_str());
-    g_actFightProbeLog.open(logPath);
-    require(g_actFightProbeLog.is_open(), "selftest teacher log opens");
-    {
-        GameContext hypothetical = detachedCounterfactualCopy(gc);
-        t_oocHypotheticalStep = true;
-        const bool decided = actFightProbeAllOocPolicy(hypothetical);
-        t_oocHypotheticalStep = false;
-        require(decided, "oracle decides the hypothetical map choice");
-        g_actFightProbeLog.flush();
-        require(std::ifstream(logPath).peek() == std::ifstream::traits_type::eof(),
-                "hypothetical decision writes no teacher-log rows");
-    }
-    roots.clear();
-    int legal = 0;
-    for (const auto &action : search::GameAction::getAllActionsInState(gc)) legal += action.isValidAction(gc);
-    require(legal >= 2, "fixture offers at least two map actions");
-    require(actFightProbeAllOocPolicy(gc), "oracle decides the map choice");
-    require((int)roots.size() == 2 * legal, "every branch queried the encounter NN once");
-    for (std::size_t i = 0; i < roots.size(); ++i)
-        require(roots[i] == expected, "branch " + std::to_string(i) + " root state lost the live path");
-    require(t_curPath == &path, "oracle restores the live path");
-    g_actFightProbeLog.close();
-    std::string row;
-    int logRows = 0;
-    for (std::ifstream log(logPath); std::getline(log, row);) ++logRows;
-    std::remove(logPath.c_str());
-    require(logRows == legal, "real decision writes one teacher-log row per legal action");
-    std::cout << "act-fight root-state selftest: PASS (" << roots.size() << " branches)\n";
     return 0;
 }
 
@@ -2811,185 +2144,6 @@ bool regretGateTail(GameContext &gc, const std::vector<search::GameAction> &acti
     if (!g_oocStrategicTracePath.empty())
         writeOocTrace(gc, actions, q, bestIdx, bestIdx, best, second, margin, "margin", true);
     actions[bestIdx].execute(gc);
-    return true;
-}
-
-// ---------------------------------------------------------------------------
-// B1 SHOP BEAM SEARCH (ooc-next-wave-contracts.md §2): multi-step lookahead over
-// the deterministic shop-purchase sequence, replacing the one-ply shop gate
-// while STS_OOC_SHOP_BEAM=1 and a strategic net is loaded.
-//
-// Node state = (remaining shop offers, gold, deck, relics, potions). Each node
-// is a detached counterfactual copy (map detached before any mutation).  Shop
-// purchases are deterministic (only the leaf value head reads visible state), so
-// the search uses no hidden-RNG information: with THE_COURIER restocks the
-// clones advance the SAME copied RNG stream the live run will, producing exactly
-// the visible restock a real player would see after the purchase.
-//
-// Expansion: SHOP_ROOM nodes expand every legal GameAction (affordable card/
-// relic/potion buys, CARD_REMOVE, SKIP = leave); leave terminates the node as a
-// leaf.  A CARD_REMOVE successor is a CARD_SELECT(REMOVE) screen; those nodes
-// expand their removal-target picks (each returns to SHOP_ROOM with removeCost
-// spent).  Any other successor screen (e.g. a bottled-relic pick) is rare and
-// not part of the purchase contract: it terminates the branch as a leaf.
-// Dedup: per-ply fingerprint (gold + offer set + StratFingerprint digests:
-// deckSum/deckHash, relicSum/relicHash, potions, screen/select type).  The best
-// `width` children by leaf value continue; the rest become buy-then-leave leaf
-// candidates.  Every SHOP beam node's own state is a leaf candidate (leave).
-//
-// Termination: every shop-buy ply strictly spends gold, so depth is bounded by
-// gold; the expanded-node budget (STS_OOC_SHOP_BEAM_BUDGET, default 4096) is a
-// hard global guard for pathological shops.
-// ---------------------------------------------------------------------------
-static std::uint64_t shopBeamNodeFingerprint(const GameContext &gc) {
-    const StratFingerprint f = stratFingerprint(gc);
-    const Shop &s = gc.info.shop;
-    std::uint64_t h = 1469598103934665603ULL;   // FNV-1a
-    auto mix = [&h](std::uint64_t v) {
-        for (int k = 0; k < 4; ++k) { h ^= v & 0xffff; h *= 1099511628211ULL; v >>= 16; }
-    };
-    mix((std::uint64_t)((std::uint32_t)(int)gc.screenState) << 8
-        | (std::uint64_t)((std::uint32_t)(int)gc.info.selectScreenType));
-    mix((std::uint64_t)(std::uint32_t)f.gold);
-    mix((std::uint64_t)f.deckSum ^ ((std::uint64_t)f.deckUpSum << 1) ^ ((std::uint64_t)f.deckHash << 3));
-    mix((std::uint64_t)f.relicSum ^ ((std::uint64_t)f.relicHash << 5));
-    mix((std::uint64_t)(std::uint32_t)f.potionCount);
-    for (int i = 0; i < 5; ++i) mix((std::uint64_t)(std::uint32_t)(f.potions[i] + 1));
-    mix((std::uint64_t)(std::uint32_t)(s.removeCost + 1));
-    for (int i = 0; i < 13; ++i) mix((std::uint64_t)(std::uint32_t)(s.prices[i] + 1));
-    for (int i = 0; i < 7; ++i)
-        mix((std::uint64_t)(std::uint32_t)(((int)s.cards[i].getId() + 1) * 2 + (s.cards[i].isUpgraded() ? 1 : 0)));
-    for (int i = 0; i < 3; ++i) mix((std::uint64_t)(std::uint32_t)((int)s.relics[i] + 1));
-    for (int i = 0; i < 3; ++i) mix((std::uint64_t)(std::uint32_t)((int)s.potions[i] + 1));
-    return h;
-}
-
-// Terminal value of a candidate shop state: the per-screen value head on the
-// SHOP screen (V3 rich state; V4 token-net glob when the token net is loaded).
-static double shopBeamLeafValue(GameContext &gc) {
-    // Score the leaf with the head of its ACTUAL successor screen (the V2
-    // successor-scoring convention): the per-screen value heads are trained on
-    // their own screens, and a post-shop state is not a SHOP screen. Screens
-    // outside 1..8 (e.g. BATTLE) clamp to the last head, as predictValue does.
-    const int scr = (int)gc.screenState;
-    if (g_oocStrategicTokNet.ok) {
-        const TokState ts = buildTokState(gc, t_curPath ? *t_curPath : t_emptyPath);
-        return g_oocStrategicTokNet.predictValue(ts.glob, scr);
-    }
-    return g_oocStrategicNet.predictValue(richFeatureVec(gc).data(), scr);
-}
-
-bool oocShopBeamPolicy(GameContext &gc) {
-    if ((!g_oocStrategicNet.ok && !g_oocStrategicTokNet.ok) || !g_oocShopBeam) return false;
-    const bool inShop = gc.screenState == ScreenState::SHOP_ROOM;
-    const bool inRemove = gc.screenState == ScreenState::CARD_SELECT
-                          && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
-    if (!inShop && !inRemove) return false;
-
-    using RT = search::GameAction::RewardsActionType;
-    struct BeamNode {
-        GameContext state;
-        std::vector<search::GameAction> actions;
-        double value;
-    };
-
-    const int width = std::max(4, std::min(256, g_oocShopBeamWidth));
-    const int maxDepth = g_oocShopBeamDepth > 0 ? g_oocShopBeamDepth
-                                                : std::numeric_limits<int>::max();
-    const int maxExpanded = std::max(64, std::min(65536, g_oocShopBeamBudget));
-
-    std::vector<BeamNode> beam;
-    beam.push_back({detachedCounterfactualCopy(gc), {}, shopBeamLeafValue(gc)});
-
-    double bestValue = -1e100;
-    std::vector<search::GameAction> bestActions;
-    int expanded = 0;
-
-    for (int depth = 0; depth < maxDepth && !beam.empty(); ++depth) {
-        std::vector<BeamNode> children;
-        std::unordered_set<std::uint64_t> seen;
-        children.reserve(beam.size() * 16);
-        bool budgetHit = false;
-
-        for (std::size_t bi = 0; bi < beam.size(); ++bi) {
-            const BeamNode &node = beam[bi];
-            const bool nodeShop = node.state.screenState == ScreenState::SHOP_ROOM;
-            auto legal = search::GameAction::getAllActionsInState(node.state);
-            legal.erase(std::remove_if(legal.begin(), legal.end(), [&](const auto &action) {
-                return !search::isSupportedAutonomousOocAction(node.state, action);
-            }), legal.end());
-            if (legal.empty()) continue;
-
-            if (nodeShop) {
-                // Leave (SKIP) terminates the node as a leaf on its own state;
-                // a node that can only leave is scored the same way.
-                if (node.value > bestValue) { bestValue = node.value; bestActions = node.actions; }
-                if (legal.size() <= 1) continue;      // only leave left: no purchase possible
-                for (const search::GameAction &a : legal) {
-                    if (a.getRewardsActionType() == RT::SKIP) continue;
-                    if (++expanded > maxExpanded) { budgetHit = true; break; }
-                    BeamNode child;
-                    child.state = detachedCounterfactualCopy(node.state);
-                    a.execute(child.state);
-                    child.actions = node.actions;
-                    child.actions.push_back(a);
-                    children.push_back(std::move(child));
-                }
-            } else {
-                // CARD_SELECT(REMOVE) successor: expand the removal-target picks.
-                for (const search::GameAction &a : legal) {
-                    if (++expanded > maxExpanded) { budgetHit = true; break; }
-                    BeamNode child;
-                    child.state = detachedCounterfactualCopy(node.state);
-                    a.execute(child.state);            // back to SHOP_ROOM
-                    child.actions = node.actions;
-                    child.actions.push_back(a);
-                    children.push_back(std::move(child));
-                }
-            }
-            if (budgetHit) {
-                // The rest of the beam is not expanded: record their leave
-                // leaves so no purchase sequence is lost from the candidates.
-                for (std::size_t j = bi + 1; j < beam.size(); ++j)
-                    if (beam[j].state.screenState == ScreenState::SHOP_ROOM
-                        && beam[j].value > bestValue) {
-                        bestValue = beam[j].value; bestActions = beam[j].actions;
-                    }
-                break;
-            }
-        }
-        if (budgetHit) {
-            // Remaining beam nodes were already recorded as leave-leaf candidates.
-            for (BeamNode &child : children) child.value = shopBeamLeafValue(child.state);
-            for (BeamNode &child : children)
-                if (child.value > bestValue) { bestValue = child.value; bestActions = child.actions; }
-            break;
-        }
-
-        // Dedup this ply's children by fingerprint, then keep the top `width`
-        // by leaf value; dropped children are buy-then-leave leaf candidates.
-        std::vector<BeamNode> kept;
-        kept.reserve(children.size());
-        for (BeamNode &child : children) {
-            child.value = shopBeamLeafValue(child.state);
-            if (!seen.insert(shopBeamNodeFingerprint(child.state)).second) continue;
-            kept.push_back(std::move(child));
-        }
-        std::sort(kept.begin(), kept.end(),
-                  [](const BeamNode &a, const BeamNode &b) { return a.value > b.value; });
-        for (int i = (int)kept.size() - 1; i >= width; --i)
-            if (kept[i].value > bestValue) { bestValue = kept[i].value; bestActions = kept[i].actions; }
-        if (kept.size() > (size_t)width) kept.resize(width);
-        if (kept.empty()) break;
-        beam = std::move(kept);
-    }
-
-    if (bestActions.empty()) {
-        // The beam's best-scoring decision is to leave (buy nothing).
-        search::GameAction(RT::SKIP).execute(gc);
-        return true;
-    }
-    bestActions[0].execute(gc);
     return true;
 }
 
@@ -3174,6 +2328,23 @@ int main(int argc, char **argv) {
 
     if (mode == "differentialreplay")
         return one_combat::runDifferentialReplayNative(std::cin, std::cout);
+    // Closed Gen-1 V-net-era OOC arms removed 2026-11-30 (§19, §24, §25, §34b, §35, §41, §62, §66m/§67,
+    // §85, §93, §111): fail closed instead of silently running the default policy. The recorded
+    // policy identity (effectiveOocPolicySpecification) keeps their keys at the old defaults.
+    for (const char *removed : {"STS_ACT_FIGHT_PROBE_ALL_OOC", "STS_ACT_FIGHT_PROBE_CHECKPOINT_SIMS",
+            "STS_ACT_FIGHT_PROBE_MAX_CHECKPOINTS", "STS_ACT_FIGHT_PROBE_ENCOUNTER_NN",
+            "STS_ACT_FIGHT_PROBE_TERM_WIN", "STS_ACT_FIGHT_PROBE_LOG", "STS_ACT_FIGHT_PROBE_PARALLEL",
+            "STS_CARD_WIN", "STS_CARD_WIN_SKIP", "STS_CARD_NN", "STS_CARD_NN_W", "STS_CARD_NN_SKIP",
+            "STS_PATH_GRAPH", "STS_PATH_V", "STS_EVENT_V", "STS_SHOP_WIN",
+            "STS_POTION_SAVE", "STS_POTION_WINDOW", "STS_POTION_BONUS", "STS_POTION_SPEND",
+            "STS_POTION_DESIRED", "STS_REST_V", "STS_REST_V_THRESH", "STS_OOC_ACTION_NN",
+            "STS_OOC_CHECKPOINT_NN", "STS_OOC_MAP_ROUTE", "STS_OOC_MAP_ROUTE_HORIZON",
+            "STS_OOC_SHOP_BEAM", "STS_OOC_SHOP_BEAM_WIDTH", "STS_OOC_SHOP_BEAM_DEPTH",
+            "STS_OOC_SHOP_BEAM_BUDGET"})
+        if (std::getenv(removed)) {
+            std::cerr << "error: " << removed << " was removed 2026-11-30 (closed research arm); unset it\n";
+            return 2;
+        }
     // ADR-0020: Silver is the only combat searcher. The native searchers and
     // their known-RNG regime were removed, so a request for them fails.
     if (const char *d = std::getenv("STS_SILVER_SEARCH"); d && std::atoi(d) == 0) {
@@ -3227,44 +2398,17 @@ int main(int argc, char **argv) {
     g_collectKeys = envSwitch("STS_COLLECT_KEYS", true);  // Whole-run objective: collect keys and defeat the Heart.
     std::cout << "[collect keys " << (g_collectKeys ? "ON" : "OFF") << "]\n";
 
-    one_combat::configureRestVPolicyFromEnvironment();
     if (std::getenv("STS_REST_WIN")) {        // win-rate rest policy (heal vs upgrade by P(win))
         g_restWin = envSwitch("STS_REST_WIN", true);
         if (g_restWin) std::cout << "[win-rate rest policy ON]\n";
-    }
-    if (const char *d = std::getenv("STS_CARD_WIN")) {       // A/B: card picks by P(win) instead of V_floor
-        g_cardWin = std::atoi(d) != 0;
-        if (const char *s = std::getenv("STS_CARD_WIN_SKIP")) g_cardWinSkip = std::atof(s);
-        if (g_cardWin) std::cout << "[card picks via WIN model, skip<" << g_cardWinSkip << "]\n";
-    }
-    if (const char *d = std::getenv("STS_CARD_NN")) {        // A/B: card picks via deck-set NN (CN op)
-        g_cardNN = std::atoi(d) != 0;
-        if (const char *w = std::getenv("STS_CARD_NN_W"))    g_cardNNW    = std::atof(w);
-        if (const char *s = std::getenv("STS_CARD_NN_SKIP")) g_cardNNSkip = std::atof(s);
-        if (g_cardNN) std::cout << "[card picks via deck-set NN: w=" << g_cardNNW
-                                << " (1=pure NN, <1 blend w/ v_win), skip<" << g_cardNNSkip
-                                << " (needs v_deckset.pt in v_server)]\n";
     }
     if (const char *d = std::getenv("STS_CARD_ACTION")) {    // direct paired card/skip action NN
         g_cardAction = std::atoi(d) != 0;
         if (g_cardAction) std::cout << "[card picks via paired action NN (CA op)]\n";
     }
-    if (const char *d = std::getenv("STS_OOC_ACTION_NN")) {
-        g_oocActionNN = std::atoi(d) != 0;
-        if (g_oocActionNN)
-            std::cout << "[OOC decisions via next-combat action NN (OA op), reapplied every decision]\n";
-    }
     // An explicitly requested model that fails to load is fatal: a silent
     // fallback would run the heuristic stack and still exit 0 (audit
     // 2026-10-11, finding 2). A set-but-empty value still means "not set".
-    if (const char *d = std::getenv("STS_OOC_CHECKPOINT_NN"); d && *d) {
-        if (!g_oocCheckpointNet.load(d)) {
-            std::cerr << "[STS_OOC_CHECKPOINT_NN] failed to load model: " << d << "\n";
-            return 1;
-        }
-        g_oocActionNN = true;
-        std::cout << "[OOC decisions via native checkpoint-distilled NN]\n";
-    }
     if (const char *d = std::getenv("STS_OOC_STRATEGIC_NN"); d && *d) {
         if (!g_oocStrategicNet.load(d)) {
             std::cerr << "[STS_OOC_STRATEGIC_NN] failed to load model: " << d << "\n";
@@ -3329,14 +2473,6 @@ int main(int argc, char **argv) {
         if (g_oocStrategicMap)
             std::cout << "[OOC one-ply: map route Q gate ON]\n";
     }
-    if (const char *d = std::getenv("STS_OOC_MAP_ROUTE")) {      // M2 C_psi route search
-        g_oocMapRoute = std::atoi(d) != 0;
-        if (const char *h = std::getenv("STS_OOC_MAP_ROUTE_HORIZON"))
-            g_oocMapRouteHorizon = std::atoi(h);
-        if (g_oocMapRoute)
-            std::cout << "[OOC map route search ON: horizon " << g_oocMapRouteHorizon
-                      << " (needs STS_CPSI_NN + strategic net)]\n";
-    }
     if (const char *d = std::getenv("STS_CPSI_NN"); d && *d && std::string(d) != "0") { // C_psi surrogate
         const std::string path = std::string(d) == "1" ? "build/v_combat_cpsi.txt" : d;
         if (!g_cpsiNet.load(path)) {
@@ -3344,19 +2480,6 @@ int main(int argc, char **argv) {
             return 1;
         }
         std::cout << "[C_psi combat surrogate loaded: " << g_cpsiNet.description() << "]\n";
-    }
-    if (const char *d = std::getenv("STS_OOC_SHOP_BEAM")) {     // B1 multi-step shop beam (§2)
-        g_oocShopBeam = std::atoi(d) != 0;
-        if (const char *w = std::getenv("STS_OOC_SHOP_BEAM_WIDTH"))
-            g_oocShopBeamWidth = std::atoi(w);
-        if (const char *w = std::getenv("STS_OOC_SHOP_BEAM_DEPTH"))
-            g_oocShopBeamDepth = std::atoi(w);
-        if (const char *w = std::getenv("STS_OOC_SHOP_BEAM_BUDGET"))
-            g_oocShopBeamBudget = std::atoi(w);
-        if (g_oocShopBeam)
-            std::cout << "[OOC shop beam ON: width " << g_oocShopBeamWidth
-                      << " depth " << (g_oocShopBeamDepth > 0 ? std::to_string(g_oocShopBeamDepth) : "until-leave")
-                      << " budget " << g_oocShopBeamBudget << "]\n";
     }
     if (const char *d = std::getenv("STS_OOC_STRATEGIC_MARGIN")) {
         g_oocStrategicMargin = std::atof(d);
@@ -3498,29 +2621,7 @@ int main(int argc, char **argv) {
         std::cerr << "[live OOC MCTS startup failure] " << e.what() << '\n';
         return 1;
     }
-    if (const char *d = std::getenv("STS_PATH_V")) {        // model-driven pathing (uses forward-map feats)
-        g_pathV = std::atoi(d) != 0;
-        if (g_pathV) std::cout << "[model-driven pathing via V_win ON]\n";
-    }
     if (one_combat::configurePathActionPolicyFromEnvironment()) g_pathV = 1;
-    if (const char *d = std::getenv("STS_EVENT_V")) {       // model-driven event choices
-        g_eventV = std::atoi(d) != 0;
-        if (g_eventV) std::cout << "[model-driven events via V_win ON]\n";
-    }
-    if (const char *d = std::getenv("STS_POTION_SAVE")) {   // dynamic potion-saving (keep for elites/bosses)
-        g_potionSave = std::atoi(d) != 0;
-        if (const char *v = std::getenv("STS_POTION_WINDOW"))  g_potionWindow  = std::atoi(v);
-        if (const char *v = std::getenv("STS_POTION_BONUS"))   g_potionBonus   = std::atof(v);
-        if (const char *v = std::getenv("STS_POTION_SPEND"))   g_potionSpend   = std::atof(v);
-        if (const char *v = std::getenv("STS_POTION_DESIRED")) g_potionDesired = std::atof(v);
-        if (g_potionSave)
-            std::cout << "[potion-saving ON: window=" << g_potionWindow << " bonus=" << g_potionBonus
-                      << " spend=" << g_potionSpend << " desired=" << g_potionDesired << "]\n";
-    }
-    if (const char *d = std::getenv("STS_SHOP_WIN")) {       // A/B: shop bundles scored by P(win)
-        g_shopWin = std::atoi(d) != 0;
-        if (g_shopWin) std::cout << "[shop scored via WIN model]\n";
-    }
     if (const char *d = std::getenv("STS_SIMS_NORMAL")) g_simsNormal = std::atoi(d);  // per-fight sim budgets
     if (const char *d = std::getenv("STS_SIMS_ELITE"))  g_simsElite  = std::atoi(d);
     if (const char *d = std::getenv("STS_SIMS_BOSS"))   g_simsBoss   = std::atoi(d);
@@ -3558,43 +2659,21 @@ int main(int argc, char **argv) {
                       << " floor-decay=" << g_actFightProbeFloorDecay
                       << "; immediate cards scored only by simulated fight utility]\n";
     }
-    // Shared by both the card-only and every-OOC variants; parse independently
-    // of the legacy card-only enable flag.
+    // Card-only draft knobs (the every-OOC variant was removed 2026-11-30, §111).
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_SIMS"))
         g_actFightProbeSims = std::max(1, std::atoi(v));
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_FUTURES"))
         g_actFightProbeFutures = std::max(1, std::atoi(v));
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_CHECKPOINT_SIMS")) {
-        std::istringstream in(v);
-        std::string token;
-        while (std::getline(in, token, ',')) {
-            const int parsed = std::atoi(token.c_str());
-            if (parsed > 0) g_actFightProbeCheckpointSims.push_back(parsed);
-        }
-    }
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_FLOOR_DECAY"))
         g_actFightProbeFloorDecay = std::max(0.0, std::min(1.0, std::atof(v)));
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_MAX_CHECKPOINTS"))
-        g_actFightProbeMaxCheckpoints = std::max(1, std::atoi(v));
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_TRACE"))
         g_actFightProbeTrace = std::atoi(v) != 0;
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_PARALLEL"))
-        g_actFightProbeParallelBranches = std::atoi(v) != 0;
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_PREDICT"))
         g_actFightProbePredict = std::atoi(v) != 0;
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_ENCOUNTER_NN"))
-        g_actFightProbeEncounterNN = std::atoi(v) != 0;
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_PREDICT_NET"))
         g_actFightProbePredictNetPath = v;
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_PREDICT_WIN_THRESHOLD"))
         g_actFightProbePredictWinThreshold = std::max(0.0, std::min(1.0, std::atof(v)));
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_TERM_WIN")) {
-        g_actFightProbeTermWin = std::max(0.0, std::atof(v));
-        if (g_actFightProbeTermWin > 0.0)
-            std::cout << "[all-acts checkpoint terminal win-GBM ON: weight="
-                      << g_actFightProbeTermWin
-                      << " (searched checkpoints; requires the native win model)]\n";
-    }
     if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_MARGIN")) {
         g_actFightProbeMargin = std::max(0.0, std::atof(v));
         if (g_actFightProbeMargin > 0.0)
@@ -3611,31 +2690,6 @@ int main(int argc, char **argv) {
         std::cout << "[all-acts checkpoint predictor ON: " << g_actFightProbePredictNetPath
                   << ", win threshold=" << g_actFightProbePredictWinThreshold << "]\n";
     }
-    if (const char *v = std::getenv("STS_ACT_FIGHT_PROBE_LOG"))
-        g_actFightProbeLogPath = v;
-    if (const char *d = std::getenv("STS_ACT_FIGHT_PROBE_ALL_OOC")) {
-        g_actFightProbeAllOoc = std::atoi(d) != 0;
-        if (g_actFightProbeAllOoc)
-            std::cout << "[Acts 1-3 all-OOC checkpoint rollout ON: sims=" << g_actFightProbeSims
-                      << " futures=" << g_actFightProbeFutures
-                      << " max-checkpoints=" << g_actFightProbeMaxCheckpoints
-                      << (g_actFightProbeCheckpointSims.empty()
-                          ? "" : " checkpoint-sims=" + actFightProbeCheckpointSimsCsv())
-                      << (g_actFightProbeEncounterNN ? " predictor=ooc-encounter-NN(first-checkpoint)" : "")
-                      << (g_actFightProbePredict ? " predictor=entity-transition" : "")
-                      << "; every legal OOC action scored by fight-strength profile]\n";
-    }
-    if (g_actFightProbeParallelBranches) {
-        if (g_potionSave)
-            std::cout << "[all-acts branch parallelism disabled: dynamic potion saving writes shared combat state]\n";
-        else if (g_actFightProbeTrace)
-            std::cout << "[all-acts branch parallelism disabled: trace output must remain ordered]\n";
-        else
-            std::cout << "[all-acts branch parallelism ON: up to " << numThreads()
-                      << " action-future branches at once]\n";
-    }
-    if (!g_actFightProbeLogPath.empty() && g_actFightProbeAllOoc && !initActFightProbeLog())
-        return 2;
     if (const char *d = std::getenv("STS_STOP_AFTER_ACT")) {
         g_stopAfterAct = std::max(0, std::atoi(d));
         if (g_stopAfterAct > 0)
@@ -3667,8 +2721,7 @@ int main(int argc, char **argv) {
             if (!g_nativeOoc || !g_floorNet.ok || !g_winNet.ok || !g_winNet.logistic
                 || one_combat::nativeOocPublicFutureCount() != 8
                 || one_combat::liveOocMctsEnabled() || g_oocStrategicGateRegret
-                || g_cardWin || g_cardNN || g_cardAction || g_oocActionNN
-                || g_bossV || g_bossDraft || g_actFightProbeDraft || g_actFightProbeAllOoc
+                || g_cardAction || g_bossV || g_bossDraft || g_actFightProbeDraft
                 || !std::isfinite(g_cardSkipThresh))
                 throw std::runtime_error("STS_OOC_CARD_WIN_RANK requires native loaded floor/logistic-win models, public8, finite floor skip, margin gate, MCTS off and alternate card policies off");
             std::cout << "[native OOC card win ranking ON; public8 floor take/skip preserved]\n";
@@ -4246,13 +3299,6 @@ int main(int argc, char **argv) {
     } else if (mode == "matchandkeep_curse_selftest") {
         if (argc != 2) return 2;
         try { return matchAndKeepCurseSelfTest(); }
-        catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 1;
-        }
-    } else if (mode == "actfightprobeallooc_rootstate_selftest") {
-        if (argc != 2) return 2;
-        try { return actFightProbeRootStateSelfTest(); }
         catch (const std::exception &error) {
             std::cerr << error.what() << '\n';
             return 1;
