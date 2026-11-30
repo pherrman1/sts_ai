@@ -389,6 +389,12 @@ set_tests_properties(az_leaf_rollout PROPERTIES LABELS "core;smoke")
 add_test(NAME az_leaf_rollout_parallel COMMAND $<TARGET_FILE:az-eval-cache-test> --runs 3 --seed-base 1 --fast
          --amber-search --parallel-nodes 4 --ema 0.9 --ema-hp --leaf-rollout 0.5)
 set_tests_properties(az_leaf_rollout_parallel PROPERTIES LABELS "core;smoke")
+# Behaviour-identity probe of the run driver (live / bench / leaf configurations, row-hash fake net); run by
+# tools/agent/behaviour_identity.py (tiers A2-*), not by CTest.
+add_executable(az-identity apps/az_bench/az_identity_main.cpp apps/az_bench/az_run_driver.cpp
+    $<TARGET_OBJECTS:sts_core_objects>)
+target_include_directories(az-identity PRIVATE include json/include apps/az_bench)
+target_link_libraries(az-identity PRIVATE Threads::Threads)
 add_test(NAME az_run_driver_compact COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
     --test-hp 900 --utility amber --chance-on-reveal --cross-combat --sim-help --max-pending 0 --compact-samples)
 set_tests_properties(az_run_driver_compact PROPERTIES LABELS "core;smoke")
