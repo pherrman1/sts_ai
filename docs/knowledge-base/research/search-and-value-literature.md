@@ -385,7 +385,7 @@ rank 18's variants are cheap offline checks with small stakes.
    per-fight bias compounding over long rollouts, relevant to full-rollout leaves, referees and labels, not to rollout3.
 2. **OOC widening in production is k = 4, α = 0.75, not the code default k = 2, α = 0.5.** All 37 campaign `run_unit.sh`
    files that set widening, including §683 and §727, and the live advisor use 4 and 0.75
-   (env parse `apps/one_combat/ooc_mcts_adapter.cpp:3315-3316`; code default `include/sim/search/OocMctsPlanner.h:80-81`; live advisor
+   (env parse `applyLiveControl` in `apps/one_combat/ooc_mcts_live_config.cpp`; code default `include/sim/search/OocMctsPlanner.h:80-81`; live advisor
    `apps/one_combat/live_ooc_policy.cpp:438-442`, research stack only, on by default). The cap 4·N^0.75 is at least N up to N = 256, so a
    chance edge samples a fresh particle on every visit up to 256 visits, unless outcomes merge by key (Inference). Two
    source notes reasoned from 2 and 0.5 and reached opposite readings ("too stingy" vs "wide by published standards");
