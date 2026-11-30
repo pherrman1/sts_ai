@@ -1,0 +1,1542 @@
+{
+ "argv": [
+  "--ascension",
+  "0",
+  "--curriculum",
+  "--utility",
+  "amber2-root",
+  "--merge-cards",
+  "--no-fast-noise",
+  "--rng-fix",
+  "--parallel-nodes",
+  "4",
+  "--hp-ema-search",
+  "--replay-hp-bytes",
+  "96",
+  "--q-rescale",
+  "--c-scale",
+  "0.1",
+  "--value-ema-halflife",
+  "20",
+  "--value-ema-search",
+  "--value-ema-moves",
+  "full",
+  "--w-soft-policy",
+  "8",
+  "--explore-amber",
+  "--explore-clean-keys",
+  "--explore-resume",
+  "--pick-target",
+  "0.01",
+  "--chance-on-reveal",
+  "--cross-combat",
+  "--sim-help",
+  "--eval-cache",
+  "--packed-h2d",
+  "--train-packed",
+  "--report",
+  "30",
+  "--force-keys",
+  "on",
+  "--full-candidates",
+  "8",
+  "--fast-candidates",
+  "8",
+  "--malloc-trim",
+  "--max-pending",
+  "0",
+  "--curriculum-winrate",
+  "1.01",
+  "--full-sims",
+  "64",
+  "--fast-sims",
+  "16",
+  "--compact-samples",
+  "--replay-dict-tokens",
+  "3",
+  "--replay-actions-per-sample",
+  "8",
+  "--compress-targets",
+  "--heart-log",
+  "0.1",
+  "--force-rewards",
+  "--force-potions",
+  "--ooc-canon",
+  "--early-finish",
+  "--net",
+  "0.44M",
+  "--aux-fights",
+  "--stall-log",
+  "--enemy-tokens",
+  "--enemy-map-bias",
+  "--enemy-gate-key",
+  "--enemy-lr-scale",
+  "0.1",
+  "--lr",
+  "3e-4",
+  "--lr-anneal-start",
+  "2000000000",
+  "--lr-anneal-steps",
+  "1",
+  "--lr-anneal-final",
+  "1.0",
+  "--consequences",
+  "--run-log-loopcount",
+  "--map-tokens",
+  "48",
+  "--intent-emb",
+  "--select-many-bits",
+  "--root-target",
+  "policy",
+  "--lazy-leaf-state",
+  "--window",
+  "256",
+  "--games",
+  "1",
+  "--workers",
+  "1",
+  "--device",
+  "cpu",
+  "--train-batch",
+  "16",
+  "--min-replay",
+  "64",
+  "--pack-threads",
+  "1",
+  "--keep-fast",
+  "1",
+  "--max-runs",
+  "3",
+  "--hours",
+  "1",
+  "--ckpt-minutes",
+  "100000",
+  "--seed-base",
+  "171000900",
+  "--module-dir",
+  "mod",
+  "--out-dir",
+  "run",
+  "--replay-save",
+  "run/replay",
+  "--fight-dump",
+  "run/fd",
+  "--fight-dump-copies",
+  "1",
+  "--death-log",
+  "run/d.jsonl"
+ ],
+ "bench_argv": [
+  "--ascension",
+  "20",
+  "--utility",
+  "amber2-root",
+  "--merge-cards",
+  "--no-fast-noise",
+  "--rng-fix",
+  "--parallel-nodes",
+  "4",
+  "--q-rescale",
+  "--c-scale",
+  "0.1",
+  "--value-ema-halflife",
+  "20",
+  "--value-ema-search",
+  "--value-ema-moves",
+  "full",
+  "--hp-ema-search",
+  "--w-soft-policy",
+  "8",
+  "--chance-on-reveal",
+  "--cross-combat",
+  "--sim-help",
+  "--eval-cache",
+  "--report",
+  "30",
+  "--force-keys",
+  "on",
+  "--malloc-trim",
+  "--max-pending",
+  "0",
+  "--force-rewards",
+  "--force-potions",
+  "--ooc-canon",
+  "--early-finish",
+  "--window",
+  "1000",
+  "--min-replay",
+  "1000000000000",
+  "--keep-full",
+  "0",
+  "--keep-fast",
+  "0",
+  "--full-prob",
+  "0",
+  "--fast-sims",
+  "128",
+  "--fast-candidates",
+  "8",
+  "--enemy-tokens",
+  "--enemy-map-bias",
+  "--enemy-gate-key",
+  "--consequences",
+  "--run-log-loopcount",
+  "--map-tokens",
+  "48",
+  "--intent-emb",
+  "--select-many-bits",
+  "--net",
+  "0.44M"
+ ],
+ "counters": {
+  "ascension": 0,
+  "curriculum_stepped": false,
+  "lr_anneal": [
+   2000000000,
+   1,
+   1.0
+  ],
+  "nonfinite_skips": 0,
+  "runs_done": 3,
+  "seeds_used": 3,
+  "step": 12,
+  "trained": 192,
+  "wall": 337.4376404285431
+ },
+ "cwd_layout": "mod -> Release az_bench_native dir; run -> out dir",
+ "env": {
+  "CUDA_VISIBLE_DEVICES": "",
+  "MKL_NUM_THREADS": "1",
+  "OMP_NUM_THREADS": "1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "PYTHONHASHSEED": "0"
+ },
+ "expect": {
+  "ckpt": {
+   "args_keys": [
+    "act_buckets",
+    "act_pack_step",
+    "ascension",
+    "attn_row_bounds",
+    "aux_fights",
+    "batch",
+    "c_scale",
+    "c_visit",
+    "chance_on_reveal",
+    "check_enemy_gate",
+    "ckpt_minutes",
+    "compact_samples",
+    "compile",
+    "compress_targets",
+    "consequences",
+    "copy_stream",
+    "cross_combat",
+    "curriculum",
+    "curriculum_runs",
+    "curriculum_winrate",
+    "death_log",
+    "device",
+    "early_finish",
+    "enemy_gate_key",
+    "enemy_lr_scale",
+    "enemy_map_bias",
+    "enemy_tokens",
+    "enemy_train_kernel",
+    "eval_cache",
+    "eval_cache_cap",
+    "eval_cache_gen",
+    "explore_amber",
+    "explore_c",
+    "explore_clean_keys",
+    "explore_deck_only",
+    "explore_gap_search",
+    "explore_per_offer",
+    "explore_resume",
+    "explore_temp",
+    "fast_candidates",
+    "fast_sims",
+    "fight_dump",
+    "fight_dump_copies",
+    "fight_log",
+    "fight_roots",
+    "force_keys",
+    "force_potions",
+    "force_rewards",
+    "full_candidates",
+    "full_prob",
+    "full_sims",
+    "fused_layer",
+    "fused_net",
+    "games",
+    "gpu_timing",
+    "heart_arms",
+    "heart_log",
+    "heart_reps",
+    "hours",
+    "hp_ema_search",
+    "hp_weight_combat",
+    "hp_weight_ooc",
+    "init_counters",
+    "init_net",
+    "intent_emb",
+    "keep_fast",
+    "keep_full",
+    "keyless_hp",
+    "kickstart_mix",
+    "lazy_leaf_state",
+    "leaf_rollout_lambda",
+    "lr",
+    "lr_anneal_final",
+    "lr_anneal_start",
+    "lr_anneal_steps",
+    "malloc_trim",
+    "map_tokens",
+    "max_backup",
+    "max_fight_moves",
+    "max_pending",
+    "max_runs",
+    "max_targets",
+    "merge_cards",
+    "min_replay",
+    "module_dir",
+    "net",
+    "no_fast_noise",
+    "nonfinite_abort_after",
+    "nonfinite_skip",
+    "ooc_canon",
+    "out_dir",
+    "pack_step",
+    "pack_threads",
+    "packed_h2d",
+    "packed_heads",
+    "parallel_nodes",
+    "pick_target",
+    "pin_inference",
+    "policy_frac",
+    "probe_copy",
+    "probe_log",
+    "probe_states",
+    "q_rescale",
+    "replay_actions_per_sample",
+    "replay_dict_tokens",
+    "replay_hp_bytes",
+    "replay_hp_runs",
+    "replay_load",
+    "replay_ratio",
+    "replay_save",
+    "replay_soft_bytes",
+    "replay_tokens_per_sample",
+    "report",
+    "resume",
+    "rng_fix",
+    "root_target",
+    "row_buckets",
+    "run_log_loopcount",
+    "savescum",
+    "seed",
+    "seed_base",
+    "select_many_bits",
+    "sim_help",
+    "stall_log",
+    "sync_steps",
+    "teacher_ckpt",
+    "teacher_net",
+    "test_max_hp",
+    "tok_buckets",
+    "train_batch",
+    "train_packed",
+    "utility",
+    "value_ema_halflife",
+    "value_ema_moves",
+    "value_ema_search",
+    "w_aux",
+    "w_hp",
+    "w_hp_floor",
+    "w_outcome",
+    "w_policy",
+    "w_soft_policy",
+    "warmup_steps",
+    "weight_decay",
+    "weight_ema",
+    "widening_alpha",
+    "widening_c",
+    "window",
+    "workers"
+   ],
+   "counters": {
+    "ascension": 0,
+    "curriculum_stepped": false,
+    "lr_anneal": [
+     2000000000,
+     1,
+     1.0
+    ],
+    "nonfinite_skips": 0,
+    "runs_done": 3,
+    "seeds_used": 3,
+    "step": 12,
+    "trained": 192
+   },
+   "explore_state": {
+    "bytes": 1618,
+    "decoded_sha256": "27dfc4a2071750b79c47e70e0fae310bcaae94a2391f272e61e4106402803013"
+   },
+   "net": {
+    "a_none": [
+     [
+      2,
+      64
+     ],
+     "torch.float32"
+    ],
+    "a_type.weight": [
+     [
+      16,
+      64
+     ],
+     "torch.float32"
+    ],
+    "aux_fight.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "aux_fight.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "aux_fight.2.bias": [
+     [
+      10
+     ],
+     "torch.float32"
+    ],
+    "aux_fight.2.weight": [
+     [
+      10,
+      64
+     ],
+     "torch.float32"
+    ],
+    "enemy_bias": [
+     [
+      6,
+      2,
+      7,
+      7
+     ],
+     "torch.float32"
+    ],
+    "enemy_gate": [
+     [
+      7
+     ],
+     "torch.float32"
+    ],
+    "hp.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "hp.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "hp.2.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "hp.2.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "hp_floor.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "hp_floor.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "hp_floor.2.bias": [
+     [
+      56
+     ],
+     "torch.float32"
+    ],
+    "hp_floor.2.weight": [
+     [
+      56,
+      64
+     ],
+     "torch.float32"
+    ],
+    "ids.weight": [
+     [
+      1024,
+      64
+     ],
+     "torch.float32"
+    ],
+    "in_norm.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "in_norm.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "intent_emb.weight": [
+     [
+      1024,
+      64
+     ],
+     "torch.float32"
+    ],
+    "out_norm.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "out_norm.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "outcome.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "outcome.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "outcome.2.bias": [
+     [
+      57
+     ],
+     "torch.float32"
+    ],
+    "outcome.2.weight": [
+     [
+      57,
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol.2.bias": [
+     [
+      1
+     ],
+     "torch.float32"
+    ],
+    "pol.2.weight": [
+     [
+      1,
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol_soft.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol_soft.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "pol_soft.2.bias": [
+     [
+      1
+     ],
+     "torch.float32"
+    ],
+    "pol_soft.2.weight": [
+     [
+      1,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.card.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.card.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.map.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.map.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.monster.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.monster.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.option.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.option.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.player.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.player.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.potion.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.potion.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.relic.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.relic.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.run.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.run.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.status.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "proj.status.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "summary_mlp.0.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "summary_mlp.0.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "summary_mlp.2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "summary_mlp.2.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.0.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.1.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.2.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.3.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.4.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.linear1.bias": [
+     [
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.linear1.weight": [
+     [
+      256,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.linear2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.linear2.weight": [
+     [
+      64,
+      256
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.norm1.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.norm1.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.norm2.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.norm2.weight": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.self_attn.in_proj_bias": [
+     [
+      192
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.self_attn.in_proj_weight": [
+     [
+      192,
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.self_attn.out_proj.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "trunk.layers.5.self_attn.out_proj.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "type_emb.weight": [
+     [
+      9,
+      64
+     ],
+     "torch.float32"
+    ],
+    "w_c.bias": [
+     [
+      64
+     ],
+     "torch.float32"
+    ],
+    "w_c.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "w_f.weight": [
+     [
+      64,
+      8
+     ],
+     "torch.float32"
+    ],
+    "w_mask.weight": [
+     [
+      64,
+      10
+     ],
+     "torch.float32"
+    ],
+    "w_s.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ],
+    "w_t.weight": [
+     [
+      64,
+      64
+     ],
+     "torch.float32"
+    ]
+   },
+   "net_sha256": "b1d46b017f8347cad66d751b830f63eb22d3639e317616d6574d05b1eec2bf21",
+   "net_size": [
+    64,
+    6
+   ],
+   "opt_groups": [
+    {
+     "n": 127,
+     "weight_decay": 0.0001
+    },
+    {
+     "n": 4,
+     "weight_decay": 0.0001
+    },
+    {
+     "lr_scale": 0.1,
+     "n": 2,
+     "weight_decay": 0.0
+    },
+    {
+     "n": 1,
+     "weight_decay": 0.0001
+    },
+    {
+     "n": 1,
+     "weight_decay": 0.0001
+    }
+   ],
+   "opt_sha256": "51473ead716689433492d2c3d38543ec61014f641cc46abdf39d29b358d47cb1",
+   "opt_state_entries": 135,
+   "opt_state_keys": [
+    "exp_avg",
+    "exp_avg_sq",
+    "step"
+   ],
+   "top_keys": [
+    "args",
+    "counters",
+    "explore_state",
+    "net",
+    "net_size",
+    "opt"
+   ]
+  },
+  "fights": {
+   "ascension": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "copies": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "count": 4,
+   "floors": [
+    1,
+    4,
+    5,
+    1
+   ],
+   "hp": [
+    80,
+    11,
+    17,
+    80
+   ]
+  },
+  "forward": {
+   "sha256": "9e09c8ba8ca5cdac96e3909841363a53291597f4d060c4ddd2a857f514ca5062",
+   "sums": [
+    -2549952.25,
+    -131.31703186035156,
+    -349.5450744628906,
+    -76.47871398925781
+   ]
+  },
+  "replay": {
+   "added": 120,
+   "arrays_sha256": "32b74e4de3ae52452f96d800ee08fc6dcfefd616c5b4b9d7cf4e3aadd508ee1e",
+   "layout_sha256": "10506e3b925eca4abf2e83f97481e9bc9a63a8d85def4615a2cca46132bf05bd",
+   "sample_batch_sha256": "59c856a3fa50594f545ee0f59682a9da925800acd5d4d13f11e8032ff97ffbd3",
+   "samples": 71,
+   "scalars": {
+    "a_head": 490,
+    "added": 120,
+    "i_head": 2471,
+    "q_head": 4477,
+    "r_head": 3,
+    "s_head": 120,
+    "s_tail": 49,
+    "t_head": 0
+   },
+   "stats": {
+    "combat": 64,
+    "floor_max": 4,
+    "floor_sum": 137,
+    "has_policy": 16,
+    "outcome_sum": 284
+   }
+  },
+  "train": {
+   "batch": 16,
+   "losses": [
+    23.182641983032227,
+    21.007102966308594,
+    21.862150192260742
+   ],
+   "net_sha256": "751ecb59ed4fa30f7ceb530c78046d6a096062ee5d44a61da63bf57a5ddbeb77",
+   "opt_sha256": "191434fd312016be6dd7221f3f05b0b52f33489391829c25dbc732c339c55d6b",
+   "steps": 3
+  }
+ },
+ "files": {
+  "ckpt.pt": {
+   "bytes": 6672045,
+   "sha256": "79140d9c0762b8944ec0cd21233288f8d42257d948d8357a2259e7e50ee4ecfc"
+  },
+  "fights.states": {
+   "bytes": 35297,
+   "sha256": "8e0305f2290681efb75c7d1f078d917b67f4b5e140195e7a85a8d045f6a16a58"
+  },
+  "fights_index.jsonl": {
+   "bytes": 332,
+   "sha256": "707fcbe1be0f970d4ba5b27ec5a0113b34acf593989f3973f9fc7d8d63096ed0"
+  },
+  "replay/a_f.npy": {
+   "bytes": 32896,
+   "sha256": "054c5891d4a71cddd938a6c9d0972b81f0f55ba9d72167b0d90b4c91cec1b244"
+  },
+  "replay/a_src.npy": {
+   "bytes": 4224,
+   "sha256": "21fc48abbae3d9cdb234858991d7db976e229ad44782542f3f8cea7414624c35"
+  },
+  "replay/a_tgt.npy": {
+   "bytes": 4224,
+   "sha256": "0418d224d5b21ec5736480cc45e54198ccd41b7981c42d2ebad3afe7dc98da93"
+  },
+  "replay/a_type.npy": {
+   "bytes": 4224,
+   "sha256": "4bd300221a64c7e45b586cc86c9557f6e8427302791983ed8bc27f93e2f19754"
+  },
+  "replay/act_start.npy": {
+   "bytes": 2176,
+   "sha256": "2c36f737a7c4095d0aacb5aaa08ef0f57df76d981ac56a19f56ef684c5662490"
+  },
+  "replay/hp_ref.npy": {
+   "bytes": 2176,
+   "sha256": "dadcc3bcd743a593f374af43ecb8bbee585d0dfb27c721414de25f268008cde0"
+  },
+  "replay/hpr.npy": {
+   "bytes": 3712,
+   "sha256": "c0ad2b8d985578cf27f55780d35f78bb701ef6f80a3c3a6975cd0e7b945c7b58"
+  },
+  "replay/hq_len.npy": {
+   "bytes": 640,
+   "sha256": "c5b2c5ce885ac091ad1ffba7e50cd7061db8f1e901a3b56506b0cedcf35f7d6b"
+  },
+  "replay/hq_lo.npy": {
+   "bytes": 384,
+   "sha256": "de550302f7cce5a48545db077947d2c36578d4b39aec9355fe18d09595967c9c"
+  },
+  "replay/idx_start.npy": {
+   "bytes": 2176,
+   "sha256": "df4b9f6b3160c6ac8c6050a48b1f1b29b508845a5ef06be67b2084d9fda3e17f"
+  },
+  "replay/meta.aux_mask.npy": {
+   "bytes": 384,
+   "sha256": "763e50405f8bd6bbdc4adf7e9917171942bc0417e7be53565ee26f9196af30fc"
+  },
+  "replay/meta.aux_target.npy": {
+   "bytes": 2688,
+   "sha256": "abbcc41b33586c25431c81a5ec9e08ef5a833a2447220fae4ea4fe8c81091df0"
+  },
+  "replay/meta.combat.npy": {
+   "bytes": 384,
+   "sha256": "e8c71e54ea9e7a48cba50130ea622b9921a0081182d057592d111889a140997e"
+  },
+  "replay/meta.floor.npy": {
+   "bytes": 640,
+   "sha256": "f1374604ec2f12f612e4bf67c2efbb4fbb20970a2ead62a06a8069289ff4313b"
+  },
+  "replay/meta.has_policy.npy": {
+   "bytes": 384,
+   "sha256": "a7eb9b6e3332b6678f94315f681dfba66f158cef919fd5d5d5201722548b2e95"
+  },
+  "replay/meta.hp_end.npy": {
+   "bytes": 640,
+   "sha256": "a32eb4dac55a7b6093894cb6f1099e7297607f178ed3d8569652116bb662e8ba"
+  },
+  "replay/meta.hp_floor_target.npy": {
+   "bytes": 14464,
+   "sha256": "ab5f5ea27b72ad70ace5c454035765e502d60b966372fe486eed89dae5c90a0c"
+  },
+  "replay/meta.max_hp.npy": {
+   "bytes": 640,
+   "sha256": "ac923ad1c0a61f631731599b8bf18250d447e8d2cdcf7dde1adca85af1455cf2"
+  },
+  "replay/meta.outcome.npy": {
+   "bytes": 640,
+   "sha256": "12ad0a206710a78e6a51e8df0fc9583b7ab1d95e3948fbf7c80565568d846b1d"
+  },
+  "replay/meta.search_value.npy": {
+   "bytes": 1152,
+   "sha256": "b240be05de042e916f146b7fc9b4514d66302f78b2cafbffc13f5c0856b36c16"
+  },
+  "replay/nact.npy": {
+   "bytes": 1152,
+   "sha256": "4ba42d3951f35bd8e0a2848392470c674ed8c0682ff9234c7f047180f14f2c4e"
+  },
+  "replay/ntok.npy": {
+   "bytes": 1152,
+   "sha256": "fe2f578f4f5617d8292310f6fd4f60b2e908dcf90910aab5fa6b04e9b87153ba"
+  },
+  "replay/policy.npy": {
+   "bytes": 8320,
+   "sha256": "a02f503d04e6ec005623ea302a365aa7356795d408acfbbe774d468de090f32a"
+  },
+  "replay/sq.npy": {
+   "bytes": 41088,
+   "sha256": "ec73bfa2e627b601a54ac1bd4229129e28057985ed1f008f0b4d75fe9910c01a"
+  },
+  "replay/sq_len.npy": {
+   "bytes": 384,
+   "sha256": "55e14f64ec5a628bba0487af93f5aeaa40ad9b8c561a89bb899059916458b229"
+  },
+  "replay/sq_lo.npy": {
+   "bytes": 384,
+   "sha256": "9f20b4dfcf5ced13ed1e1059d37937427c4436ead5b9af311fecb6c8e1451355"
+  },
+  "replay/sq_start.npy": {
+   "bytes": 2176,
+   "sha256": "7e713eaa0df79ed4db7d8e6bd01ce819152c4248d082c9567c478a89d01ca181"
+  },
+  "replay/state.json": {
+   "bytes": 1266,
+   "sha256": "a693b0723fd4e5ae9de4cc8c482e362b9d1bf37226080153078a06d5a85d12b3"
+  },
+  "replay/store.f.npy": {
+   "bytes": 98432,
+   "sha256": "4be3981c30e355eeeec662ca09f8c8cd71d79c1207a29d172f9a8f7586217c5c"
+  },
+  "replay/store.ids.npy": {
+   "bytes": 6272,
+   "sha256": "b3e6ef6a26a5b0b217588e9a807a7ceddd3dd41f4d500563c4f68de221ddfe56"
+  },
+  "replay/store.refs.npy": {
+   "bytes": 3200,
+   "sha256": "c7ef9c3ec3dbdd8ed474941be20987d1ffabdd3c7227b0965c41e8744e93ad27"
+  },
+  "replay/store.tok_type.npy": {
+   "bytes": 896,
+   "sha256": "f59ca3e57c78f5a06bff572333c859fdcf46d86aefc117888395ec4c752fc7cb"
+  },
+  "replay/tok_idx.npy": {
+   "bytes": 49280,
+   "sha256": "f8bbd52ff6f89d4b961eae442f6a55bc03e83d7acc51b3ceb082f1ba72215df8"
+  },
+  "replay/tok_start.npy": {
+   "bytes": 2176,
+   "sha256": "32681f23e9acf6c9dc985c6ea96d92ffb271b2b79bbf5940180bd67323888833"
+  },
+  "status.json": {
+   "bytes": 5760,
+   "sha256": "d7d5d492c123267b1ab3186caf14f72f993ecf57a69fcdd28896a93bc76d413a"
+  }
+ },
+ "format": "amber_compat_v1",
+ "net": "0.44M",
+ "producer": {
+  "commit": "b28a23550a38360298021f2c7a85f89533e9cef6",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "machine": "x86_64",
+  "numpy": "2.5.5",
+  "python": "3.13.18",
+  "tool": "tools/agent/make_compat_fixture.py",
+  "torch": "2.15.0+cu132"
+ },
+ "seeds": {
+  "runs": 3,
+  "seed_base": 171000900
+ },
+ "total_bytes": 7008460
+}
