@@ -111,8 +111,6 @@ namespace sts::search {
         std::int64_t gumbelRoots = 0;
         // Roots whose root prior came from the native combat net (STS_SILVER_COMBATNET_PRIOR).
         std::int64_t combatNetPriors = 0;
-        // Non-root nodes scored by the native combat net tree prior (STS_SILVER_COMBATNET_TREE_MIN_VISITS).
-        std::int64_t combatNetTreePriors = 0;
         // Tree reuse between the combat's searches (the first search of a combat counts in none): reroots that kept
         // the retained graph (and the visits they inherited), fresh roots whose state was not in the graph, and
         // fresh roots forced by the node reuse cap (compaction stayed at or above it; the visits they discarded).
@@ -240,12 +238,8 @@ namespace sts::search {
     // STS_SILVER_FINAL_FIGHT_LEAF for the current thread's combats (it still
     // applies only to fights whose victory ends the run). Unset elsewhere.
     extern thread_local std::optional<bool> g_nativeSilverFinalFightLeafOverride;
-    // Research-only (potionpriceprobe leaf arms): when set, replaces
-    // STS_SILVER_CONCAVE_HP_LEAF (SilverEvalWeights::concaveHpK; 0 = off) for the
-    // current thread's searches. Unset elsewhere.
-    extern thread_local std::optional<double> g_nativeSilverConcaveHpLeafOverride;
-    // Research-only (§479 rollout arms): when set, replaces the env rollout options
-    // (SilverSearcher::envRolloutConfig) for the current thread's searches. Unset elsewhere.
+    // Research-only (§479 rollout arms, ctmsilvergen, imagined OOC fights): when set, replaces the production
+    // rollout options (SilverSearcher::envRolloutConfig) for the current thread's searches. Unset elsewhere.
     extern thread_local std::optional<SilverSearcher::RolloutConfig> g_nativeSilverRolloutOverride;
     // Research-only (maxbackup armset): when set, replaces STS_SILVER_MAX_BACKUP
     // (SilverSearcher::maxBackupMinVisits; 0 = off) for the current thread's searches. Unset elsewhere.
@@ -296,9 +290,6 @@ namespace sts::search {
         std::int64_t simulations;
         bool skipped;
         const Action &chosen;   // expressed against `live`
-        // The label search of this root (g_nativeSilverLabelSearch), or nullptr.
-        const SilverSearcher *label = nullptr;
-        std::int64_t labelInheritedVisits = 0;
         // The root edges as the reroot left them, before this root's search (action bits, visits, mean
         // value; -1 visits-free edges carry no value). Filled only while an observer is set (research).
         struct PreEdge { std::uint64_t bits; std::int64_t visits; double q; };
@@ -306,12 +297,7 @@ namespace sts::search {
         // Research only (g_nativeSilverBudgetLadder): one fresh Gumbel root search of this root per ladder budget,
         // after the played search; `edge` indexes the played searcher's root edges (-1 = no match). `mainCpu` is the
         // played search's thread CPU seconds. Empty when the ladder is off or the root was not searched.
-        // `arm` indexes g_nativeSilverRolloutLadder (-1 = a g_nativeSilverBudgetLadder pick); `priorCalls` and
-        // `playoutActions` are the shadow search's rolloutPrior evaluations and playout actions.
-        // `dominance`: a g_nativeSilverDominanceLadder pick (order dominance on); `domStats` its pruning counts.
-        struct LadderPick { std::int64_t budget; int edge; std::int64_t sims; double cpu; int arm = -1;
-                            std::int64_t priorCalls = 0; std::int64_t playoutActions = 0; bool dominance = false;
-                            SilverSearcher::OrderDominanceStats domStats{}; int slot = 0; unsigned rules = 0; };
+        struct LadderPick { std::int64_t budget; int edge; std::int64_t sims; double cpu; };
         const std::vector<LadderPick> *ladder = nullptr;
         double mainCpu = -1;
         // Research only (g_nativeSilverExtraLabels): states other than the root, each labelled by a fresh Gumbel
@@ -336,37 +322,12 @@ namespace sts::search {
     };
     extern thread_local std::function<void(const NativeSilverRootView &)> g_nativeSilverRootObserver;
     extern thread_local SilverLeafSamples *g_nativeSilverLeafSamples;
-    // Research-only (silverazgen STS_AZGEN_LABEL_SEARCH): when set, every root whose search uses a leaf
-    // head is searched again by a label searcher configured as that search without the head (its own
-    // retained graph, rerooted along the played path, the same flat budget); the root view carries it.
-    // The played action still comes from the head's search. Requires a flat budget. Default off.
-    extern thread_local bool g_nativeSilverLabelSearch;
     // Research-only (silverazgen STS_AZGEN_BUDGET_LADDER, learned budget per decision): when non-empty, every searched
     // multi-edge root of a whole-run Gumbel fight (STS_SILVER_GUMBEL_ROOT) is searched again once per budget here,
     // each time by a fresh searcher configured as the played one (no leaf samples, no outcome capture) with its own
     // Gumbel seed; the root view carries the picks. The played search, its tree and every RNG it reads are unchanged,
     // so play is bit-identical with the ladder on or off. Default empty (off).
     extern thread_local std::vector<std::int64_t> g_nativeSilverBudgetLadder;
-    // Research-only (silverazgen STS_AZGEN_DOMINANCE_LADDER, #1057): like g_nativeSilverBudgetLadder, one fresh Gumbel
-    // root search per entry with SilverSearcher::orderDominance on. Each entry {budget, slot} uses the Gumbel seed of
-    // budget-ladder slot `slot` (1-based), so it is paired with that budget-ladder pick of an earlier run of the same
-    // seeds (same root, same Gumbel draws; only the pruning differs). Play is bit-identical. Default empty (off).
-    // `rules`: SilverSearcher::orderDominance of the shadow (SilverDominance.h DOM_* mask; 1 = the round-1 order test).
-    struct NativeSilverDominanceArm { std::int64_t budget = 0; int slot = 1; unsigned rules = 1; };
-    extern thread_local std::vector<NativeSilverDominanceArm> g_nativeSilverDominanceLadder;
-    // Research-only (silverazgen STS_AZGEN_ROLLOUT_LADDER, cheap rollouts 2026-11-13): when non-empty, every searched
-    // multi-edge root of a whole-run Gumbel fight whose played search uses prior playouts (boss rooms, Act 4) is
-    // searched again once per arm by a fresh searcher configured as the played one except for its playout policy
-    // (NativeSilverRolloutArm), with its own Gumbel seed; the picks join the root view's ladder (LadderPick::arm).
-    // Play is bit-identical with the arms on or off. Default empty (off).
-    struct NativeSilverRolloutArm {
-        enum Policy { AS_PLAYED, GREEDY, TURN_TABLE, FIRST_TURNS, STUDENT, STUDENT_TURN_TABLE, STUDENT_ENCOUNTER };
-        std::string name;
-        Policy policy = AS_PLAYED;
-        int turns = 0;              // FIRST_TURNS: prior playouts in the playout's first `turns` player turns
-        std::int64_t budget = 0;
-    };
-    extern thread_local std::vector<NativeSilverRolloutArm> g_nativeSilverRolloutLadder;
     // Research-only (silverazgen STS_AZGEN_EXTRA_LABELS, next playout / tree prior data, 2026-11-16): when nodes or
     // playouts is positive, every searched multi-edge root of a whole-run Gumbel fight also yields up to `nodes`
     // interior decision nodes of the played tree (PLAYER_NORMAL, more than one edge, at least `minVisits`
@@ -382,10 +343,6 @@ namespace sts::search {
         int minVisits = 256;
     };
     extern thread_local NativeSilverExtraLabels g_nativeSilverExtraLabels;
-    // Students of the rollout ladder (research): the generalist model and per-encounter models
-    // (encounter enum value -> model; an encounter without one uses the generalist). Loaded by the caller.
-    extern const CombatValueNet *g_nativeSilverRolloutStudent;
-    extern std::map<int, const CombatValueNet *> g_nativeSilverRolloutStudentByEncounter;
     // nativeSilverPolicyPrior with an explicit model (same features and normalization).
     std::vector<double> nativeSilverPolicyPriorWith(const CombatValueNet &net, const BattleContext &state,
                                                     const std::vector<SilverSearcher::Edge> &edges);

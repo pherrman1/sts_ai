@@ -60,10 +60,6 @@ add_test(NAME silver_stalemate_flags_log
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/silver_stalemate_flags_log.sh $<TARGET_FILE:one_combat>
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 set_tests_properties(silver_stalemate_flags_log PROPERTIES LABELS "core")
-add_test(NAME silver_risk_veto_flag_log
-    COMMAND bash ${CMAKE_SOURCE_DIR}/tests/silver_risk_veto_flag_log.sh $<TARGET_FILE:one_combat>
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-set_tests_properties(silver_risk_veto_flag_log PROPERTIES LABELS "core")
 add_test(NAME heart_leaf_features COMMAND heart_leaf_test)
 add_test(NAME screen_leaf_continuations
     COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh $<TARGET_FILE:screen_leaf_continuations_test>)

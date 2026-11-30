@@ -190,7 +190,6 @@ void search::SilverSearcher::resetForSearch() {
     decisionStatesUsed = 0;
     stateToNodeUsed = 0;
     std::memset(static_cast<void *>(stateToNode.data()), 0, stateToNode.size() * sizeof(DedupSlot));
-    riskOutcomes.reset();
     gumbelChoice = -1;
     ++pruneEpochNow;
     root = allocNode();
@@ -288,7 +287,6 @@ void search::SilverSearcher::rerootAt(Node *newRoot, bool compact) {
     }
     root = newRoot;
     ++pruneEpochNow;        // order dominance: flags were tested against parents that may now be gone
-    riskOutcomes.reset();   // its edges are indexed like the old root's
     *rootState = *newRoot->state;
     retainPublicDamageBeliefs(*rootState);
     retainPublicDamageBeliefs(*root->state);
@@ -308,7 +306,6 @@ search::SilverSearcher::Node *search::SilverSearcher::allocNode() {
         n->randomnessBase = 0;
         n->stochasticAction = Action{};
         n->prior.clear();
-        n->priorNet = false;
         n->leafQ.clear();
         n->leafQOffset = 0;
         n->backedValue = 0;
@@ -441,7 +438,6 @@ void search::SilverSearcher::recordEndpoint(const BattleContext &end, int treeDe
         ++profile->rolloutActions[rolloutDepth];
     }
     if (outcomes) outcomes->record(currentRootEdge, end);
-    if (riskVeto.delta > 0) riskOutcomes.record(currentRootEdge, end);
 }
 
 void search::SilverSearcher::search(std::int64_t simulations) {
@@ -606,13 +602,6 @@ search::SilverTreeProfile::Stop search::SilverSearcher::stepImpl() {
                 den += e.visitCount;
             }
             cur->leafQOffset = den > 0 ? num / den : 0.0;
-        }
-        if (nodePriorNet && cur != root && !cur->priorNet && cur->edges.size() >= 2
-                && cur->simulationCount >= treePriorNetMinVisits) {
-            cur->prior = nodePriorNet(*cur->state, cur->edges);
-            cur->priorNet = true;
-            if (cur->prior.size() != cur->edges.size())
-                throw std::runtime_error("SilverSearcher: tree prior net size differs from the node's edges");
         }
         if ((orderDominance | dominanceObserve) && cur->pruneEpoch != pruneEpochNow
                 && cur->simulationCount >= dominanceMinVisits)
@@ -891,30 +880,6 @@ double search::SilverSearcher::selectionValue(const Node &node) const {
     if (maxBackupMinVisits > 0 && node.hasBackedValue && node.simulationCount >= maxBackupMinVisits)
         return node.backedValue;
     return node.evaluationSum / node.simulationCount;
-}
-
-search::SilverSearcher::RiskVeto search::SilverSearcher::envRiskVeto() {
-    static const RiskVeto value = [] {
-        RiskVeto v;
-        const char *raw = std::getenv("STS_SILVER_RISK_VETO");
-        if (!raw || !*raw) return v;
-        // Strict: "delta" or "delta,share", delta in [0, 1] (0 = off), share in [0, 1].
-        const std::string text(raw);
-        const auto comma = text.find(',');
-        const auto number = [&](const std::string &part, double &out) {
-            char *end = nullptr;
-            out = std::strtod(part.c_str(), &end);
-            return !part.empty() && end == part.c_str() + part.size() && std::isfinite(out) && out >= 0 && out <= 1;
-        };
-        double delta = 0, share = v.minShare;
-        const bool ok = number(text.substr(0, comma), delta)
-            && (comma == std::string::npos || number(text.substr(comma + 1), share));
-        if (!ok) throw std::runtime_error("STS_SILVER_RISK_VETO must be delta or delta,share with both in [0, 1]");
-        v.delta = delta;
-        v.minShare = share;
-        return v;
-    }();
-    return value;
 }
 
 int search::SilverSearcher::envMaxBackupMinVisits() {
@@ -1340,10 +1305,6 @@ search::SilverSearcher::Edge *search::SilverSearcher::selectChanceOutcome(Node &
 const search::SilverSearcher::RolloutConfig &search::SilverSearcher::envRolloutConfig() {
     static const RolloutConfig config = [] {
         RolloutConfig c;
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_UNIFORM"); raw && *raw)
-            c.uniform = std::clamp(std::atoi(raw), 0, 64);
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUTS_PER_LEAF"); raw && *raw)
-            c.perLeaf = std::clamp(std::atoi(raw), 1, 64);
         // ADR-0040: the gen-6-fitted card-play table is the default; "0" restores the hand-written
         // priority list, any other value is a table file path.
         c.cardTable = kSilverRolloutCardTableG6;
@@ -1355,14 +1316,6 @@ const search::SilverSearcher::RolloutConfig &search::SilverSearcher::envRolloutC
         // #544/#579: "0" restores uncapped playouts.
         if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_ACTION_CAP"); raw && *raw)
             c.actionCap = std::max(0, std::atoi(raw));
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_PRIOR"); raw && *raw)
-            c.prior = std::string(raw) == "1";
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_BLOCK_FIRST"); raw && *raw)
-            c.blockRule.blockFirstMargin = std::atoi(raw);
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_BLOCK_OFFSET"); raw && *raw)
-            c.blockRule.blockOffset = std::atoi(raw);
-        if (const char *raw = std::getenv("STS_SILVER_ROLLOUT_BLOCK_LETHAL"); raw && *raw)
-            c.blockRule.blockLethalCheck = std::string(raw) != "0";
         return c;
     }();
     return config;
@@ -1684,39 +1637,6 @@ void search::SilverSearcher::enumeratePotionActions(Node &node, const BattleCont
     }
 }
 
-std::array<double, search::kSilverPotionTypeCount> search::parseSilverPotionWeights(const std::string &spec, double fallback) {
-    std::array<double, kSilverPotionTypeCount> weights{};
-    std::array<bool, kSilverPotionTypeCount> set{};
-    double defaultWeight = fallback;
-    std::size_t pos = 0;
-    while (pos <= spec.size()) {
-        const std::size_t comma = std::min(spec.find(',', pos), spec.size());
-        const std::string item = spec.substr(pos, comma - pos);
-        pos = comma + 1;
-        if (item.empty()) continue;
-        const std::size_t eq = item.find('=');
-        if (eq == std::string::npos) throw std::runtime_error("STS_SILVER_POTION_WEIGHTS: expected NAME=weight, got " + item);
-        const std::string name = item.substr(0, eq);
-        const std::string number = item.substr(eq + 1);
-        char *end = nullptr;
-        const double w = std::strtod(number.c_str(), &end);
-        if (number.empty() || *end != '\0' || !std::isfinite(w))
-            throw std::runtime_error("STS_SILVER_POTION_WEIGHTS: bad weight in " + item);
-        if (name == "*") { defaultWeight = w; continue; }
-        int id = -1;
-        for (int i = static_cast<int>(Potion::AMBROSIA); i < kSilverPotionTypeCount; ++i) {
-            if (name == potionEnumNames[i]) { id = i; break; }
-        }
-        if (id < 0) throw std::runtime_error("STS_SILVER_POTION_WEIGHTS: unknown potion " + name);
-        weights[id] = w;
-        set[id] = true;
-    }
-    for (int i = 0; i < kSilverPotionTypeCount; ++i) {
-        if (!set[i]) weights[i] = defaultWeight;
-    }
-    return weights;
-}
-
 double search::SilverSearcher::winNowValue(BattleContext &bc) const {
     const Outcome outcome = bc.outcome;
     bc.outcome = Outcome::PLAYER_VICTORY;
@@ -1900,7 +1820,6 @@ double search::SilverSearcher::evaluateEndState(const BattleContext &bc) const {
 
 namespace {
 
-
     template <typename Pile>
     int findCard(const Pile &pile, int count, const CardInstance &card) {
         for (int i = 0; i < count; ++i) {
@@ -2047,7 +1966,6 @@ search::Action search::SilverSearcher::bestAction() const {
         throw std::runtime_error("SilverSearcher::bestAction() called with no available actions");
     }
     if (gumbelChoice >= 0 && gumbelChoice < static_cast<int>(root->edges.size())) {
-        lastRiskVeto = -1;
         return root->edges[gumbelChoice].action;
     }
     int bestEdgeIdx = 0;
@@ -2056,33 +1974,6 @@ search::Action search::SilverSearcher::bestAction() const {
         if (root->edges[i].visitCount > maxVisits) {
             maxVisits = root->edges[i].visitCount;
             bestEdgeIdx = i;
-        }
-    }
-    lastRiskVeto = -1;
-    if (riskVeto.delta > 0) {
-        const auto &edges = riskOutcomes.edges;
-        const auto layer = [&](int i) -> const SilverOutcomeCapture::Layer * {
-            if (i >= static_cast<int>(edges.size()) || edges[i].count < std::max<std::int64_t>(1, riskVeto.minSamples))
-                return nullptr;
-            return &edges[i];
-        };
-        const auto deathRate = [](const SilverOutcomeCapture::Layer &l) {
-            return static_cast<double>(l.deaths) / static_cast<double>(l.count);
-        };
-        if (const auto *best = layer(bestEdgeIdx)) {
-            const double bestDeath = deathRate(*best);
-            int pick = -1;
-            for (int i = 0; i < static_cast<int>(root->edges.size()); ++i) {
-                if (i == bestEdgeIdx) continue;
-                const auto *l = layer(i);
-                if (!l || root->edges[i].visitCount < riskVeto.minShare * maxVisits) continue;
-                if (bestDeath - deathRate(*l) < riskVeto.delta) continue;
-                if (pick < 0 || root->edges[i].visitCount > root->edges[pick].visitCount) pick = i;
-            }
-            if (pick >= 0) {
-                lastRiskVeto = pick;
-                bestEdgeIdx = pick;
-            }
         }
     }
     return root->edges[bestEdgeIdx].action;

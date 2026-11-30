@@ -392,8 +392,6 @@ int main(int argc, const char* argv[]) {
         return testSilverVictoryTurnPenalty();
     } else if (command == "silver_loss_ceiling") {
         return testSilverLossCeiling();
-    } else if (command == "silver_risk_veto") {
-        return testSilverRiskVeto();
     } else if (command == "silver_order_dominance") {
         return testSilverOrderDominance();
     } else if (command == "silver_gumbel_root") {

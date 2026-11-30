@@ -72,11 +72,11 @@ namespace sts::search {
         // The applied penalty is capped at half the HP left when escaping.
         double escapePenalty = 0;
         double eliteEscapePenalty = 0;
-        // Research-only (STS_SILVER_POTION_WEIGHTS): per-type held-potion weights
+        // Research-only (§513 per-type potion weights; no environment variable sets it): per-type held-potion weights
         // replace potionCount * potionWeight. Fairy's death-save term is unchanged.
         bool potionTypeWeightsOn = false;
         std::array<double, kSilverPotionTypeCount> potionTypeWeights{};
-        // Research-only (STS_SILVER_CONCAVE_HP_LEAF=k; 0 = off): on a victory that
+        // Research-only (§537 concave-HP leaf, k; 0 = off; no environment variable sets it): on a victory that
         // does not end the run, HP h counts as u(h) = (M/k)·e^{0.75k}·(1 − e^{−k·h/M})
         // with M the root max HP (slope 1 at 75% HP), and the held-potion term is
         // scaled by sqrt(u'(h)).
@@ -143,9 +143,6 @@ namespace sts::search {
     inline constexpr std::array<double, 6> kIncenseHeartPhaseKillPp{-1.75, 1.90, -8.25, 5.71, 10.16, -7.78};
     // 1 / (0.75 pp of Heart kill per HP), V_H's slope at 40-70% HP (§721).
     inline constexpr double kDefaultIncenseHeartPhaseScale = 1.33;
-    // Parses "NAME=w,...[,*=w]" (Potion enum names) into per-type weights; unlisted
-    // types get the "*" weight, else `fallback`. Throws on unknown names or bad numbers.
-    std::array<double, kSilverPotionTypeCount> parseSilverPotionWeights(const std::string &spec, double fallback);
 
     // ADR-0036 defaults (§473 values), used by native Silver and the live advisor.
     inline constexpr double kDefaultEscapePenalty = 12;
@@ -328,7 +325,6 @@ namespace sts::search {
             int outcomesGenerated = 0;
             std::uint64_t randomnessBase = 0;
             std::vector<double> prior;        // tree prior (research), indexed like edges; empty = none
-            bool priorNet = false;            // prior came from nodePriorNet (scored at treePriorNetMinVisits)
             std::vector<double> leafQ;        // leafQNet's per-edge values (research), indexed like edges; empty = none
             double leafQOffset = 0;           // Q-init: visit-weighted mean (child value - leafQ) when leafQ was set
             double backedValue = 0;           // max-backup value (research, maxBackupMinVisits > 0)
@@ -350,11 +346,10 @@ namespace sts::search {
         SilverTreeProfile *profile = nullptr; // optional caller-owned diagnostics; default off
         SilverOutcomeCapture *outcomes = nullptr; // optional caller-owned samples; default off
 
-        // Research rollout options. uniform = k > 0: average k uniform-random playouts per leaf;
-        // perLeaf = k: average k greedy playouts per leaf; cardTable: learned play order for the
-        // greedy policy (SilverRolloutAgent::loadPlayTable). Defaults come from
-        // STS_SILVER_ROLLOUT_UNIFORM, STS_SILVER_ROLLOUTS_PER_LEAF and STS_SILVER_ROLLOUT_CARD_TABLE
-        // (all off = production rollouts).
+        // Rollout options. uniform = k > 0: average k uniform-random playouts per leaf;
+        // perLeaf = k: average k greedy playouts per leaf (both research, set only by research arms);
+        // cardTable: learned play order for the greedy policy (SilverRolloutAgent::loadPlayTable,
+        // STS_SILVER_ROLLOUT_CARD_TABLE). envRolloutConfig() reads only the production options.
         struct RolloutConfig {
             int uniform = 0;
             int perLeaf = 1;
@@ -365,7 +360,7 @@ namespace sts::search {
             // #544: every playout stops after this many actions
             // (STS_SILVER_ROLLOUT_ACTION_CAP; 0 = uncapped, the pre-#579 behavior).
             int actionCap = 1000;
-            // Research (STS_SILVER_ROLLOUT_PRIOR=1, leaf headroom pilot): every playout
+            // Prior playouts (ADR-0050 boss rooms, research arms): every playout
             // PLAYER_NORMAL step plays the rolloutPrior argmax over card plays and END_TURN
             // (no potions); card selects stay greedy. Needs rolloutPrior.
             bool prior = false;
@@ -378,8 +373,7 @@ namespace sts::search {
             // created during the turn) re-evaluates the prior on the current edges.
             int priorTurns = 0;
             bool priorTurnTable = false;
-            // Research (STS_SILVER_ROLLOUT_BLOCK_FIRST / _BLOCK_OFFSET / _BLOCK_LETHAL):
-            // SilverRolloutAgent::blockRule; the default is the production rule.
+            // SilverRolloutAgent::blockRule; the default is the production rule (research arms set others).
             SilverRolloutAgent::BlockRule blockRule;
         };
         static const RolloutConfig &envRolloutConfig();
@@ -409,12 +403,6 @@ namespace sts::search {
         // prior order instead of enumeration order.
         std::function<std::vector<double>(const BattleContext &, const std::vector<Edge> &)> nodePrior;
         int treePriorMinVisits = 1;
-        // Research (Gumbel distillation T2): a second, costlier tree prior. A non-root decision node with at least
-        // treePriorNetMinVisits simulations and two or more edges is scored once more by nodePriorNet, which replaces
-        // its prior (cached; Node::priorNet). Off while nodePriorNet is empty. Needs nodePrior for selection to read
-        // node priors (selectBestEdgeToSearch's untried-edge order).
-        std::function<std::vector<double>(const BattleContext &, const std::vector<Edge> &)> nodePriorNet;
-        int treePriorNetMinVisits = 256;
         // Research (value-net-as-leaf V2, STS_SILVER_LEAF_QNET; off while empty): per-edge values of a decision
         // node in Silver score units (the combat net's Q head). A new or unvisited child reached through edge e of
         // decision node P (directly, or as a chance outcome of e) is valued at leafQNet(P)[e] instead of a playout;
@@ -446,31 +434,13 @@ namespace sts::search {
         // simulation's path; the root still plays the most-visited edge.
         int maxBackupMinVisits = envMaxBackupMinVisits();
         static int envMaxBackupMinVisits();
-        // Research (STS_SILVER_RISK_VETO=delta[,share], default off): a risk-averse root choice.
-        // Each root edge's death rate is the share of deaths among the resolved playouts (wins
-        // plus deaths) that ended under it since the last setRoot or reroot. bestAction keeps the
-        // most-visited edge b unless another edge j has at least share * b's visits, both have at
-        // least minSamples resolved playouts, and death(b) - death(j) >= delta; then it plays the
-        // most-visited such j (ties: enumeration order). Search, selection and RNG are unchanged.
-        struct RiskVeto {
-            double delta = 0;            // 0 = off
-            double minShare = 0.25;
-            std::int64_t minSamples = 32;
-        };
-        RiskVeto riskVeto = envRiskVeto();
-        static RiskVeto envRiskVeto();
-        // Root edge the risk veto overruled the most-visited edge for at the last bestAction
-        // call, or -1 (research telemetry).
-        [[nodiscard]] int lastRiskVetoEdge() const { return lastRiskVeto; }
-        // The risk veto's playout ends per root edge since the last setRoot or reroot (empty when off).
-        [[nodiscard]] const SilverOutcomeCapture &riskOutcomeCapture() const { return riskOutcomes; }
         // Research (combat plan stage 1, default off): Gumbel AlphaZero root search (Danihelka et al.
         // 2022, "Policy improvement by planning with Gumbel"). Samples up to k root edges without
         // replacement by Gumbel-top-k over log rootPrior (uniform when rootPrior does not match the
         // root's edges), then runs sequential halving: each phase splits an equal share of
         // `simulations` over the remaining candidates (the root edge of every simulation is forced),
         // keeps the better half by g + logit + sigma(q), and ends with one candidate, which
-        // bestAction() then returns (before any risk veto). sigma(q) = (cVisit + max root edge
+        // bestAction() then returns. sigma(q) = (cVisit + max root edge
         // visits) * cScale * q01, q01 the edge's selection value min-max normalized over the visited
         // root edges (Silver's scores are not bounded). Below the root the search is unchanged.
         // `seed` fixes the Gumbel draws. A root with one edge searches nothing.
@@ -669,8 +639,6 @@ namespace sts::search {
         std::size_t stateToNodeUsed = 0;
         bool lastNodeWasCreated = false;
         int currentRootEdge = -1;   // root edge of the simulation in progress
-        SilverOutcomeCapture riskOutcomes;   // risk veto: playout ends per root edge (riskVeto.delta > 0)
-        mutable int lastRiskVeto = -1;
         int forcedRootEdge = -1;   // searchGumbelRoot: the root edge every simulation takes (-1 = free)
         int gumbelChoice = -1;     // searchGumbelRoot's pick for bestAction (-1 = most visits)
         const GumbelRoot *gumbelNonRoot = nullptr;   // searchGumbelRoot with nonRoot: its settings (else null)
@@ -726,7 +694,7 @@ namespace sts::search {
         Edge *selectChanceOutcome(Node &chance);
         double rolloutToEnd(BattleContext &state, int treeDepth);
         double playoutToEnd(BattleContext &state, int treeDepth, bool uniformPolicy);
-        // Research (STS_SILVER_ROLLOUT_UNIFORM=1): a uniformly random legal action,
+        // Research (RolloutConfig::uniform): a uniformly random legal action,
         // including potions and END_TURN, instead of SilverRolloutAgent's greedy pick.
         Action chooseUniformRolloutAction(BattleContext &bc);
         // Research (RolloutConfig::prior): the rolloutPrior argmax over card plays and END_TURN.

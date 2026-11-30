@@ -1032,22 +1032,16 @@ int testSilverEscapePenalty() {
     return 0;
 }
 
-// Research-only per-type potion weights (STS_SILVER_POTION_WEIGHTS).
+// Research-only per-type potion weights (SilverEvalWeights::potionTypeWeights, §513).
 int testSilverPotionWeights() {
     auto fail = [&](const std::string &msg) {
         std::cout << "silver_potion_weights FAIL: " << msg << '\n';
         return 1;
     };
-    const auto w = search::parseSilverPotionWeights("ATTACK_POTION=20,SWIFT_POTION=0.5,*=7", 11);
-    if (w[static_cast<int>(Potion::ATTACK_POTION)] != 20 || w[static_cast<int>(Potion::SWIFT_POTION)] != 0.5
-        || w[static_cast<int>(Potion::BLOCK_POTION)] != 7) return fail("parse with default");
-    if (search::parseSilverPotionWeights("FIRE_POTION=3", 11)[static_cast<int>(Potion::SMOKE_BOMB)] != 11)
-        return fail("fallback weight");
-    for (const char *bad : {"NOT_A_POTION=1", "FIRE_POTION", "FIRE_POTION=x", "FIRE_POTION=1x"}) {
-        bool threw = false;
-        try { search::parseSilverPotionWeights(bad, 11); } catch (const std::runtime_error &) { threw = true; }
-        if (!threw) return fail(std::string("accepted ") + bad);
-    }
+    std::array<double, search::kSilverPotionTypeCount> w{};
+    w.fill(7);
+    w[static_cast<int>(Potion::ATTACK_POTION)] = 20;
+    w[static_cast<int>(Potion::SWIFT_POTION)] = 0.5;
     GameContext gc(CharacterClass::IRONCLAD, 424242, 0);
     gc.curRoom = Room::MONSTER;
     gc.potions[0] = Potion::ATTACK_POTION;
@@ -1069,7 +1063,7 @@ int testSilverPotionWeights() {
     return 0;
 }
 
-// Research-only concave-HP victory leaf (STS_SILVER_CONCAVE_HP_LEAF).
+// Research-only concave-HP victory leaf (SilverEvalWeights::concaveHpK, §537).
 int testSilverConcaveHpLeaf() {
     auto fail = [&](const std::string &msg) {
         std::cout << "silver_concave_hp_leaf FAIL: " << msg << '\n';
@@ -1145,12 +1139,6 @@ int testSilverVictoryTurnPenalty() {
     return 0;
 }
 
-// STS_SILVER_RISK_VETO (research, default off). Part 1: on a real A20 Gremlin Nob search, recording the
-// per-edge playout ends never changes the search (same root visits as off) and off records nothing.
-// Part 2: on that root with set visits and playout counts, bestAction keeps the most-visited edge b unless
-// another edge j with at least share * b's visits and minSamples resolved playouts dies at least delta less
-// often than b; then it plays the most-visited such j. The expected pick is recomputed here for a grid of
-// settings and checked against named cases.
 // Research (STS_SILVER_GUMBEL_STOP_TRACE): SilverSearcher::gumbelBoundaryObserver. On the Nob root with k = 4 and
 // k = 8 (and back-loaded halving): an observed search repeats the unobserved one exactly (same pick, same visits
 // per root edge, same spend), the observer sees boundary 0 at spent 0 and one boundary per phase with rising spend,
@@ -1172,8 +1160,7 @@ int testSilverGumbelBoundaryObserver() {
         for (const bool backLoaded : {false, true}) {
             const auto run = [&](std::vector<Seen> *seen) {
                 auto s = std::make_unique<search::SilverSearcher>(silverSearchRoot(bc), context);
-                s->riskVeto = {};
-                const auto n = s->prepareRootActions();
+                        const auto n = s->prepareRootActions();
                 s->rootPrior.assign(n, 0.0);
                 for (std::size_t i = 0; i < n; ++i) s->rootPrior[i] = 1.0 / static_cast<double>(i + 1);
                 if (seen) {
@@ -1245,7 +1232,6 @@ int testSilverGumbelLearnedStop() {
     struct Seen { int phase; std::int64_t spent; int leader; };
     const auto run = [&](int stopAt, std::vector<Seen> *seen, std::vector<int> *asked) {
         auto s = std::make_unique<search::SilverSearcher>(silverSearchRoot(bc), context);
-        s->riskVeto = {};
         const auto n = s->prepareRootActions();
         s->rootPrior.assign(n, 0.0);
         for (std::size_t i = 0; i < n; ++i) s->rootPrior[i] = 1.0 / static_cast<double>(i + 1);
@@ -1377,7 +1363,6 @@ int testSilverOrderDominance() {
 
     const auto run = [&](bool on, std::int64_t sims) {
         auto s = std::make_unique<search::SilverSearcher>(p, search::SilverSearchContext{});
-        s->riskVeto = {};
         s->orderDominance = on;
         s->search(sims);
         return s;
@@ -1463,7 +1448,6 @@ int testSilverOrderDominance() {
 
         auto plain = run(false, 3000);
         auto observed = std::make_unique<search::SilverSearcher>(p, search::SilverSearchContext{});
-        observed->riskVeto = {};
         observed->orderDominance = 0;
         observed->dominanceObserve = search::DOM_ALL;
         observed->search(3000);
@@ -1484,7 +1468,6 @@ int testSilverOrderDominance() {
         check(rootEndFlagged, "the root's End Turn is flagged, never pruned");
 
         auto all = std::make_unique<search::SilverSearcher>(p, search::SilverSearchContext{});
-        all->riskVeto = {};
         all->orderDominance = search::DOM_ALL;
         all->search(3000);
         std::int64_t endAdjVisits = 0, endAdjEdges = 0;
@@ -1509,7 +1492,6 @@ int testSilverOrderDominance() {
         // DOM_ROOT: the Gumbel root drops its dominated End Turn (Defend, then End Turn, is better).
         const auto gumbelRun = [&](unsigned rules) {
             auto g = std::make_unique<search::SilverSearcher>(p, search::SilverSearchContext{});
-            g->riskVeto = {};
             g->orderDominance = rules;
             search::SilverSearcher::GumbelRoot gr;
             gr.k = 16;
@@ -1545,7 +1527,6 @@ int testSilverGumbelRoot() {
     constexpr std::int64_t kSims = 2000;
     const auto run = [&](std::uint64_t seed, int k, bool prior) {
         auto s = std::make_unique<search::SilverSearcher>(silverSearchRoot(bc), context);
-        s->riskVeto = {};
         const auto n = s->prepareRootActions();
         if (prior) {
             s->rootPrior.assign(n, 0.0);
@@ -1597,7 +1578,6 @@ int testSilverGumbelRoot() {
     // Tuning knobs (GumbelRoot::noise, backLoaded, nonRoot) on the prior 1 / (i + 1).
     const auto runWith = [&](std::uint64_t seed, const search::SilverSearcher::GumbelRoot &g) {
         auto s = std::make_unique<search::SilverSearcher>(silverSearchRoot(bc), context);
-        s->riskVeto = {};
         const auto n = s->prepareRootActions();
         s->rootPrior.assign(n, 0.0);
         for (std::size_t i = 0; i < n; ++i) s->rootPrior[i] = 1.0 / static_cast<double>(i + 1);
@@ -1677,117 +1657,11 @@ int testSilverGumbelRoot() {
     return 1;
 }
 
-int testSilverRiskVeto() {
-    int failures = 0;
-    const auto check = [&failures](bool ok, const std::string &msg) {
-        if (!ok) { std::cout << "    " << msg << '\n'; ++failures; }
-    };
-    GameContext gc(CharacterClass::IRONCLAD, 0x415C5u, 20);
-    gc.curRoom = Room::ELITE;
-    BattleContext bc;
-    bc.init(gc, MonsterEncounter::GREMLIN_NOB);
-    bc.player.curHp = 60;   // the playouts both win and die here
-    search::SilverSearchContext context;
-    context.act = 1;
-    constexpr int kSims = 3000;
-    search::SilverSearcher off(silverSearchRoot(bc), context);
-    off.riskVeto = {};
-    off.search(kSims);
-    search::SilverSearcher on(silverSearchRoot(bc), context);
-    on.riskVeto = {0.05, 0.25, 32};
-    on.search(kSims);
-    const auto &offEdges = off.rootNode().edges;
-    auto &onEdges = const_cast<search::SilverSearcher::Node &>(on.rootNode()).edges;
-    check(offEdges.size() == onEdges.size() && offEdges.size() >= 4, "fixture has the same >= 4 root edges");
-    if (offEdges.size() != onEdges.size() || onEdges.size() < 4) {
-        std::cout << "silver_risk_veto FAIL (fixture)\n";
-        return 1;
-    }
-    bool sameVisits = true;
-    for (std::size_t i = 0; i < offEdges.size(); ++i)
-        sameVisits = sameVisits && offEdges[i].visitCount == onEdges[i].visitCount
-            && offEdges[i].action.bits == onEdges[i].action.bits;
-    check(sameVisits, "recording for the veto changed the search");
-    check(off.riskOutcomeCapture().root.count == 0, "off records nothing");
-    const auto &real = on.riskOutcomeCapture();
-    std::int64_t edgeSum = 0;
-    for (const auto &l : real.edges) edgeSum += l.count + l.unresolved;
-    check(real.root.deaths > 0 && real.root.deaths < real.root.count, "fixture has both deaths and wins");
-    check(edgeSum == real.root.count + real.root.unresolved && real.root.count + real.root.unresolved >= kSims,
-          "every playout end is recorded under its root edge");
-
-    // Part 2: set visits and per-edge (deaths, resolved playouts) on the same root.
-    auto &cap = const_cast<search::SilverOutcomeCapture &>(real);
-    const auto set = [&](int i, std::int32_t visits, std::int64_t deaths, std::int64_t count) {
-        onEdges[i].visitCount = visits;
-        if (cap.edges.size() <= static_cast<std::size_t>(i)) cap.edges.resize(i + 1);
-        cap.edges[i] = {};
-        cap.edges[i].deaths = deaths;
-        cap.edges[i].count = count;
-    };
-    for (int i = 4; i < static_cast<int>(onEdges.size()); ++i) set(i, 0, 0, 0);
-    set(0, 100, 50, 100);   // b: death 0.50
-    set(1, 60, 20, 60);     // 0.33, share 0.6
-    set(2, 20, 2, 40);      // 0.05, share 0.2
-    set(3, 5, 0, 40);       // 0.00, share 0.05
-    const auto played = [&]() {
-        const auto a = on.bestAction();
-        for (int i = 0; i < static_cast<int>(onEdges.size()); ++i) if (onEdges[i].action.bits == a.bits) return i;
-        return -1;
-    };
-    const auto expected = [&](const search::SilverSearcher::RiskVeto &v) {
-        int best = 0;
-        for (int i = 1; i < static_cast<int>(onEdges.size()); ++i)
-            if (onEdges[i].visitCount > onEdges[best].visitCount) best = i;
-        const auto rate = [&](int i) -> double {
-            if (i >= static_cast<int>(cap.edges.size()) || cap.edges[i].count < v.minSamples) return -1;
-            return static_cast<double>(cap.edges[i].deaths) / static_cast<double>(cap.edges[i].count);
-        };
-        if (v.delta <= 0 || rate(best) < 0) return best;
-        int pick = -1;
-        for (int i = 0; i < static_cast<int>(onEdges.size()); ++i) {
-            if (i == best || rate(i) < 0 || onEdges[i].visitCount < v.minShare * onEdges[best].visitCount) continue;
-            if (rate(best) - rate(i) < v.delta) continue;
-            if (pick < 0 || onEdges[i].visitCount > onEdges[pick].visitCount) pick = i;
-        }
-        return pick < 0 ? best : pick;
-    };
-    struct Case { double delta, share; std::int64_t samples; int want; const char *what; };
-    const Case cases[] = {
-        {0.0, 0.25, 32, 0, "delta 0 is off"},
-        {0.1, 0.25, 32, 1, "a safer edge with enough visits overrules b"},
-        {0.2, 0.25, 32, 0, "edge 1 is not delta safer; edge 2 lacks visits"},
-        {0.2, 0.1, 32, 2, "lower share admits edge 2"},
-        {0.1, 0.1, 32, 1, "most-visited safe edge wins over the safest"},
-        {0.1, 0.0, 32, 1, "share 0 admits all edges, most visited safe edge plays"},
-        {0.6, 0.0, 32, 0, "no edge is 0.6 safer"},
-        {0.2, 0.1, 50, 0, "edge 2 lacks resolved playouts"},
-        {0.1, 0.25, 101, 0, "b lacks resolved playouts"},
-        {0.5, 0.0, 1, 3, "equal-to-delta difference counts"},
-    };
-    for (const auto &c : cases) {
-        on.riskVeto = {c.delta, c.share, c.samples};
-        check(played() == c.want, std::string("case: ") + c.what);
-        check((on.lastRiskVetoEdge() >= 0) == (c.want != 0), std::string("telemetry: ") + c.what);
-    }
-    for (const double delta : {0.0, 1e-9, 0.02, 0.05, 0.1, 0.2, 0.3, 0.45, 0.5, 1.0})
-        for (const double share : {0.0, 0.05, 0.1, 0.2, 0.25, 0.5, 0.6, 1.0})
-            for (const std::int64_t samples : {std::int64_t{1}, std::int64_t{32}, std::int64_t{41}, std::int64_t{100000}}) {
-                on.riskVeto = {delta, share, samples};
-                check(played() == expected(on.riskVeto), "grid pick differs from the rule");
-            }
-    on.setRoot(silverSearchRoot(bc));
-    check(on.riskOutcomeCapture().root.count == 0 && on.riskOutcomeCapture().edges.empty(), "setRoot clears the capture");
-    if (failures == 0) { std::cout << "silver_risk_veto PASS\n"; return 0; }
-    std::cout << "silver_risk_veto FAIL (" << failures << " cases)\n";
-    return 1;
-}
-
 // Stage 0 of the combat-network plan: the production search root (nativeSilverSearchRoot) is a function
 // of public information only. Two live states that differ only in the order of the unobserved draw pile
 // and in all six live combat RNG streams must give the same root and, under a plain SilverSearcher (no
 // root or tree prior, learned stop or leaf models; turn-0 A20 starter fights), the same root visit counts
-// and the same played action, with the risk veto off and on.
+// and the same played action.
 int testSilverHiddenInfoDecisionInvariance() {
     int failures = 0;
     const auto check = [&failures](bool ok, const std::string &msg) {
@@ -1806,7 +1680,7 @@ int testSilverHiddenInfoDecisionInvariance() {
         std::reverse(pile.begin(), pile.end());
         other.aiRng = Random(101); other.cardRandomRng = Random(102); other.miscRng = Random(103);
         other.monsterHpRng = Random(104); other.potionRng = Random(105); other.shuffleRng = Random(106);
-        for (const double delta : {0.0, 0.05}) {
+        {
             search::CombatKnowledgeState liveKnowledge, otherKnowledge;
             liveKnowledge.initializeFromLiveBattle(live);
             otherKnowledge.initializeFromLiveBattle(other);
@@ -1819,7 +1693,6 @@ int testSilverHiddenInfoDecisionInvariance() {
             search::SilverSearchContext context;
             context.act = 1;
             search::SilverSearcher a(liveRoot, context), b(otherRoot, context);
-            a.riskVeto = b.riskVeto = {delta, 0.25, 32};
             a.search(2000);
             b.search(2000);
             const auto &ea = a.rootNode().edges, &eb = b.rootNode().edges;
@@ -1831,7 +1704,7 @@ int testSilverHiddenInfoDecisionInvariance() {
             ++compared;
         }
     }
-    check(compared == 6, "not every fixture was compared");
+    check(compared == 3, "not every fixture was compared");
     if (failures == 0) { std::cout << "silver_hidden_info_invariance PASS\n"; return 0; }
     std::cout << "silver_hidden_info_invariance FAIL (" << failures << " cases)\n";
     return 1;

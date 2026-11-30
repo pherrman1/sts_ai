@@ -274,10 +274,10 @@ price at 7.8 [6.1, 9.8]; **Inference:** the flat 11 may overprice non-Fairy
 potions (post hoc). Per-type prices differ: Fairy about 44, Attack/Blood/Skill
 potions 15–21, Block/Weak/Swift/Speed/Essence of Steel near 0. Apart from the
 Fairy death-save term the default formula has no per-type weights.
-Research-only `STS_SILVER_POTION_WEIGHTS=NAME=w,...[,*=w]` (Potion enum names;
-unlisted types take `*`, else 11; an unknown name aborts) replaces the count
-with per-type weights in native Silver (`one_combat`); the live advisor ignores
-it. Ledger-06 §513 (A20, student C OOC, 128 paired seeds) did not show an effect (NOT_SHOWN) of
+Per-type weights (`SilverEvalWeights::potionTypeWeights`) replace the count
+when set; the research switch `STS_SILVER_POTION_WEIGHTS` that set them in
+native Silver was removed in refactor P5 (the field stays for exact-solver
+replay specs). Ledger-06 §513 (A20, student C OOC, 128 paired seeds) did not show an effect (NOT_SHOWN) of
 the §510-derived per-type weights or a flat 7.8 vs flat 11: floors −1.37
 [−3.45, +0.74] and −0.80 [−2.96, +1.36]. The flat 11 stays.
 
@@ -285,10 +285,9 @@ HP in the victory leaf is linear. In the §510 paired continuations one HP at
 < 30% of max HP was worth ~4x the mean HP slope (A20 floor model) and one HP at
 ≥ 90% ~0.5x; the formula's implied death price (~110 HP) was below the measured
 ~200 (re-analysis, `/mnt/project-files/silver-leaf-eval/END-STATE-FORMULA.md`).
-Research-only `STS_SILVER_CONCAVE_HP_LEAF=k` (native Silver; per-copy
-override `g_nativeSilverConcaveHpLeafOverride`, used by `strategic_gen.cpp`;
-the `potionpriceprobe` `leaf:concave=K` variants that also used it were removed
-2026-11-30) replaces `h` by a concave `u(h)` with slope 1 at 75%
+The research leaf `SilverEvalWeights::concaveHpK = k` (its switch
+`STS_SILVER_CONCAVE_HP_LEAF` was removed in refactor P5; the field stays for
+exact-solver replay specs) replaces `h` by a concave `u(h)` with slope 1 at 75%
 HP and scales the potion term by `sqrt(u'(h))`; the loss branch and the
 final-fight leaf are unchanged. Ledger-06 §537 (A20, 2,651 paired 3-fight
 continuations) did not show an effect: k = 2.7 +0.057 [−0.141, +0.263] floors,
@@ -330,13 +329,12 @@ max-HP or price-table terms can still fall below it). `STS_SILVER_MAX_BACKUP` (l
 tie-breaker candidate for sure-win stalls, where potion edges lower a card play's
 mean below End Turn's; `one_combat` accepts it since 2026-11-06.
 
-Research-only `STS_SILVER_RISK_VETO=delta[,share]` (default off, 2026-11-07) is
-stage R of the combat-network plan: a risk-averse root choice without a network.
-Silver keeps its most-visited root edge unless another edge with at least
-`share` (default 0.25) of its visits dies at least `delta` less often in its
-resolved playouts (both edges with 32 or more); then it plays the most-visited
-such edge. It only changes `bestAction`; the search itself is unchanged
-(`silver_risk_veto`). `silver_hidden_info_invariance` checks that the
+The stage-R risk veto (`STS_SILVER_RISK_VETO`, a risk-averse root choice) was
+removed in refactor P5 after ledger-06 §765 (the veto never fired).
+Order-dominance pruning (`STS_SILVER_ORDER_DOMINANCE`, `_DOMINANCE_OBSERVE`,
+`_DOMINANCE_MIN_VISITS`, `SilverDominance.*`) stays a research option: §810
+(round 2) is INCONCLUSIVE and a larger block or whole-run gate is open.
+`silver_hidden_info_invariance` checks that the
 production search root (`nativeSilverSearchRoot`) and a plain `SilverSearcher`
 on it (no root or tree prior, learned stop or leaf models; turn-0 A20 starter
 fights) give the same root, root visits and played action when the unobserved
