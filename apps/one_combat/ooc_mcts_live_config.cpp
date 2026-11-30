@@ -60,10 +60,6 @@
 #include "ooc_mcts_live_state.h"
 
 #ifndef STS_LIVE_ADVISOR
-nlohmann::json effectiveOocPolicySpecification();
-#endif
-
-#ifndef STS_LIVE_ADVISOR
 namespace one_combat {
 
 const std::vector<std::string> &oocLearnedStopFeatureNames() {

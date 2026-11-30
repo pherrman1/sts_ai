@@ -328,7 +328,7 @@ static bool matchAndKeepHeart1Step(GameContext &offer) {
     return true;
 }
 
-bool matchAndKeepPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent, bool restV, bool shopV,
+bool matchAndKeepPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent, bool shopV,
                             const one_combat::PathHistory &path, std::uint64_t runSeed,
                             std::uint64_t decisionIndex, one_combat::LiveOocMctsMetrics *mctsMetrics) {
     if (gc.screenState != ScreenState::EVENT_SCREEN || gc.curEvent != Event::MATCH_AND_KEEP) return false;
@@ -353,7 +353,7 @@ bool matchAndKeepPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent, bo
             const bool saved = t_oocHypotheticalStep;
             t_oocHypotheticalStep = true;
             try {
-                runFullRunOocPolicyStep(offer, agent, restV, shopV);
+                runFullRunOocPolicyStep(offer, agent, shopV);
             } catch (...) {
                 t_oocHypotheticalStep = saved;
                 throw;
@@ -371,7 +371,7 @@ thread_local const char *t_oocChainHandler = "";
 const char *lastOocChainHandler() { return t_oocChainHandler; }
 
 void runFullRunOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent,
-                             bool restV, bool shopV) {
+                             bool shopV) {
     // Diagnostic only (STS_OOC_MCTS_DECISION_LOG, STS_OOC_DECISION_TRACE): the
     // chain layer that handled this step. Never read by any policy.
     const auto tag = [](const char *name) { t_oocChainHandler = name; return true; };
@@ -394,7 +394,7 @@ void runFullRunOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent,
     if (gc.screenState == ScreenState::EVENT_SCREEN && gc.curEvent == Event::MATCH_AND_KEEP) {
         tag("match_and_keep");
         static const one_combat::PathHistory emptyPath;
-        matchAndKeepPolicyStep(gc, agent, restV, shopV, t_curPath ? *t_curPath : emptyPath,
+        matchAndKeepPolicyStep(gc, agent, shopV, t_curPath ? *t_curPath : emptyPath,
                                gc.seed, 0, nullptr);
         return;
     }
@@ -455,12 +455,6 @@ thread_local bool t_oocContinuation = false;
 thread_local bool t_counterfactualHeart1 = false;
 thread_local bool t_counterfactualPpo = false;
 
-// The legacy rest-V layer (STS_REST_V, §19) was removed 2026-11-30; main() refuses the
-// variable. The deployed policy never uses it, so this is constant false.
-bool deployedRestV() {
-    return false;
-}
-
 long long deployedOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent) {
     long long firstBits = -1;
     auto previous = std::move(search::g_onGameActionExecute);
@@ -469,7 +463,7 @@ long long deployedOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent
         if (previous) previous(bits, target);
     };
     try {
-        runFullRunOocPolicyStep(gc, agent, deployedRestV(), /*shopV=*/true);
+        runFullRunOocPolicyStep(gc, agent, /*shopV=*/true);
     } catch (...) {
         search::g_onGameActionExecute = std::move(previous);
         throw;
@@ -548,7 +542,7 @@ int runDriverLossAccountingSelfTest(std::uint64_t seed) {
         fightFloor = gc.floorNum;
         encounter = static_cast<int>(bc.encounter);
     };
-    const RunResult undecided = runFullRunOOC(seed, 1, 20, false, true);
+    const RunResult undecided = runFullRunOOC(seed, 1, 20, true);
     check(fightFloor >= 1 && encounter >= 0, "undecided exit: the substitute backend never ran a fight");
     check(!undecided.won, "undecided exit: won");
     check(undecided.floor == fightFloor, "undecided exit: floor is not the fight's floor");
@@ -565,7 +559,7 @@ int runDriverLossAccountingSelfTest(std::uint64_t seed) {
     };
     bool caught = false;
     try {
-        (void)runFullRunOOC(seed, 1, 20, false, true);
+        (void)runFullRunOOC(seed, 1, 20, true);
     } catch (const CombatAbort &e) {
         caught = true;
         const RunResult &r = e.partial;
@@ -584,7 +578,7 @@ int runDriverLossAccountingSelfTest(std::uint64_t seed) {
     };
     bool plain = false;
     try {
-        (void)runFullRunOOC(seed, 1, 20, false, true);
+        (void)runFullRunOOC(seed, 1, 20, true);
     } catch (const CombatAbort &) {
         check(false, "config error: converted to CombatAbort");
     } catch (const std::runtime_error &e) {
@@ -597,7 +591,7 @@ int runDriverLossAccountingSelfTest(std::uint64_t seed) {
 }
 
 namespace {
-const char *realOocChainStepBody(GameContext &gc, search::ScumSearchAgent2 &agent, bool restV, bool shopV,
+const char *realOocChainStepBody(GameContext &gc, search::ScumSearchAgent2 &agent, bool shopV,
                                  const one_combat::PathHistory &path, std::uint64_t seed, std::uint64_t index,
                                  one_combat::LiveOocMctsMetrics &mctsMetrics) {
     // Research observer (STS_OOC_CAMPFIRE_PRICE, default off): prices every option of a rest site before anything
@@ -632,7 +626,7 @@ const char *realOocChainStepBody(GameContext &gc, search::ScumSearchAgent2 &agen
         return "relic_rule";
     }
     if (one_combat::liveOocMctsTreeRules() && oocTreeRuleStep(gc)) return "tree_rule";
-    if (matchAndKeepPolicyStep(gc, agent, restV, shopV, path, seed, index,
+    if (matchAndKeepPolicyStep(gc, agent, shopV, path, seed, index,
                                one_combat::liveOocMctsEnabled() ? &mctsMetrics : nullptr))
         return "match_and_keep";
     // STS_OOC_MCTS_SCREENS (#854; A20 default map only, ADR-TBD): after the same rule chain, student_sel decides
@@ -641,7 +635,7 @@ const char *realOocChainStepBody(GameContext &gc, search::ScumSearchAgent2 &agen
     if (t_realOocDecisionObserver) one_combat::armOocPolicyTarget();
     if (one_combat::oocMctsPolicyStep(gc, path, seed, index, mctsMetrics)) return "mcts";
     if (one_combat::liveOocMctsHeart1Fallback(gc) && one_combat::heart1::policyStep(gc)) return "heart1_fallback";
-    runFullRunOocPolicyStep(gc, agent, restV, shopV);
+    runFullRunOocPolicyStep(gc, agent, shopV);
     return "chain";
 }
 thread_local bool t_rootProbeActive = false;
@@ -688,7 +682,7 @@ int forcedDecisionSelfTest() {
     return 0;
 }
 
-const char *realOocChainStep(GameContext &gc, search::ScumSearchAgent2 &agent, bool restV, bool shopV,
+const char *realOocChainStep(GameContext &gc, search::ScumSearchAgent2 &agent, bool shopV,
                              const one_combat::PathHistory &path, std::uint64_t seed, std::uint64_t index,
                              one_combat::LiveOocMctsMetrics &mctsMetrics) {
     // Research observer (STS_OOC_ROOT_PROBE, #882, default off): prior, searches and the production choice at the
@@ -696,18 +690,18 @@ const char *realOocChainStep(GameContext &gc, search::ScumSearchAgent2 &agent, b
     if (!t_rootProbeActive && one_combat::rootProbeIndex(index)) {
         one_combat::observeOocRootProbe(gc, path, seed, index, [&](GameContext &copy) {
             t_rootProbeActive = true;   // only ever inside the probe's forked child
-            realOocChainStepBody(copy, agent, restV, shopV, path, seed, index, mctsMetrics);
+            realOocChainStepBody(copy, agent, shopV, path, seed, index, mctsMetrics);
         });
     }
     const auto &forced = forcedDecision();
     if (!forced || t_rootProbeActive || index != forced->index)
-        return realOocChainStepBody(gc, agent, restV, shopV, path, seed, index, mctsMetrics);
+        return realOocChainStepBody(gc, agent, shopV, path, seed, index, mctsMetrics);
     // STS_OOC_FORCE_DECISION (research, #882 forks): this decision takes KEY (or the production choice for -), then
     // a SALT above 0 redraws the hidden future as OOC MCTS does for its own continuations; forks of one root share it.
     if (t_forcedDecisionTaken) throw std::runtime_error("STS_OOC_FORCE_DECISION: decision index reached twice");
     t_forcedDecisionTaken = true;
     const char *by = "forced_decision";
-    if (forced->key == "-") by = realOocChainStepBody(gc, agent, restV, shopV, path, seed, index, mctsMetrics);
+    if (forced->key == "-") by = realOocChainStepBody(gc, agent, shopV, path, seed, index, mctsMetrics);
     else {
         std::string error;
         if (!one_combat::executeOocRootKey(gc, path, forced->key, error))
@@ -781,7 +775,7 @@ void forkA4Perturbations(GameContext &gc, const one_combat::A4PerturbSpec &spec,
 
 // WHOLE RUN: ScumSearchAgent2 plays Neow -> Act 3 boss (battles via MCTS,
 // map/rewards/events/campfires/shops via the ordered OOC policy chain).
-RunResult runFullRunOOC(std::uint64_t seed, int sims, int asc, bool restV, bool shopV,
+RunResult runFullRunOOC(std::uint64_t seed, int sims, int asc, bool shopV,
                         bool e2cCapture) {
     const auto publicScorersBefore = one_combat::nativeOocPublicScorerCalls();
     if (one_combat::liveOocMctsRealLearnedStop(asc)) {
@@ -967,7 +961,7 @@ RunResult runFullRunOOC(std::uint64_t seed, int sims, int asc, bool restV, bool 
             const int keyMaskFloor = gc.floorNum;
             const char *overrideBy = t_oocDecisionOverride ? t_oocDecisionOverride(gc) : nullptr;
             traceBy = overrideBy ? overrideBy
-                                 : realOocChainStep(gc, agent, restV, shopV, path, seed, index, mctsMetrics);
+                                 : realOocChainStep(gc, agent, shopV, path, seed, index, mctsMetrics);
             if (!keyMaskAllowedX.empty() && gc.floorNum != keyMaskFloor
                     && std::find(keyMaskAllowedX.begin(), keyMaskAllowedX.end(), gc.curMapNodeX) == keyMaskAllowedX.end())
                 std::fprintf(stderr, "heart_key_mask_violation seed=%llu floor=%d by=%s handler=%s x=%d\n",

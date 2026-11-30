@@ -57,10 +57,8 @@ static std::string benchTimestampUtc() {
 
 bool bestBench(int sims, int nSeeds, int asc, std::uint64_t seedOffset,
                       const std::string &resultsFile, const std::string &objective) {
-    const bool restV = deployedRestV();
     std::cout << "BEST stack config: skip@" << g_cardSkipThresh
               << "  rest=" << (g_restWin ? "win-rate" : "default")
-              << (restV ? "+legacy-rest-V" : "")
               << "  shop-V=ON  path=" << (g_pathV ? "model-driven" : "heuristic")
               << "  shop-beam=" << (g_oocShopBeam ? "ON" : "off")
               << "  native-OOC=" << (g_nativeOoc ? "ON" : "OFF")
@@ -96,7 +94,7 @@ bool bestBench(int sims, int nSeeds, int asc, std::uint64_t seedOffset,
         meta.nSeeds = nSeeds; meta.asc = asc; meta.sims = sims; meta.threads = numThreads();
         meta.cardSkipThresh = g_cardSkipThresh;
         meta.restPolicy = g_restWin ? "win-rate" : "default";
-        meta.restV = restV; meta.shopV = true; meta.nativeOoc = g_nativeOoc;
+        meta.shopV = true; meta.nativeOoc = g_nativeOoc;
         meta.pathMode = g_pathV ? "model-driven" : "heuristic";
         meta.shopBeam = g_oocShopBeam; meta.collectKeys = g_collectKeys;
         meta.fairPlay = true;
@@ -178,7 +176,7 @@ bool bestBench(int sims, int nSeeds, int asc, std::uint64_t seedOffset,
     for (int s = 0; s < nSeeds; ++s) {
         const std::uint64_t seed = seedOffset + (std::uint64_t)s;
         try {
-            RunResult r = runFullRunOOC(seed, sims, asc, restV, true);
+            RunResult r = runFullRunOOC(seed, sims, asc, true);
             wins += r.won; floor += r.floor; hp += r.hpEnd; sec += r.sec; ++completed;
             writeRow(seed, r);
             prog.tick(r.won, r.floor, r.hpEnd);

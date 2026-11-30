@@ -164,7 +164,7 @@ void endgameRootGen(int nSeeds, int sims, int asc, long long seedOffset, const s
         const auto t0 = std::chrono::steady_clock::now();
         nlohmann::json summary = {{"summary", true}, {"seed", seed}};
         try {
-            const RunResult r = runFullRunOOC(seed, sims, asc, deployedRestV(), true);
+            const RunResult r = runFullRunOOC(seed, sims, asc, true);
             summary.update({{"won", r.won}, {"floor", r.floor}, {"act", r.act}, {"hpEnd", r.hpEnd},
                             {"fightsLost", r.fightsLost}});
         } catch (const std::exception &e) {

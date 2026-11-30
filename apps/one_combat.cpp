@@ -1097,7 +1097,7 @@ static int matchAndKeepOracleSelfTest() {
     t_curPath = &path;
     search::ScumSearchAgent2 agent;
     try {
-        runFullRunOocPolicyStep(gc, agent, false, false);
+        runFullRunOocPolicyStep(gc, agent, false);
     } catch (const std::exception &error) {
         require(false, std::string("boss-draft valuation threw: ") + error.what());
     }
@@ -1151,7 +1151,7 @@ static int matchAndKeepCurseSelfTest() {
         one_combat::restoreOocPolicyThreadState(OocPolicyThreadState{});
         t_curPath = &path;
         GameContext gc = base;
-        runFullRunOocPolicyStep(gc, agent, false, false);
+        runFullRunOocPolicyStep(gc, agent, false);
         int faceUp = -1;
         for (int i = 0; i < 12; ++i)
             if (gc.info.toSelectCards[i].deckIdx == GameContext::MATCH_AND_KEEP_FACE_UP) faceUp = i;

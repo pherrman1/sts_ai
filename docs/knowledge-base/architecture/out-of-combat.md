@@ -616,7 +616,7 @@ actual policy configuration/budget, not teacher/model accuracy. Live noncombat
 transitions use planner-owned sampled futures. Fail-closed root fallback may reduce MCTS
 ownership substantially, and low ownership is evidence about support, not policy
 improvement. The leaf fallback uses the standard bestbench chain options
-`restV=false, shopV=true`; other driver configurations are not qualified here.
+`shopV=true` (the legacy rest-V layer was removed 2026-11-30); other driver configurations are not qualified here.
 
 Live MCTS calls `sampleNoncombatFuture` on a detached copy before every searched
 transition and during leaf continuation. It replaces native RNG states using

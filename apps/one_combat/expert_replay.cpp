@@ -1138,7 +1138,7 @@ int expertReplayGen(const std::string &runFile, const std::string &output) {
     t_oocDecisionOverride = [&](GameContext &gc) { return replayer.step(gc); };
     struct Reset { ~Reset() { t_oocDecisionOverride = nullptr; } } reset;
     trainingRunStart();
-    const auto result = runFullRunOOC(seed, 10000, 20, deployedRestV(), true);
+    const auto result = runFullRunOOC(seed, 10000, 20, true);
     if (!trainingRunValid(true)) throw std::runtime_error("expert replay run failed simulator integrity");
     const json out = {{"schema", "expert-replay-v1"}, {"runFile", std::filesystem::path(runFile).filename().string()},
         {"playId", run.value("play_id", std::string())}, {"seedPlayed", seedPlayed}, {"engineSeed", seed},
@@ -1211,7 +1211,7 @@ int expertFightsGen(const std::string &runFile, const std::string &output) {
     t_battleOverride = [&](GameContext &gc, search::ScumSearchAgent2 &agent) { return fights.onBattle(gc, agent); };
     struct Reset { ~Reset() { t_oocDecisionOverride = nullptr; t_battleOverride = nullptr; } } reset;
     trainingRunStart();
-    const auto result = runFullRunOOC(seed, 10000, 20, deployedRestV(), true);
+    const auto result = runFullRunOOC(seed, 10000, 20, true);
     if (!trainingRunValid(true)) throw std::runtime_error("expert fights run failed simulator integrity");
     if (dumpOut.is_open()) {
         dumpOut.close();
@@ -1318,7 +1318,7 @@ int selfFightsGen(std::uint64_t seed, const std::string &output) {
     t_battleOverride = [&](GameContext &gc, search::ScumSearchAgent2 &agent) { return fights.onBattle(gc, agent); };
     struct Reset { ~Reset() { t_oocDecisionOverride = nullptr; t_battleOverride = nullptr; } } reset;
     trainingRunStart();
-    const auto result = runFullRunOOC(seed, 10000, 20, deployedRestV(), true);
+    const auto result = runFullRunOOC(seed, 10000, 20, true);
     if (!trainingRunValid(true)) throw std::runtime_error("self fights run failed simulator integrity");
     const json out = {{"schema", "self-fights-v1"}, {"engineSeed", seed}, {"replicates", replicates},
         {"maxAct", maxAct}, {"prod", prodMode}, {"arms", armNames}, {"armRooms", armRooms}, {"armReplicates", armK},

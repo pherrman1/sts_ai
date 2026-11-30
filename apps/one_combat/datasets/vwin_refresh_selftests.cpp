@@ -576,7 +576,7 @@ int vwinRefreshMatchAndKeepSelfTest() {
     PathHistory path;
     t_curPath = &path;
     search::ScumSearchAgent2 agent;
-    auto step = [&](GameContext &gc) { runFullRunOocPolicyStep(gc, agent, false, false); };
+    auto step = [&](GameContext &gc) { runFullRunOocPolicyStep(gc, agent, false); };
     const auto key = std::make_pair(int(CardId::FIEND_FIRE), false);
     auto siblingA = detachedCounterfactualCopy(source);
     siblingA.obtainCard(Card(CardId::FIEND_FIRE));
