@@ -791,6 +791,9 @@ def main(argv: list[str] | None = None) -> int:
             failed = [k for k, e in runs[1].items() if e.get("rc") not in (0, None)] + \
                      [k for k, e in runs[0].items() if e.get("rc") not in (0, None)]
             result["seconds_per_run"] = seconds
+            partial = sorted({e["reason"] for e in result["entries"].values() if e["status"] == "SKIPPED"})
+            if partial and result["status"] == "IDENTICAL":
+                result["reason"] = "partial, skipped: " + "; ".join(partial)
             if failed:
                 result["nonzero_exit"] = sorted(set(failed))
                 # A1 keeps its tests' verdicts in the compared lines (identical failures are identical
