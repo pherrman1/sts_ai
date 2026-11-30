@@ -123,16 +123,18 @@ The reviewed exact-SHA fit is recorded in the
 Protocol and native counter table:
 [potion decoder evidence](../../experiments/evidence/potion_decoder_v1_2026-09-13.md).
 
-Representative current producers are `datagen3`, `oocnextgen`,
-and the August 1 `strategicgen` mode. `strategicgen` records one rich-state row
+The representative current producer is the August 1 `strategicgen` mode (the
+`datagen3` and `oocnextgen` producers were removed 2026-11-30, PR #1232). `strategicgen` records one rich-state row
 per LEGAL action at each OOC decision with screen/action metadata, structured
 candidate fields, a `chosen` flag, and terminal run labels
 (`apps/one_combat.cpp::runStrategicGenSeed`, `strategicGen`); the `chosen`
 flag is detected by successor-fingerprint matching against the executed policy
 action.
 
-The opt-in `combatevalgen` mode is the V1 pre-combat signed combat-evaluator
-producer. It captures the canonical 1,017-value `GameContext` rich vector and
+The opt-in `combatevalgen` mode was the V1 pre-combat signed combat-evaluator
+producer; its `one_combat` dispatch was removed 2026-11-30 (PR #1232). The
+`runCombatEvalGenSeed` body stays because `bossheadroom347gen` and the
+teacher-schema checks call it. As it ran: It captures the canonical 1,017-value `GameContext` rich vector and
 encounter ID before `BattleContext` initialization, then records terminal HP
 and Silver's shared non-minion enemy-HP aggregate before `exitBattle`. Only
 genuine wins and player deaths are label-valid; escapes, unresolved or
@@ -199,9 +201,10 @@ be regenerated with their original teacher.
 Representative model families:
 
 - run values: `train_value_rich.py`, `train_winrate.py`; the retained
-  `one_combat carddump` mode is the sole repository producer of
-  `build/card_meta.csv`, which `train_value_rich.py` and three other tracked
-  trainers read synchronously;
+  the `one_combat carddump` mode that produced `build/card_meta.csv` (read by
+  `train_value_rich.py` and other trainers) was removed 2026-11-30 (PR #1232),
+  so a fresh `build/card_meta.csv` must come from an older commit
+  (**Open question** whether these trainers still need it);
 - paired/action OOC: `train_rest_cf.py`, `train_card_cf.py`,
   `train_path_cf.py`, `train_ooc_next_action.py`, `train_ooc_checkpoint.py`
   (all removed 2026-11-30, PR #1226, see git history);
@@ -453,8 +456,7 @@ models for play (ADR-0020); only the parity tools use these libraries.
   real path; the fix changes which states the main trajectory reaches.
 - Generator policy parity (§431, 2026-10-11): `strategicgen`, `strategicgen2`
   (main trajectory and Tier-B branch continuations, via
-  `finishOocCounterfactual`) and `stepFrozenV4Ooc` (`strategicmarggen`,
-  `oocfactoreval`) all play `deployedOocPolicyStep`
+  `finishOocCounterfactual`) and `stepFrozenV4Ooc` (`strategicmarggen`) all play `deployedOocPolicyStep`
   (`apps/one_combat/run_driver.cpp`): `runFullRunOocPolicyStep` with shop
   value on and rest value off (`STS_REST_V` was removed 2026-11-30), the step `bestbench` plays with
   live OOC MCTS off. Opt-in `STS_OOC_STRATEGIC_*` V4 gates and the other
@@ -472,11 +474,11 @@ models for play (ADR-0020); only the parity tools use these libraries.
   V4 step, no Match and Keep rule, opt-in layers ignored), so data generated
   with them followed a policy that was never deployed; §431 measures how
   much. (The act-fight oracle's trunk `checkpointedActFightUtility`, which kept
-  its own chain, was removed 2026-11-30 with `STS_ACT_FIGHT_PROBE_ALL_OOC`.) The `strategicmarggen` fallback comparator and the
-  `counterfactual_gen.cpp` generators (`datagen2`, `pathcfgen`, `oocnextgen`)
-  still use their own chains for their main trajectories (**Open question**
-  whether they should follow); their branch continuations, like those in
-  `oocfactoreval` and `semantic_pilot.cpp`, go through `finishOocCounterfactual` and
+  its own chain, was removed 2026-11-30 with `STS_ACT_FIGHT_PROBE_ALL_OOC`.) The `strategicmarggen` fallback comparator still uses its own chain for its
+  main trajectory (**Open question** whether it should follow; the
+  `counterfactual_gen.cpp` generators `pathcfgen` and `oocnextgen` and the
+  `oocfactoreval` evaluator were removed 2026-11-30); its branch continuations,
+  like those in `semantic_pilot.cpp`, go through `finishOocCounterfactual` and
   so now play the deployed step. `generator_policy_parity` pins only the
   `strategicgen`/`strategicgen2` main trajectories; the continuation and the
   V4 step share the same function but have no test of their own (known gap).
@@ -573,7 +575,7 @@ The `STS_VNET_QUERY_LOG` producer was removed with Searcher2 (ADR-0020).
 
 ## Relevant code
 
-- `apps/one_combat.cpp::main` (`carddump` dispatch), `strategicGen`,
+- `apps/one_combat.cpp::main`, `strategicGen`,
   `strategicGen2`, `vFeatCsv`
 - `include/sim/search/ScumSearchAgent2.h` data-generation hooks
 - `src/sim/search/CombatValueNet.cpp::combatFeatureNames`,
