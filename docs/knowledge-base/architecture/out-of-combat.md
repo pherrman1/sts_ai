@@ -1295,7 +1295,11 @@ obsolete `strategicgen` paths are not expanded for coverage.
 
 ## Offline whole-Act encounter-distribution evaluator
 
-`one_combat oocv4h1rollout` is an offline-only audit of the Act-1 floor-8,
+Both modes below were removed with `BattleScumSearcher3`
+([ADR-0019](../../../decisions/0019-remove-searcher3.md)); the description is
+kept for reading the recorded evidence.
+
+`one_combat oocv4h1rollout` was an offline-only audit of the Act-1 floor-8,
 decision-11 V4 card-reward state. `oocv4h1rolloutall` applies the same machinery
 to every eligible OOC decision in the frozen source replay. Both modes replay the source state with the frozen
 V4 stack, then evaluates each legal sibling over seeded

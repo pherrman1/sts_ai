@@ -7,28 +7,6 @@ from tools.analyze_ooc_h_futures import self_test as h_futures_analysis_self_tes
 from tools.audit_clean_ooc_pilot import audit as audit_clean_pilot, PREFIX as PILOT_PREFIX, SUFFIX as PILOT_SUFFIX
 
 class TestOocPipeline(unittest.TestCase):
-    def test_k_budget_evaluator_is_observational_and_fail_closed(self):
-        source=Path("apps/one_combat.cpp").read_text(encoding="utf-8")
-        begin=source.index("static void oocBudgetEvaluate")
-        end=source.index("static void strategicGen",begin)
-        evaluator=source[begin:end]
-        self.assertIn('const std::string partialFile=outFile+".partial"',evaluator)
-        self.assertIn("OocPrefixObserver observer",evaluator)
-        self.assertIn("observational checkpoint equivalence failed",evaluator)
-        self.assertIn("legal sibling set differs from manifest",evaluator)
-        self.assertIn("invalid/non-finite prefix target",evaluator)
-        self.assertIn('{"STS_NATIVE_OOC","1"}',evaluator)
-        self.assertIn("modelPaths[\"floor\"]!=g_floorNet.path",evaluator)
-        self.assertIn("modelPaths[\"win\"]!=g_winNet.path",evaluator)
-        self.assertIn('spec.at("execution").at("shardCount")',evaluator)
-        self.assertIn('d.seed%(std::uint64_t)shardCount',evaluator)
-        self.assertIn('spec.at("execution").at("recoveryWorkCount")',evaluator)
-        self.assertIn('at("recoveryPartition")',evaluator)
-        self.assertIn('workOrdinal%workCount!=workIndex',evaluator)
-        self.assertIn('(shardIndex<0&&futures!=0)',evaluator)
-        self.assertIn('output filename does not bind frozen shard assignment',evaluator)
-        self.assertIn('std::filesystem::create_directory(claimDir)',evaluator)
-
     def test_k_budget_freezer_locks_process_sharding(self):
         source=Path("tools/freeze_ooc_k_budget_experiment.py").read_text(encoding="utf-8")
         self.assertIn('"mode":"source_seed_modulo_process_shards"',source)
@@ -99,15 +77,6 @@ class TestOocPipeline(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"qProduct"):audit_clean_pilot(data,manifest_path)
         write(rows,producer="7"*40)
         with self.assertRaisesRegex(ValueError,"provenance"):audit_clean_pilot(data,manifest_path)
-
-    def test_counterfactual_audit_uses_external_combat_backend_overload(self):
-        source=Path("apps/one_combat.cpp").read_text(encoding="utf-8")
-        begin=source.index("runCounterfactualSurrogateAuditSeed")
-        end=source.index("counterfactualSurrogateAuditGen",begin)
-        audit=source[begin:end]
-        self.assertIn("agent.playoutBattle(gc,bc)",audit)
-        self.assertIn("fight.playoutBattle(branch,bc)",audit)
-        self.assertNotIn("fight.playoutBattle(bc)",audit)
 
     def test_budget_prefixes_and_h_plan(self):
         self.assertEqual(parse_budgets("333,333,334"), [333,333,334])

@@ -62,10 +62,10 @@ They maintain their own conventions and import paths.
 
 Model export scripts have not been moved into a `tools/export/` category.
 Root exporters (`export_combat_model.py`, `export_strategic.py`,
-`export_strategic_tok.py`, `export_win_model.py`,
-`export_ooc_checkpoint.py`) retain their existing locations and invocation
-conventions. The flat `tools/` exporters were removed 2026-11-30 (PRs #1223,
-#1224; see git history).
+`export_strategic_tok.py`, `export_win_model.py`) retain their existing
+locations and invocation conventions. `export_ooc_checkpoint.py` was removed
+2026-11-30 with its C++ loader (PR #1240). The flat `tools/` exporters were
+removed 2026-11-30 (PRs #1223, #1224; see git history).
 
 ## Intentionally retained root clusters
 

@@ -240,6 +240,15 @@ target_include_directories(live_ctm_importer_test PRIVATE include json/include)
 link_ctm_crypto(live_ctm_importer_test)
 
 add_executable(live_silver_importer_test apps/live_silver_importer_test.cpp
+    apps/live_silver_importer_tests/support.cpp
+    apps/live_silver_importer_tests/captured_fixtures.cpp
+    apps/live_silver_importer_tests/card_misc_and_runic_dome.cpp
+    apps/live_silver_importer_tests/multi_monster.cpp
+    apps/live_silver_importer_tests/search_and_mechanics.cpp
+    apps/live_silver_importer_tests/card_selection.cpp
+    apps/live_silver_importer_tests/headbutt_grid.cpp
+    apps/live_silver_importer_tests/successor_reuse.cpp
+    apps/live_silver_importer_tests/generic_import.cpp
     apps/one_combat/live_silver_importer.cpp apps/one_combat/live_silver_mapping.cpp
     apps/one_combat/live_silver_importer_flags.cpp apps/one_combat/live_silver_importer_legacy.cpp
     apps/one_combat/live_silver_importer_runic_dome.cpp
