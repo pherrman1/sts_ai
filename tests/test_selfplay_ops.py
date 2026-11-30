@@ -1,6 +1,5 @@
 """End-to-end runs of tools/az_bench/selfplay.py exercising operations (non-finite guards, packed H2D / packed
-training / fused net, curriculum and forced keys, time-split metrics, early finish, inference pinning, progress
-counters, heart log). Real self-play (selfplay.main on CPU with a built az_bench_native module): slow. Skipped when
+training, curriculum and forced keys, time-split metrics, early finish, progress counters, heart log). Real self-play (selfplay.main on CPU with a built az_bench_native module): slow. Skipped when
 torch or the module is missing."""
 
 import contextlib
@@ -210,27 +209,6 @@ class SelfplaySmoke(unittest.TestCase):
             self.assertGreater(rows[-1]["train_steps"], 0)
             self.assertEqual(rows[-1]["invalid_actions"], 0)
 
-    @unittest.skipUnless(os.environ.get("TRITON_INTERPRET") == "1", "needs TRITON_INTERPRET=1 (fused-net kernel on CPU)")
-    def test_fused_net_run(self):
-        """--fused-net (whole net as one Triton kernel, tools/az_bench/fused_net.py) plays and trains (the kernel's weight
-        refresh after a sync is unit-tested in tests/test_fused_net.py); --gpu-timing is accepted (no CUDA streams on a CPU)."""
-        sp = load()
-        args = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
-                "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
-                "--pack-threads", "1", "--min-replay", "50", "--train-batch", "32", "--window", "5000",
-                "--report", "1", "--sync-steps", "2", "--seed-base", "1400", "--max-runs", "16", "--packed-h2d",
-                "--fused-net", "--gpu-timing", "--utility", "amber"]
-        with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(sp.main(args + ["--out-dir", d]), 0)
-            with open(os.path.join(d, "metrics.jsonl")) as f:
-                rows = [json.loads(l) for l in f]
-            self.assertGreaterEqual(rows[-1]["runs_done"], 16)
-            self.assertGreater(rows[-1]["train_steps"], 0)   # weight syncs may not land before the last run ends;
-            # refresh() after a sync: tests/test_fused_net.py test_refresh_after_weight_change
-            self.assertEqual(rows[-1]["invalid_actions"], 0)
-            self.assertIn("gpu_ms_per_s", rows[-1])
-            self.assertIn("fused_long_rows", rows[-1])
-
     def test_train_packed_run(self):
         """--train-packed trains on packed batches (same loss: ReplayTest.test_packed_batch_same_loss_and_grads)."""
         sp = load()
@@ -316,7 +294,7 @@ class SelfplaySmoke(unittest.TestCase):
 
     def test_time_split_metrics_and_no_pinning_by_default(self):
         """Every report carries the time split (inference batches and rows, phase times of the inference and the
-        training thread, worker CPU); without --pin-inference no affinity is set."""
+        training thread, worker CPU); no CPU affinity is set."""
         sp = load()
         args = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
                 "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
@@ -423,73 +401,6 @@ class SelfplaySmoke(unittest.TestCase):
         self.assertLess(min(r["infer_early_per_batch"] + r["infer_early_packed_per_batch"] for r in busy), 1)
         self.assertTrue(any(r["train_ms_per_s"]["fwd_bwd"] > 0 for r in rows))
         self.assertTrue(any(r["train_ms_per_s"]["fwd_bwd"] > 0 for r in rows))
-
-    def test_pin_inference_run(self):
-        """--pin-inference: the inference thread runs on the given CPU, every other thread on the rest; the run
-        plays and trains; the caller's threads get their CPUs back at the end; a bad list is refused."""
-        sp = load()
-        if not hasattr(os, "sched_setaffinity"):
-            self.skipTest("Linux only")
-        before = os.sched_getaffinity(0)
-        if len(before) < 2:
-            self.skipTest("one CPU")
-        cpu = max(before)
-        rest = before - {cpu}
-        args = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
-                "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
-                "--pack-threads", "1", "--min-replay", "50", "--train-batch", "32", "--window", "5000",
-                "--report", "1", "--sync-steps", "2", "--seed-base", "1500", "--max-runs", "16", "--train-packed"]
-        seen = []
-        real = sp.pin_threads
-
-        def spy(infer_tid, infer_cpus, other_cpus):
-            n = real(infer_tid, infer_cpus, other_cpus)
-            if infer_tid:   # a sweep of the run (the restore at the end passes 0)
-                masks = {}
-                for name in os.listdir("/proc/self/task"):
-                    try:
-                        masks[int(name)] = os.sched_getaffinity(int(name))
-                    except OSError:
-                        pass
-                seen.append((infer_tid, masks))
-            return n
-        sp.pin_threads = spy
-        try:
-            with tempfile.TemporaryDirectory() as d:
-                buf = io.StringIO()
-                with contextlib.redirect_stdout(buf):
-                    self.assertEqual(sp.main(args + ["--out-dir", d, "--pin-inference", str(cpu)]), 0)
-                with open(os.path.join(d, "metrics.jsonl")) as f:
-                    rows = [json.loads(l) for l in f]
-            self.assertEqual(os.sched_getaffinity(0), before)
-            for name in os.listdir("/proc/self/task"):   # threads that outlive the run too
-                try:
-                    self.assertEqual(os.sched_getaffinity(int(name)), before)
-                except OSError:
-                    pass
-        finally:
-            sp.pin_threads = real
-            os.sched_setaffinity(0, before)
-        self.assertIn(f"# pin-inference: thread {seen[0][0]} on CPUs [{cpu}]", buf.getvalue())
-        self.assertGreaterEqual(len(seen), 2)   # after the start and at every report
-        for infer_tid, masks in seen:
-            self.assertNotEqual(infer_tid, 0)
-            self.assertEqual(masks[infer_tid], {cpu})
-            others = [m for t, m in masks.items() if t != infer_tid]
-            self.assertGreaterEqual(len(others), 4)   # main, trainer, 2 workers
-            self.assertTrue(all(m == rest for m in others))
-        self.assertGreaterEqual(rows[-1]["runs_done"], 16)
-        self.assertGreater(rows[-1]["train_steps"], 0)
-        for r in rows:
-            self.assertEqual(r["pin_inference"]["cpus"], [cpu])
-            self.assertEqual(r["pin_inference"]["other_cpus"], sorted(rest))
-            self.assertGreaterEqual(r["pin_inference"]["other_threads"], 4)
-        for bad in (str(max(before) + 1000), ",".join(str(c) for c in sorted(before))):
-            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stderr(io.StringIO()) as err:
-                with self.assertRaises(SystemExit):
-                    sp.main(args + ["--out-dir", d, "--pin-inference", bad])
-            self.assertIn("--pin-inference", err.getvalue())
-            self.assertEqual(os.sched_getaffinity(0), before)
 
 
 if __name__ == "__main__":

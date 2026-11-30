@@ -86,37 +86,6 @@ class SelfplaySmoke(unittest.TestCase):
         with self.assertRaises(SystemExit):
             sp.main(common + ["--out-dir", "/nonexistent", "--enemy-map-bias"])
 
-    def test_check_enemy_gate(self):
-        """--check-enemy-gate: a checkpoint without encounter parts on a window with encounter tokens (saved by a
-        later --enemy-tokens run): the gated net (gates 0) equals the net without them on the stripped states."""
-        sp = load()
-        common = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
-                  "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
-                  "--pack-threads", "1", "--min-replay", "50", "--train-batch", "32", "--window", "5000",
-                  "--report", "1", "--sync-steps", "2", "--seed-base", "580", "--ascension", "1",
-                  "--compact-samples", "--utility", "amber"]
-        with tempfile.TemporaryDirectory() as d:
-            rep = os.path.join(d, "replay")
-
-            def ckpt():
-                return sorted(glob.glob(os.path.join(d, "ckpt_*.pt")), key=os.path.getmtime)[-1]
-
-            self.assertEqual(sp.main(common + ["--out-dir", d, "--max-runs", "6"]), 0)
-            c0 = ckpt()
-            self.assertEqual(sp.main(common + ["--out-dir", d, "--max-runs", "12", "--resume", c0, "--enemy-tokens",
-                                               "--enemy-map-bias", "--replay-save", rep]), 0)
-            self.assertEqual(sp.main(common + ["--out-dir", d, "--resume", c0, "--enemy-tokens", "--enemy-map-bias",
-                                               "--replay-load", rep, "--check-enemy-gate", "3", "--compile"]), 0)
-            with open(os.path.join(d, "enemy_gate_check.json")) as f:
-                res = json.load(f)
-        self.assertGreater(res["rows_with_encounter_tokens"], 0)
-        self.assertEqual(set(res["gates"]), {0.0})
-        for tag in ("train_enc_rows", "train_other_rows", "infer_enc_rows", "infer_other_rows", "infer_compiled"):
-            for k, v in res["max_abs_diff"][tag].items():
-                self.assertLess(v, 1e-4, (tag, k))
-        self.assertIn("with_gates_only", res["train_step_ms"])
-        self.assertGreater(res["train_step_ms"]["with"], 0)
-
     def test_replay_save_load_and_ascension_file(self):
         """--replay-save at the final stop, --replay-load on resume from that checkpoint: the window continues
         (replay_loaded, samples_added carried on); a window saved at another step is not loaded (empty window, the run
@@ -242,41 +211,50 @@ class SelfplaySmoke(unittest.TestCase):
             self.assertGreater(c2["step"], c["step"])   # training resumes (the replay-ratio cap counts from the resume)
             self.assertGreaterEqual(c2["runs_done"], 32)
 
-    def test_weight_ema_and_lr_anneal_run(self):
-        """--weight-ema: the checkpoint carries the average (differs from the raw weights), a resume keeps it and
-        its update count; --lr-anneal-*: the metrics' lr follows the cosine; LR_ANNEAL file starts one live."""
+    def test_lr_anneal_run_and_removed_keys_resume(self):
+        """--lr-anneal-*: the metrics' lr follows the cosine; LR_ANNEAL file starts one live. A checkpoint that carries
+        the keys of flags removed on 2026-11-30 (args, a --weight-ema "ema" entry, counters.ema_updates) resumes: the
+        keys are ignored, the resumed run writes no "ema" entry."""
         sp = load()
         common = ["--module-dir", os.path.dirname(MODULES[0]), "--device", "cpu", "--workers", "2", "--games", "4",
                   "--full-sims", "8", "--fast-sims", "4", "--batch", "32", "--row-buckets", "32", "--pack-step", "32",
                   "--pack-threads", "1", "--min-replay", "50", "--train-batch", "32", "--window", "5000",
                   "--report", "1", "--sync-steps", "2", "--seed-base", "560", "--warmup-steps", "1"]
         with tempfile.TemporaryDirectory() as d:
-            rc = sp.main(common + ["--out-dir", d, "--max-runs", "16", "--weight-ema", "0.99",
+            rc = sp.main(common + ["--out-dir", d, "--max-runs", "16",
                                    "--lr-anneal-start", "0", "--lr-anneal-steps", "10", "--lr-anneal-final", "0.25"])
             self.assertEqual(rc, 0)
             with open(os.path.join(d, "metrics.jsonl")) as f:
                 rows = [json.loads(l) for l in f]
             last = rows[-1]
             self.assertGreater(last["train_steps"], 0)
-            self.assertEqual(last["weight_ema_updates"], last["train_steps"])
+            self.assertNotIn("weight_ema_updates", last)
             self.assertAlmostEqual(last["lr"], 1e-3 * sp.lr_anneal_factor(last["train_steps"], [0, 10, 0.25]))
             ck = sorted(glob.glob(os.path.join(d, "ckpt_*.pt")), key=os.path.getmtime)[-1]
             blob = torch.load(ck)
-            raw = list(blob["net"].values())
-            self.assertEqual(len(blob["ema"]), len(raw))
-            self.assertEqual(blob["counters"]["ema_updates"], blob["counters"]["step"])
+            self.assertNotIn("ema", blob)
             self.assertEqual(blob["counters"]["lr_anneal"], [0, 10, 0.25])
-            if blob["counters"]["step"] > 1:
-                self.assertTrue(any(not torch.equal(e, r) for e, r in zip(blob["ema"], raw)))
-            # Resume: average and anneal carried over; a live LR_ANNEAL file replaces the anneal.
+            for key in ("weight_ema", "check_enemy_gate", "pin_inference", "copy_stream", "fused_net",
+                        "widening_c", "widening_alpha"):
+                self.assertNotIn(key, blob["args"])
+            # The removed flags' keys as an older checkpoint holds them.
+            blob["args"].update(weight_ema=0.99, check_enemy_gate=0, pin_inference="", copy_stream=False,
+                                fused_net=False, widening_c=None, widening_alpha=None)
+            blob["ema"] = [t.float().clone() + 1.0 for t in blob["net"].values()]
+            blob["counters"]["ema_updates"] = 7
+            old = os.path.join(d, "old_keys.pt")
+            torch.save(blob, old)
+            # Resume: anneal carried over; a live LR_ANNEAL file replaces the anneal.
             with open(os.path.join(d, "LR_ANNEAL"), "w") as f:
                 f.write("1000 0.5\n")
-            rc = sp.main(common + ["--out-dir", d, "--max-runs", "24", "--weight-ema", "0.99", "--resume", ck])
+            rc = sp.main(common + ["--out-dir", d, "--max-runs", "24", "--resume", old])
             self.assertEqual(rc, 0)
             self.assertTrue(os.path.exists(os.path.join(d, "LR_ANNEAL.applied")))
-            c2 = torch.load(sorted(glob.glob(os.path.join(d, "ckpt_*.pt")), key=os.path.getmtime)[-1])["counters"]
-            self.assertEqual(c2["ema_updates"], c2["step"])
-            self.assertEqual(c2["lr_anneal"][1:], [1000, 0.5])
+            b2 = torch.load(sorted(glob.glob(os.path.join(d, "ckpt_*.pt")), key=os.path.getmtime)[-1])
+            self.assertNotIn("ema", b2)
+            self.assertGreater(b2["counters"]["step"], blob["counters"]["step"])
+            self.assertEqual(b2["counters"]["ema_updates"], 7)   # carried as an unread counter
+            self.assertEqual(b2["counters"]["lr_anneal"][1:], [1000, 0.5])
 
     def test_amber_utility_run_and_init_net(self):
         """--utility amber trains the per-floor HP head on the driver's labels; --init-net starts it from a floor-hp

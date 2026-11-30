@@ -104,10 +104,8 @@ flag name.
 | `--chance-on-reveal` | off | on | live (§875) |  |  | Amber Eye: an out-of-combat search edge is a chance edge only when its step reveals hidden information (an RNG draw, a pre-shuffled pool / encounte... |
 | `--cross-combat` | off | on | live (§875) |  |  | Amber Eye: one search over combat and out-of-combat states (fight starts and won fights are expanded instead of being net-valued leaves) |
 | `--sim-help` | off | on | live (§875) |  |  | Amber Eye's simulator help: reward gold taken automatically, forced positions skipped also inside the search, buying Prismatic Shard banned |
-| `--widening-c` | — | — | off, negative result |  | §862 BUILT; §863 NEGATIVE (C 1.0 / alpha 0.5 vs 3.7028/0.52389), defaults kept | search (2026-11-25, default unset = 3.7028, Silver's constant): chance-node progressive widening; a chance edge with n visits samples a new outcome... |
 | `--max-backup` | `0` | — | off, negative result |  | §865 BUILT; §866 NEGATIVE (max vs mean backup at 64 sims), default kept | search (2026-11-25, default 0 = off, mean backup as in Amber Eye / mctx): max backup. |
 | `--max-targets` | off | — | off, never adopted |  | §867 BUILT, never benched; needs --max-backup which §866 found NEGATIVE | search targets (2026-11-25, default off; needs --max-backup and --value-ema-search): the outcome / HP search targets and the scalar search value co... |
-| `--widening-alpha` | — | — | off, negative result |  | §862 BUILT; §863 NEGATIVE (C 1.0 / alpha 0.5 vs 3.7028/0.52389), defaults kept | search (2026-11-25, default unset = 0.52389): the exponent alpha of --widening-c |
 | `--stall-log` | off | on | live (§875) |  |  | diagnostic (2026-11-21, default off; play and training unchanged): append one JSON record per run ended by a stall guard (a loss: fight past --max-... |
 | `--death-log` | — | — | bench/probe |  | bench and probe scripts in `evidence/amber_combat_gap_20261127/`, `evidence/leaf_rollout_mix_20261129/`; §861, §877-§880 | diagnostic (2026-11-25, default off; play and training unchanged): append one JSON record per finished run (wins too) to PATH: result, end cause, a... |
 | `--fight-roots` | '' | — | bench/probe |  | bench and probe scripts in `evidence/amber_combat_gap_20261127/`, `evidence/leaf_rollout_mix_20261129/`; §861, §877-§880 | research (2026-11-27, default off): comma-separated one_combat expertfights state dumps (STS_EXPERT_FIGHTS_DUMP=1, <out>.states); every dumped figh... |
@@ -138,7 +136,6 @@ flag name.
 | `--enemy-gate-key` | off | on | live (§875) | A |  | --enemy-tokens: key gate instead of the mix of two attentions: one softmax with log g added to the encounter keys' scores (their weights times g; a... |
 | `--enemy-train-kernel` | off | on | live (§875) |  |  | --enemy-tokens with --train-packed: training attention through own Triton kernels with gradients on the packed tokens (tools/az_bench/varlen_attn_t... |
 | `--enemy-lr-scale` | `0.01` | `0.1` | live (§875) |  |  | --enemy-tokens / --enemy-map-bias: learning rate of the gates and the bias table as a share of --lr (their own optimizer group). |
-| `--check-enemy-gate` | `0` | — | diagnostic |  | §838-§849 offline gate check (done; enemy tokens live since §848/§875) | offline check of --enemy-tokens instead of a run (needs --enemy-tokens and --replay-load of a window with encounter tokens): on BATCHES training ba... |
 | `--batch` | `2048` | — | live default | A |  |  |
 | `--row-buckets` | `2048` | — | live default | A |  | batch rows padded to these (one size keeps compiled shapes few) |
 | `--tok-buckets` | `32,40,48,56,64,80,96,128,212` | — | live default | A |  |  |
@@ -150,23 +147,19 @@ flag name.
 | `--act-pack-step` | `1024` | — | live default | A |  | --packed-heads: the list of live actions is padded to a multiple of this |
 | `--compile` | off | on | live (§875) | A |  | inference: torch.compile |
 | `--attn-row-bounds` | off | on | live (§875) |  |  | inference on a GPU: the varlen attention kernel ends each row's key loop at the row's own length and skips query blocks past it, instead of running... |
-| `--fused-net` | off | — | off, negative result |  | §818 slower than compiled three-kernel path (272k vs 331k pos/s, 0.82x) | inference: the whole net as one Triton kernel per batch (tools/az_bench/fused_net.py; same math, fp32 residual stream); needs --packed-h2d, not wit... |
 | `--gpu-timing` | off | on | live (§875) |  |  | log GPU time per second of the inference forward and of the training steps (CUDA events on each thread's stream; the two streams run concurrently,... |
 | `--packed-h2d` | off | on | live (§875) |  |  | inference: the driver packs only the live tokens (tok_type / ids / f [N], pack_idx, seq_off from C++), so the host-to-GPU copy has no dead slots (n... |
-| `--copy-stream` | off | — | off, never adopted |  | no ledger mention; perf idea, never adopted | inference: host-to-GPU copies on their own CUDA stream, overlapping the previous batch's forward (same outputs) |
 | `--early-finish` | off | on | live (§875) |  |  | inference loop: while it waits for the next batch's rows, and again right after packing them, hand the previous batch's results to the workers if t... |
 | `--parallel-nodes` | `0` | `4` | live (§875) |  |  | search: up to P evaluations in flight per root candidate's subtree, spread by virtual losses (RunConfig::parallelNodes; Amber Eye self-play: 4). |
-| `--pin-inference` | '' | — | off, negative result |  | §820 +10.2% with savescum; §821 not shown without savescum; §825 INCONCLUSIVE, 'the run stays without pinning' | CPU affinity (default off; Linux): the inference thread runs on these logical CPUs (a list such as 5,11, or 'auto' = the SMT siblings of the highes... |
 | `--window` | `500000` | `10000000` | live (§875) | L A |  | replay window (samples) |
 | `--min-replay` | `20000` | — | live default |  | not in §875 FLAGS_CUR, so the default applies (**Unverified**: the PC wrapper) | samples before training starts |
 | `--train-batch` | `1024` | — | live default |  |  |  |
 | `--train-packed` | off | on | live (§875) |  |  | training: batches with only the live tokens (forward_packed: per-token work without the padding to the longest sample; same loss up to float rounding) |
 | `--replay-ratio` | `2.0` | — | live default |  |  | max trained / generated samples |
-| `--policy-frac` | `0.0` | — | off, never adopted |  | no ledger mention; test_policy_frac (7) | min share of policy rows per train batch |
+| `--policy-frac` | `0.0` | — | off, never adopted | A | no ledger mention; kept 2026-11-30: `tools/agent/make_compat_fixture.py` and `tests/test_amber_compat.py` read `args["policy_frac"]` from checkpoints and pass it to `Replay.sample` | min share of policy rows per train batch |
 | `--lr` | `0.001` | `3e-4` | live (§875) |  |  |  |
 | `--weight-decay` | `0.0001` | — | live default |  |  |  |
 | `--warmup-steps` | `500` | — | live default |  |  |  |
-| `--weight-ema` | `0.0` | — | off, never adopted |  | §850 BUILT 'not tested live'; §858 related checkpoint averaging INCONCLUSIVE | decay of an exponential moving average of the training net's weights (Polyak averaging; e.g. |
 | `--lr-anneal-start` | `-1` | `2000000000` | live (§875) |  |  | training step at which the learning rate starts a cosine decay to --lr-anneal-final x --lr over --lr-anneal-steps steps (-1 = off, default; a resum... |
 | `--lr-anneal-steps` | `0` | `1` | live (§875) |  |  | --lr-anneal-start: length of the decay in steps |
 | `--lr-anneal-final` | `0.1` | `1.0` | live (§875) |  |  | --lr-anneal-start: learning rate factor at the end of the decay (kept afterwards) |
@@ -190,6 +183,22 @@ flag name.
 | `--seed` | `0` | — | live default |  |  | weight init / search / sampling seed (not a run seed) |
 | `--device` | `cuda` if available, else `cpu` | — | live default |  | default is `cuda` when torch sees a GPU; the PC run uses the GPU (§875) |  |
 | `--test-max-hp` | `0` | — | test only |  | tests/test_selfplay.py (6 uses); RunConfig::testMaxHp | tests only |
+
+## Removed flags
+
+Removed from `selfplay.py` on 2026-11-30 (refactor package w4azpy; last commit with them: `0231564d0`). Passing
+one now fails with argparse's "unrecognized arguments" error. None was in §875 `FLAGS_CUR`, a profile under
+`tools/az_bench/profiles/`, or a launcher script. Old checkpoints that carry their keys in `args` (or an `"ema"`
+entry / `counters.ema_updates` from a `--weight-ema` run) still resume: the keys are ignored.
+
+| Flag | Evidence | Notes |
+| --- | --- | --- |
+| `--check-enemy-gate` | §838-§849 offline gate check, done | `enemy_gate_check()` removed with it |
+| `--pin-inference` | §820/§821/§825, the run stayed without pinning | `parse_cpu_list`, `pin_inference_cpus`, `pin_threads` removed; metrics key `pin_inference` (only with the flag) gone |
+| `--copy-stream` | no ledger mention, never adopted | host-to-GPU copies stay on the inference stream as before |
+| `--fused-net` | §818, 0.82x the compiled path | `tools/az_bench/fused_net.py`, `fused_net_bench.py`, `tests/test_fused_net.py` removed; metrics key `fused_long_rows` (only with the flag) gone |
+| `--widening-c`, `--widening-alpha` | §862 BUILT, §863 NEGATIVE | flags only: `RunConfig::wideningC/Alpha` and the `RunDriver(widening_c=, widening_alpha=)` kwargs keep Silver's constants |
+| `--weight-ema` | §850 BUILT, not tested live | `weight_ema_update` removed; metrics key `weight_ema_updates` (only with the flag) gone |
 
 ## Invariants and assumptions
 

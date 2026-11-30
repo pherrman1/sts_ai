@@ -1,7 +1,6 @@
 """Reporting and system helpers of tools/az_bench/selfplay.py: the per-ascension progress window, malloc_trim /
-RSS, and the inference CPU pinning choice. Fast, no games."""
+RSS. Fast, no games."""
 
-import os
 import sys
 import unittest
 
@@ -64,47 +63,6 @@ class MallocTrimTest(unittest.TestCase):
             self.skipTest("glibc only")
         self.assertTrue(sp.malloc_trim())
         self.assertGreater(sp.rss_gb(), 0)
-
-
-class PinInferenceTest(unittest.TestCase):
-    def test_cpu_list(self):
-        sp = load()
-        self.assertEqual(sp.parse_cpu_list("5,11"), {5, 11})
-        self.assertEqual(sp.parse_cpu_list("0-2, 6\n"), {0, 1, 2, 6})
-        self.assertEqual(sp.parse_cpu_list(""), set())
-
-    def test_choice_and_refusals(self):
-        sp = load()
-        allowed = set(range(12))
-        self.assertEqual(sp.pin_inference_cpus("5,11", allowed), {5, 11})
-        with self.assertRaisesRegex(ValueError, "not in this process"):
-            sp.pin_inference_cpus("5,12", allowed)
-        with self.assertRaisesRegex(ValueError, "no CPU left"):
-            sp.pin_inference_cpus("0-11", allowed)
-        with self.assertRaisesRegex(ValueError, "no CPU given"):
-            sp.pin_inference_cpus(",", allowed)
-        with self.assertRaises(ValueError):
-            sp.pin_inference_cpus("five", allowed)
-
-    def test_auto_is_the_top_cpus_core(self):
-        """auto = the SMT siblings of the highest allowed CPU, as far as they are allowed."""
-        sp = load()
-        if not hasattr(os, "sched_getaffinity"):
-            self.skipTest("Linux only")
-        allowed = os.sched_getaffinity(0)
-        if len(allowed) < 2:
-            self.skipTest("one CPU")
-        top = max(allowed)
-        want = {top}
-        path = f"/sys/devices/system/cpu/cpu{top}/topology/thread_siblings_list"
-        if os.path.exists(path):
-            with open(path) as fh:
-                want = sp.parse_cpu_list(fh.read()) & allowed
-        if not allowed - want:
-            self.skipTest("one core")
-        got = sp.pin_inference_cpus("auto", allowed)
-        self.assertEqual(got, want)
-        self.assertIn(top, got)
 
 
 if __name__ == "__main__":
