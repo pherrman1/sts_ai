@@ -3816,17 +3816,11 @@ void configureLiveOocMcts() {
         return colon == std::string::npos || number(text.substr(colon + 1), b);
     };
     if (const char *noise = std::getenv("STS_OOC_MCTS_ROOT_NOISE")) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_ROOT_NOISE is unavailable in the live advisor");
-#endif
         if (!parsePair(noise, liveRootNoiseFraction, liveRootNoiseAlpha)
                 || !(liveRootNoiseFraction > 0 && liveRootNoiseFraction <= 1) || !(liveRootNoiseAlpha > 0))
             throw std::runtime_error("STS_OOC_MCTS_ROOT_NOISE must be FRACTION[:ALPHA] with FRACTION in (0, 1], ALPHA > 0");
     }
     if (const char *gumbel = std::getenv("STS_OOC_MCTS_GUMBEL_ROOT"); gumbel && *gumbel) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_GUMBEL_ROOT is unavailable in the live advisor");
-#endif
         double m = 0;
         if (!parsePair(gumbel, m, liveGumbelRootScale) || m < 2 || m > 64 || m != std::floor(m) || !(liveGumbelRootScale >= 0))
             throw std::runtime_error("STS_OOC_MCTS_GUMBEL_ROOT must be M[:SCALE] with integer M in [2, 64], SCALE >= 0");
@@ -3835,18 +3829,12 @@ void configureLiveOocMcts() {
         liveGumbelRootActions = std::uint32_t(m);
     }
     if (const char *cap = std::getenv("STS_OOC_MCTS_GUMBEL_QCAP"); cap && *cap) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_GUMBEL_QCAP is unavailable in the live advisor");
-#endif
         char *end = nullptr;
         liveGumbelQCap = std::strtod(cap, &end);
         if (end == cap || *end || !std::isfinite(liveGumbelQCap) || !(liveGumbelQCap > 0))
             throw std::runtime_error("STS_OOC_MCTS_GUMBEL_QCAP must be a finite number > 0");
     }
     if (const char *compare = std::getenv("STS_OOC_MCTS_ROOT_COMPARE"); compare && *compare) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_ROOT_COMPARE is unavailable in the live advisor");
-#endif
         if (liveFullBudgetFraction <= 0)
             throw std::runtime_error("STS_OOC_MCTS_ROOT_COMPARE requires STS_OOC_MCTS_FULL_BUDGET_FRACTION");
         liveRootComparePath = compare;
@@ -3854,9 +3842,6 @@ void configureLiveOocMcts() {
         if (!out) throw std::runtime_error("STS_OOC_MCTS_ROOT_COMPARE cannot open output");
     }
     if (const char *price = std::getenv("STS_OOC_CAMPFIRE_PRICE"); price && *price) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_CAMPFIRE_PRICE is unavailable in the live advisor");
-#endif
         liveCampfirePricePath = price;
         if (!std::ofstream(liveCampfirePricePath, std::ios::app))
             throw std::runtime_error("STS_OOC_CAMPFIRE_PRICE cannot open output");
@@ -3908,9 +3893,6 @@ void configureLiveOocMcts() {
         throw std::runtime_error("STS_OOC_CAMPFIRE_PRICE_N, _SCREENS, _TOP, _RECORDS and _ACT_END_ONLY require "
                                  "STS_OOC_CAMPFIRE_PRICE");
     if (const char *audit = std::getenv("STS_OOC_CTM_AUDIT"); audit && *audit) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_CTM_AUDIT is unavailable in the live advisor");
-#endif
         liveCtmAuditPath = audit;
         liveCtmAuditDone.clear();
         {
@@ -3939,9 +3921,6 @@ void configureLiveOocMcts() {
                || std::getenv("STS_OOC_CTM_AUDIT_SILVER_SIMS") || std::getenv("STS_OOC_CTM_AUDIT_TOP"))
         throw std::runtime_error("STS_OOC_CTM_AUDIT_N, _EVERY, _SILVER_SIMS and _TOP require STS_OOC_CTM_AUDIT");
     if (const char *probe = std::getenv("STS_OOC_ROOT_PROBE"); probe && *probe) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_ROOT_PROBE is unavailable in the live advisor");
-#endif
         liveRootProbePath = probe;
         if (!std::ofstream(liveRootProbePath, std::ios::app))
             throw std::runtime_error("STS_OOC_ROOT_PROBE cannot open output");
@@ -4018,9 +3997,6 @@ void configureLiveOocMcts() {
     if (liveGumbelQCap > 0 && !liveGumbelRootActions && liveRootComparePath.empty())
         throw std::runtime_error("STS_OOC_MCTS_GUMBEL_QCAP requires STS_OOC_MCTS_GUMBEL_ROOT or STS_OOC_MCTS_ROOT_COMPARE");
     if (const char *sample = std::getenv("STS_OOC_MCTS_PLAY_SAMPLE")) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_PLAY_SAMPLE is unavailable in the live advisor");
-#endif
         double floor = -1;
         if (!parsePair(sample, floor, livePlaySampleTemperature) || floor < 0 || floor != std::floor(floor) || floor > 100
                 || !(livePlaySampleTemperature > 0))
@@ -4086,19 +4062,12 @@ void configureLiveOocMcts() {
         const char *model = std::getenv("STS_OOC_MCTS_SCREEN_LEAF_MODEL");
         if (liveOptions.screenGbm && (!model || !*model)) model = kDefaultScreenGbmModel;
         if (!model || !*model) throw std::runtime_error("STS_OOC_MCTS_LEAF_VALUE=screen requires STS_OOC_MCTS_SCREEN_LEAF_MODEL");
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_VALUE=screen is unavailable in the live advisor");
-#else
         if (liveOptions.screenGbm)
             liveOptions.screenLeafGbm = std::make_shared<const ScreenLeafGbm>(model, richIdxMap(),
                 int(richIdxMap().size()), kScreenGbmAnchor);
         else liveOptions.screenLeafNet = std::make_shared<const ScreenLeafNet>(model);
-#endif
     }
     if (const char *model = std::getenv("STS_OOC_MCTS_LEAF_WIN_MODEL"); model && *model) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_WIN_MODEL is unavailable in the live advisor");
-#else
         // The screen leaves are residuals on the pinned X2-B anchor, and the
         // boss/constant leaves use no win model, so only native/direct qualify.
         if (liveOptions.screenLeaf || liveOptions.bossLeaf || liveOptions.bossRollout || liveOptions.constantLeaf)
@@ -4108,23 +4077,15 @@ void configureLiveOocMcts() {
             throw std::runtime_error("STS_OOC_MCTS_LEAF_WIN_MODEL failed to load a logistic win model");
         liveOptions.leafWinNet = std::move(net);
         liveOptions.leafWinPath = model;
-#endif
     }
     if (const char *model = std::getenv("STS_OOC_MCTS_LEAF_HEART_MODEL"); model && *model) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_HEART_MODEL is unavailable in the live advisor");
-#else
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
         if (!leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet)
             throw std::runtime_error("STS_OOC_MCTS_LEAF_HEART_MODEL requires STS_OOC_MCTS_LEAF_VALUE=native and no STS_OOC_MCTS_LEAF_WIN_MODEL");
         liveOptions.heartLeaf = std::make_shared<const HeartLeafModel>(model);
         liveOptions.heartLeafPath = model;
-#endif
     }
     if (const char *student = std::getenv("STS_OOC_MCTS_LEAF_STUDENT"); student && *student) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_STUDENT is unavailable in the live advisor");
-#else
         // The §494 student learned rollout values on the native leaf anchor; sibling
         // capture's repeat rollouts would be replaced by the student itself.
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
@@ -4134,12 +4095,8 @@ void configureLiveOocMcts() {
             throw std::runtime_error("STS_OOC_MCTS_LEAF_STUDENT excludes leaf and sibling capture");
         liveOptions.rolloutStudent = std::make_shared<const RolloutStudent>(student);
         liveOptions.rolloutStudentPath = student;
-#endif
     }
     if (const char *weights = std::getenv("STS_OOC_MCTS_LEAF_HEART1_VALUE"); weights && *weights) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_HEART1_VALUE is unavailable in the live advisor");
-#else
         // Replaces only the native X2-B anchor; the screen leaves use it as a residual base and
         // sibling/leaf capture records it as "x2b".
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
@@ -4156,7 +4113,6 @@ void configureLiveOocMcts() {
         liveOptions.heart1ValueNet = std::move(net);
         liveOptions.heart1ValuePath = weights;
         liveOptions.heart1ValueSha256 = fileSha256Hex(weights);
-#endif
     }
     if (const char *weight = std::getenv("STS_OOC_MCTS_LEAF_HEART1_VALUE_WEIGHT")) {
         const std::string value(weight);
@@ -4171,9 +4127,6 @@ void configureLiveOocMcts() {
     // "0" keeps the raw anchor; unset selects the ADR-0057 default below.
     const char *leafCalibrationEnv = std::getenv("STS_OOC_MCTS_LEAF_CALIBRATION");
     if (const char *raw = leafCalibrationEnv; raw && *raw && std::string(raw) != "0") {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_CALIBRATION is unavailable in the live advisor");
-#else
         // "a1,a2,a3,a4:b" (value-head plan M0). Captures record the raw anchor as "x2b", so they stay off.
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
         if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet
@@ -4186,7 +4139,6 @@ void configureLiveOocMcts() {
         if (!numbers)
             throw std::runtime_error("STS_OOC_MCTS_LEAF_CALIBRATION must be a1,a2,a3,a4:b with finite values and b > 0");
         liveOptions.leafCalibration = std::move(*numbers);
-#endif
     }
     // Referee rollouts must end only in a death or a Heart kill: plain checkpoint rollouts, no early leaf.
     if (liveSibling && liveSibling->refereeRepeats
@@ -4196,9 +4148,6 @@ void configureLiveOocMcts() {
         throw std::runtime_error("STS_OOC_SIBLING_REFEREE requires checkpoint rollouts without a direct, screen, boss, "
                                  "constant or student leaf");
     if (const char *path = std::getenv("STS_OOC_MCTS_LEAF_COMPARE"); path && *path) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE is unavailable in the live advisor");
-#else
         // The incumbent is the plain native X2-B leaf with checkpoint rollouts; captures and the root compare would
         // also see the extra searches.
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
@@ -4224,13 +4173,9 @@ void configureLiveOocMcts() {
         }
         if (!std::ofstream(path, std::ios::app)) throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE cannot open output");
         liveLeafCompare = std::move(compare);
-#endif
     } else if (std::getenv("STS_OOC_MCTS_LEAF_COMPARE_ARMS") || std::getenv("STS_OOC_MCTS_LEAF_COMPARE_REFEREE"))
         throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE_ARMS and _REFEREE require STS_OOC_MCTS_LEAF_COMPARE");
     if (const char *raw = std::getenv("STS_OOC_REFEREE_ACT_END")) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_REFEREE_ACT_END is unavailable in the live advisor");
-#else
         // The act-end value reads the native X2-B (the leaf-value dependency) whatever the run's own leaf.
         if (!(liveSibling && liveSibling->refereeRepeats) && !(liveLeafCompare && liveLeafCompare->referee)
                 && liveCampfirePricePath.empty())
@@ -4239,7 +4184,6 @@ void configureLiveOocMcts() {
         const auto numbers = parseLeafCalibration(raw);
         if (!numbers) throw std::runtime_error("STS_OOC_REFEREE_ACT_END must be a1,a2,a3,a4:b with b > 0");
         liveOptions.refereeActEndCalibration = *numbers;
-#endif
     }
     liveSearchMode = LiveSearchMode::Mcts; liveParticleConfig = {}; liveSearchTracePath.clear(); liveSearchCompare = false;
     liveSearchScreens = ~0u; liveSearchScreensSet = false; liveSearchScreensA20Default = false;
@@ -4265,9 +4209,6 @@ void configureLiveOocMcts() {
                 liveSearchScreens |= 1u << int(it->second);
             }
         }
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_SCREENS is unavailable in the live advisor");
-#endif
         if (!liveEnabled || !liveOptions.heart1Prior)
             throw std::runtime_error("STS_OOC_MCTS_SCREENS needs STS_OOC_MCTS=1 with a heart1 prior (student_sel "
                 "decides the unlisted screens)");
@@ -4275,9 +4216,6 @@ void configureLiveOocMcts() {
     liveCardRule = LiveCardRule::Off; liveCardRuleNet.reset(); liveCardRulePath.clear(); liveCardRuleSha256.clear();
     liveCardRuleSims = 8192; liveCardRuleBossEdge = false;
     if (const char *rule = std::getenv("STS_OOC_MCTS_CARD_RULE"); rule && *rule) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_CARD_RULE is unavailable in the live advisor");
-#else
         const std::string value(rule);
         if (value == "value") liveCardRule = LiveCardRule::Value;
         else if (value == "search") liveCardRule = LiveCardRule::Search;
@@ -4305,7 +4243,6 @@ void configureLiveOocMcts() {
                 throw std::runtime_error("STS_OOC_MCTS_CARD_RULE_BOSS_EDGE must be 1 with STS_OOC_MCTS_CARD_RULE=search");
             liveCardRuleBossEdge = true;
         }
-#endif
     } else for (const char *key : {"STS_OOC_MCTS_CARD_RULE_HEART1_VALUE", "STS_OOC_MCTS_CARD_RULE_SIMS",
                                    "STS_OOC_MCTS_CARD_RULE_BOSS_EDGE"})
         if (const char *v = std::getenv(key); v && *v)
@@ -4344,9 +4281,6 @@ void configureLiveOocMcts() {
             throw std::runtime_error("STS_OOC_MCTS_SEARCH_COMPARE requires STS_OOC_MCTS_SEARCH_TRACE");
     }
     if (liveSearchMode != LiveSearchMode::Mcts || liveSearchCompare) {
-#ifdef STS_LIVE_ADVISOR
-        throw std::runtime_error("STS_OOC_MCTS_SEARCH_MODE and _SEARCH_COMPARE are unavailable in the live advisor");
-#endif
         // The particle planners replace the whole root search: options that read or reshape a PUCT tree, or that
         // observe its leaves, have no meaning there and fail closed.
         if (!liveEnabled || !liveOptions.checkpointLeaves || liveOptions.cpuBudgetSeconds > 0 || liveLeafCompare
@@ -6144,9 +6078,6 @@ bool oocCardRulePolicyStep(GameContext &gc, const PathHistory &path, std::uint64
     return oocMctsPolicyStep(gc, path, seed, index, metrics);
 }
 void observeOocCampfirePrice(const GameContext &gc, const PathHistory &path, std::uint64_t seed, std::uint64_t index) {
-#ifdef STS_LIVE_ADVISOR
-    (void)gc; (void)path; (void)seed; (void)index;
-#else
     if (liveCampfirePricePath.empty() || !liveEnabled || !(liveCampfirePriceScreens & (1u << int(gc.screenState)))
             || gc.outcome != sts::GameOutcome::UNDECIDED)
         return;
@@ -6185,7 +6116,6 @@ void observeOocCampfirePrice(const GameContext &gc, const PathHistory &path, std
     std::lock_guard<std::mutex> lock(liveTraceMutex);
     std::ofstream out(liveCampfirePricePath, std::ios::app);
     if (!out || !(out << row.dump() << '\n')) throw std::runtime_error("STS_OOC_CAMPFIRE_PRICE write failed");
-#endif
 }
 bool rootProbeIndex(std::uint64_t index) {
     return !liveRootProbePath.empty() && liveRootProbeIndices.count(index) > 0;
@@ -6208,9 +6138,6 @@ std::string publicEffectFingerprint(const GameContext &g) {
 #endif
 void observeOocRootProbe(const GameContext &gc, const PathHistory &path, std::uint64_t seed, std::uint64_t index,
     const std::function<void(GameContext &)> &productionStep) {
-#ifdef STS_LIVE_ADVISOR
-    (void)gc; (void)path; (void)seed; (void)index; (void)productionStep;
-#else
     if (!rootProbeIndex(index) || !liveEnabled || gc.outcome != sts::GameOutcome::UNDECIDED) return;
     const auto searchSeed = oocMctsSearchSeed(seed, index);
     nlohmann::json row = {{"schema", "ooc-root-probe-v1"}, {"seed", seed}, {"decisionIndex", index},
@@ -6424,7 +6351,6 @@ void observeOocRootProbe(const GameContext &gc, const PathHistory &path, std::ui
         std::fflush(nullptr);
         std::_Exit(0);
     }
-#endif
 }
 bool executeOocRootKey(GameContext &gc, const PathHistory &path, const std::string &key, std::string &error) {
     if (!liveEnabled) { error = "forced_key_requires_live_ooc_mcts"; return false; }
@@ -6553,11 +6479,6 @@ std::mutex valueChooserMutex;
 }
 
 bool valueChooserStep(GameContext &gc, const PathHistory &path, std::uint64_t seed, std::uint64_t index) {
-#ifdef STS_LIVE_ADVISOR
-    (void)gc; (void)path; (void)seed; (void)index;
-    if (valueChooserConfig()) throw std::runtime_error("STS_OOC_VALUE_CHOOSER is unavailable in the live advisor");
-    return false;
-#else
     const auto &config = valueChooserConfig();
     if (!config || !(config->screens & (1u << int(gc.screenState))) || !(config->acts & (1u << gc.act))
             || gc.outcome != sts::GameOutcome::UNDECIDED)
@@ -6636,7 +6557,6 @@ bool valueChooserStep(GameContext &gc, const PathHistory &path, std::uint64_t se
     std::string error;
     if (!executeOocRootKey(gc, path, key, error)) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: " + error);
     return true;
-#endif
 }
 bool oocMctsPolicyStep(GameContext &gc, const PathHistory &path, std::uint64_t seed,
     std::uint64_t index, LiveOocMctsMetrics &metrics) {
@@ -7081,13 +7001,6 @@ void writeLiveOocMctsTrace(std::uint64_t seed, const LiveOocMctsMetrics &m, int 
 
 #include "../../tests/data/ooc_v4_policy_fixture.h"
 namespace one_combat {
-double oocBossLeafUtility(const CombatTransitionExpectation &estimate) {
-    return bossLeafUtility(estimate);
-}
-std::shared_ptr<const CombatTransitionSampler> oocMaskInitialSmokeBomb(
-        std::shared_ptr<const CombatTransitionSampler> sampler) {
-    return maskInitialSmokeBomb(std::move(sampler));
-}
 void oocMctsAdapterSelfTest() {
     runFloorProfileSelfTest();
     oocLeafCandidateInputSelfTest();
