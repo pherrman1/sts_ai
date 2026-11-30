@@ -35,24 +35,15 @@
 // from STS_SILVER_TREE_PRIOR_MIN_VISITS, boss prior playouts). It requires
 // ROOT_BONUS 1 and TREE_MIN_VISITS equal to that whole-run tree prior.
 //
-// STS_AZGEN_LABEL_SEARCH=1 (silverazgen only, default off; requires STS_AZGEN_PRODUCTION_COMBAT=1 and
-// STS_SILVER_LEAF_HEAD) is the on-policy leaf data: the fights play the leaf head's search, and every root is
-// searched again by production Silver without the head (g_nativeSilverLabelSearch), at the same budget with its
-// own retained graph. The root row's `edges` and `inheritedVisits` are that label search's, so the root value
-// label is production's at the states the head's play reaches; `playEdges` and `playInheritedVisits` are the
-// played search's. Fight rows (`score`) are the head's play. The label edges are written in the played root's
-// edge order and action bits (labelRootEdges), since the row's wire is the played root; the manifest counts the
-// roots where the two edge sets could not be matched (labelSearch.edgeFallbacks).
-//
-// STS_AZGEN_GUMBEL_ROOT=K (silverazgen only, default off; 2..64; requires STS_AZGEN_PRODUCTION_COMBAT=1, no
-// label search) is combat plan stage 2's teacher data (§770): every fight of the run plays production Silver with
-// the Gumbel root (SilverSearcher::searchGumbelRoot, Gumbel-top-K over the root prior, sequential halving) at the
-// flat budget SIMS. Root rows add each edge's root prior (`prior`, null when the root has none) and the Gumbel
-// pick's edge index (`gumbelChoice`), so a policy target (visit shares or the completed-Q policy) can be formed
-// offline. The manifest records the setting (`gumbelRoot`).
+// STS_AZGEN_GUMBEL_ROOT=K (silverazgen only, default off; 2..64; requires STS_AZGEN_PRODUCTION_COMBAT=1) is combat
+// plan stage 2's teacher data (§770): every fight of the run plays production Silver with the Gumbel root
+// (SilverSearcher::searchGumbelRoot, Gumbel-top-K over the root prior, sequential halving) at the flat budget SIMS.
+// Root rows add each edge's root prior (`prior`, null when the root has none) and the Gumbel pick's edge index
+// (`gumbelChoice`), so a policy target (visit shares or the completed-Q policy) can be formed offline.
+// The manifest records the setting (`gumbelRoot`).
 //
 // STS_AZGEN_WHOLE_RUN_GUMBEL=1 (silverazgen only, default off; requires STS_AZGEN_PRODUCTION_COMBAT=1,
-// STS_SILVER_GUMBEL_ROOT=K > 0, no STS_AZGEN_GUMBEL_ROOT and no label search) is the Gumbel distillation teacher
+// STS_SILVER_GUMBEL_ROOT=K > 0 and no STS_AZGEN_GUMBEL_ROOT) is the Gumbel distillation teacher
 // data (2026-11-10): no override is installed, so every fight plays the whole-run Gumbel root exactly as bestbench
 // does with STS_SILVER_GUMBEL_ROOT (§775: its max backup STS_SILVER_GUMBEL_ROOT_MAX_BACKUP, Act 4 at Act 4 strong's
 // budget and reuse cap), and root rows carry `prior` and `gumbelChoice` as above. Whenever the search runs max
@@ -67,22 +58,10 @@
 // budget: {budget, edge (the pick as an index into the row's edges, -1 if unmatched), sims, cpu (thread seconds)},
 // and `mainCpu`, the played search's thread seconds. Play is bit-identical with the ladder on or off.
 //
-// STS_AZGEN_DOMINANCE_LADDER=budget:slot,... (silverazgen only, default off; requires STS_AZGEN_WHOLE_RUN_GUMBEL=1;
-// #1057 order dominance): after the played search of every searched multi-edge root, one fresh searcher per entry
-// configured as the played one with SilverSearcher::orderDominance on, seeded like budget-ladder slot `slot`
-// (1-based: §797's 1k / 2k / 4k / 8k / 16k are slots 1-5), so each pick is paired with that slot's pick of a budget-
-// ladder run of the same seeds (g_nativeSilverDominanceLadder). Ladder entries add {dominance: true, slot, domNodes,
-// domGuarded, domTests, domSkipped, domPruned, domSeconds}. STS_AZGEN_DOMINANCE_AUDIT=M (M >= 1, default off) adds
-// `domAudit` to every searched multi-edge root row: the played (unpruned) tree is walked from the root, and at every
-// decision node with at least M simulations reached by a deterministic card play, each card edge with a decision
-// child is tested (testOrderDominance; the first parent found counts). It reports nodes, guarded nodes, tests,
-// dominated edges, their visits (`domVisits`: simulations that entered a dominated edge first on their path, whose
-// subtree the walk then skips) and the root's simulations, plus up to 16 dominated pairs with the most visits as
-// [visits, Q, dominator visits (-1 = not in the tree), dominator Q] (Q = max-backed value). Play is bit-identical.
-// Round 2: an entry budget:slot:rules sets the shadow's rule mask (SilverDominance.h DOM_*, default 1; the entry adds
-// `rules` and `domStats`). With STS_SILVER_DOMINANCE_OBSERVE=mask the played searcher computes the rules' flags
-// without honoring them, and every searched multi-edge root row adds `domWaste` (dominanceWasteJson). Play is
+// STS_SILVER_DOMINANCE_OBSERVE=mask (#1057 round 2) makes the played searcher compute the order-dominance rules'
+// flags without honoring them, and every searched multi-edge root row adds `domWaste` (dominanceWasteJson). Play is
 // bit-identical.
+//
 // STS_AZGEN_EXTRA_LABELS=nodes:N,playouts:M,sims:L[,minvisits:V] (silverazgen only, default off; requires
 // STS_AZGEN_WHOLE_RUN_GUMBEL=1; N, M in 0..16 with N + M > 0, L in 1..100,000, V >= 1, default 256) is the next
 // prior's broad data (2026-11-16, issue #1053 follow-up): after the played search of every searched multi-edge root,
@@ -113,7 +92,6 @@
 #include "sim/search/KnownRngSearcher.h"
 #include "sim/search/NativeSilverBackend.h"
 #include "sim/search/SearchRng.h"
-#include "sim/search/SilverDominance.h"
 #include "sim/search/SilverSearcher.h"
 #include "sim/search/SilverWireJson.h"
 #include "sim/search/SilverWireState.h"
@@ -151,14 +129,6 @@ bool productionCombat() {
     if (const char *scope = std::getenv("STS_SILVER_ROOT_PRIOR_SCOPE"); scope && std::string(scope) == "override")
         throw std::runtime_error("STS_AZGEN_PRODUCTION_COMBAT=1 requires the root prior in whole-run fights"
                                  " (STS_SILVER_ROOT_PRIOR_SCOPE=all)");
-    return true;
-}
-
-// STS_AZGEN_LABEL_SEARCH: unset or 0 = rows label the played search; 1 = a production label search per root.
-bool labelSearch() {
-    const char *v = std::getenv("STS_AZGEN_LABEL_SEARCH");
-    if (!v || !*v || std::string(v) == "0") return false;
-    if (std::string(v) != "1") throw std::runtime_error("STS_AZGEN_LABEL_SEARCH must be 0 or 1");
     return true;
 }
 
@@ -227,98 +197,6 @@ std::vector<std::int64_t> budgetLadder() {
     return out;
 }
 
-// STS_AZGEN_ROLLOUT_LADDER=policy:budget,... (silverazgen only, default off; requires STS_AZGEN_WHOLE_RUN_GUMBEL=1),
-// cheap rollouts 2026-11-13: every searched multi-edge root whose played search uses prior playouts (boss rooms, Act 4)
-// is searched once more per arm by a fresh searcher configured as the played one except for its playout policy
-// (g_nativeSilverRolloutLadder). Policies: asplayed (prior every step), greedy, tt (prior once per playout turn),
-// ftN (prior in the playout's first N turns, then greedy), st (STS_AZGEN_ROLLOUT_STUDENT every step), sttt (the
-// student once per playout turn), ste (per-encounter students STS_AZGEN_ROLLOUT_STUDENT_ENC=ENCOUNTER=path,...,
-// else the generalist). Rows' ladder entries add {policy, priorCalls, playoutActions}. Play is bit-identical.
-std::vector<search::NativeSilverRolloutArm> rolloutLadder() {
-    const char *v = std::getenv("STS_AZGEN_ROLLOUT_LADDER");
-    std::vector<search::NativeSilverRolloutArm> out;
-    if (!v || !*v) return out;
-    std::stringstream ss(v);
-    std::string item;
-    using P = search::NativeSilverRolloutArm;
-    while (std::getline(ss, item, ',')) {
-        const auto colon = item.find(':');
-        if (colon == std::string::npos) throw std::runtime_error("STS_AZGEN_ROLLOUT_LADDER: want policy:budget, got " + item);
-        P arm;
-        const std::string pol = item.substr(0, colon);
-        arm.name = item;
-        if (pol == "asplayed") arm.policy = P::AS_PLAYED;
-        else if (pol == "greedy") arm.policy = P::GREEDY;
-        else if (pol == "tt") arm.policy = P::TURN_TABLE;
-        else if (pol.size() == 3 && pol.rfind("ft", 0) == 0 && pol[2] >= '1' && pol[2] <= '9') {
-            arm.policy = P::FIRST_TURNS;
-            arm.turns = pol[2] - '0';
-        } else if (pol == "st") arm.policy = P::STUDENT;
-        else if (pol == "sttt") arm.policy = P::STUDENT_TURN_TABLE;
-        else if (pol == "ste") arm.policy = P::STUDENT_ENCOUNTER;
-        else throw std::runtime_error("STS_AZGEN_ROLLOUT_LADDER: unknown policy " + pol);
-        std::size_t used = 0;
-        long long b = 0;
-        try { b = std::stoll(item.substr(colon + 1), &used); } catch (const std::exception &) { used = 0; }
-        if (used != item.size() - colon - 1 || b < 1 || b > 1000000)
-            throw std::runtime_error("STS_AZGEN_ROLLOUT_LADDER: budget must be in 1..1000000 in " + item);
-        arm.budget = b;
-        out.push_back(arm);
-    }
-    return out;
-}
-
-// STS_AZGEN_DOMINANCE_LADDER: unset or empty = off; else budget:slot[:rules],... (budget 1..1000000, slot 1..64,
-// rules the shadow's SilverSearcher::orderDominance mask 1..63, default 1).
-std::vector<search::NativeSilverDominanceArm> dominanceLadder() {
-    const char *v = std::getenv("STS_AZGEN_DOMINANCE_LADDER");
-    std::vector<search::NativeSilverDominanceArm> out;
-    if (!v || !*v) return out;
-    std::stringstream ss(v);
-    std::string item;
-    while (std::getline(ss, item, ',')) {
-        std::vector<std::string> parts;
-        {
-            std::stringstream is(item);
-            std::string part;
-            while (std::getline(is, part, ':')) parts.push_back(part);
-        }
-        search::NativeSilverDominanceArm arm;
-        bool ok = parts.size() == 2 || parts.size() == 3;
-        if (ok) {
-            try {
-                std::size_t u1 = 0, u2 = 0, u3 = 0;
-                arm.budget = std::stoll(parts[0], &u1);
-                arm.slot = std::stoi(parts[1], &u2);
-                long long rules = 1;
-                if (parts.size() == 3) rules = std::stoll(parts[2], &u3);
-                ok = u1 == parts[0].size() && u2 == parts[1].size() && (parts.size() == 2 || u3 == parts[2].size())
-                    && rules >= 1 && rules <= search::DOM_ALL;
-                arm.rules = static_cast<unsigned>(rules);
-            } catch (const std::exception &) {
-                ok = false;
-            }
-        }
-        if (!ok || arm.budget < 1 || arm.budget > 1000000 || arm.slot < 1 || arm.slot > 64)
-            throw std::runtime_error("STS_AZGEN_DOMINANCE_LADDER: want budget:slot[:rules] with budget in 1..1000000,"
-                                     " slot in 1..64 and rules in 1..63, got " + item);
-        out.push_back(arm);
-    }
-    return out;
-}
-
-// STS_AZGEN_DOMINANCE_AUDIT: unset or empty = 0 (off); else the minimum simulations of an audited node (>= 1).
-int dominanceAuditMinVisits() {
-    const char *v = std::getenv("STS_AZGEN_DOMINANCE_AUDIT");
-    if (!v || !*v) return 0;
-    std::size_t used = 0;
-    int m = 0;
-    try { m = std::stoi(v, &used); } catch (const std::exception &) { used = 0; }
-    if (used != std::strlen(v) || m < 1) throw std::runtime_error("STS_AZGEN_DOMINANCE_AUDIT must be an integer >= 1");
-    return m;
-}
-
-// The rollout ladder's student models (process lifetime); their sha256 go to the manifest.
 // STS_AZGEN_EXTRA_LABELS: unset or empty = off.
 search::NativeSilverExtraLabels extraLabels() {
     search::NativeSilverExtraLabels x;
@@ -353,40 +231,6 @@ search::NativeSilverExtraLabels extraLabels() {
     }
     if (!haveSims || x.nodes + x.playouts == 0) throw bad("needs sims and nodes + playouts > 0");
     return x;
-}
-
-nlohmann::json loadRolloutStudents(const std::vector<search::NativeSilverRolloutArm> &arms) {
-    static search::CombatValueNet generalist;
-    static std::map<int, std::unique_ptr<search::CombatValueNet>> byEncounter;
-    nlohmann::json info = nlohmann::json::object();
-    bool wantStudent = false;
-    for (const auto &a : arms) wantStudent |= a.policy >= search::NativeSilverRolloutArm::STUDENT;
-    if (!wantStudent) return info;
-    const char *path = std::getenv("STS_AZGEN_ROLLOUT_STUDENT");
-    if (!path || !*path || !generalist.load(path) || !generalist.isPolicyMlp)
-        throw std::runtime_error("STS_AZGEN_ROLLOUT_LADDER: student arms need STS_AZGEN_ROLLOUT_STUDENT (a policy MLP)");
-    search::g_nativeSilverRolloutStudent = &generalist;
-    info["generalist"] = {{"path", path}, {"sha256", fileSha256(path)}};
-    if (const char *enc = std::getenv("STS_AZGEN_ROLLOUT_STUDENT_ENC"); enc && *enc) {
-        std::stringstream ss(enc);
-        std::string item;
-        while (std::getline(ss, item, ',')) {
-            const auto eq = item.find('=');
-            if (eq == std::string::npos) throw std::runtime_error("STS_AZGEN_ROLLOUT_STUDENT_ENC: want ENCOUNTER=path");
-            const std::string name = item.substr(0, eq), file = item.substr(eq + 1);
-            int code = -1;
-            for (int i = 0; i < static_cast<int>(std::size(monsterEncounterEnumNames)); ++i)
-                if (name == monsterEncounterEnumNames[i]) code = i;
-            if (code < 0) throw std::runtime_error("STS_AZGEN_ROLLOUT_STUDENT_ENC: unknown encounter " + name);
-            auto net = std::make_unique<search::CombatValueNet>();
-            if (!net->load(file) || !net->isPolicyMlp)
-                throw std::runtime_error("STS_AZGEN_ROLLOUT_STUDENT_ENC: cannot load " + file);
-            search::g_nativeSilverRolloutStudentByEncounter[code] = net.get();
-            byEncounter[code] = std::move(net);
-            info["encounters"][name] = {{"path", file}, {"sha256", fileSha256(file)}};
-        }
-    }
-    return info;
 }
 
 // Deterministic draws for the perturbation; never touches game RNG.
@@ -461,7 +305,6 @@ double backedValue(const search::SilverSearcher::Node &node, int minVisits) {
     return node.evaluationSum / node.simulationCount;
 }
 
-// STS_AZGEN_DOMINANCE_AUDIT (#1057): order dominance in the played tree (see the header comment). Reads the tree only.
 // Round-2 dominance counters (#1057) as JSON.
 nlohmann::json domStatsJson(const search::SilverSearcher::OrderDominanceStats &d) {
     return {{"nodes", d.nodes}, {"guarded", d.guardedNodes}, {"tests", d.tests}, {"skipped", d.skipped},
@@ -504,74 +347,6 @@ nlohmann::json dominanceWasteJson(const search::SilverSearcher &searcher) {
             {"stats", domStatsJson(d)}};
 }
 
-nlohmann::json dominanceAudit(const search::SilverSearcher &searcher, int minVisits) {
-    using Node = search::SilverSearcher::Node;
-    const int mb = searcher.maxBackupMinVisits;
-    struct Item { const Node *node; const Node *parent; int parentEdge; };
-    std::vector<Item> stack{{&searcher.rootNode(), nullptr, -1}};
-    std::unordered_set<const Node *> seen;
-    std::int64_t nodes = 0, guarded = 0, tests = 0, dominated = 0, domVisits = 0, depth1Nodes = 0, depth1Dominated = 0;
-    struct Pair { std::int64_t visits; double q; std::int64_t dVisits; double dq; };
-    std::vector<Pair> pairs;
-    thread_local BattleContext scratch;
-    const auto t0 = std::chrono::steady_clock::now();
-    while (!stack.empty()) {
-        const Item it = stack.back();
-        stack.pop_back();
-        const Node &x = *it.node;
-        if (!seen.insert(&x).second) continue;
-        std::vector<bool> skip(x.edges.size(), false);
-        const bool testable = it.parent != nullptr && !x.isRandomNode && x.state != nullptr
-            && x.simulationCount >= minVisits && x.state->inputState == InputState::PLAYER_NORMAL
-            && it.parent->edges[it.parentEdge].action.getActionType() == search::ActionType::CARD;
-        if (testable) {
-            ++nodes;
-            const bool depth1 = it.parent == &searcher.rootNode();
-            depth1Nodes += depth1;
-            if (search::orderDominanceGuarded(*x.state)) {
-                ++guarded;
-            } else {
-                const auto &b = it.parent->edges[it.parentEdge].action;
-                for (std::size_t i = 0; i < x.edges.size(); ++i) {
-                    const auto &e = x.edges[i];
-                    if (e.action.getActionType() != search::ActionType::CARD || e.node == nullptr
-                            || e.node->isRandomNode || e.node->state == nullptr) continue;
-                    ++tests;
-                    const auto r = search::testOrderDominance(*it.parent->state, b, *x.state, e.action,
-                                                              *e.node->state, scratch);
-                    if (r != search::OrderDominanceResult::DOMINATED) continue;
-                    ++dominated;
-                    depth1Dominated += depth1;
-                    domVisits += e.visitCount;
-                    skip[i] = true;
-                    const Node *d = searcher.findNode(scratch);
-                    const bool dq = d != nullptr && d->simulationCount > 0;
-                    pairs.push_back({e.visitCount, e.node->simulationCount > 0 ? backedValue(*e.node, mb) : 0.0,
-                                     d ? d->simulationCount : -1, dq ? backedValue(*d, mb) : 0.0});
-                }
-            }
-        }
-        for (std::size_t i = 0; i < x.edges.size(); ++i) {
-            const auto &e = x.edges[i];
-            if (e.node == nullptr || skip[i]) continue;
-            if (x.isRandomNode) stack.push_back({e.node, nullptr, -1});
-            else if (e.node->isRandomNode) stack.push_back({e.node, nullptr, -1});
-            else stack.push_back({e.node, &x, static_cast<int>(i)});
-        }
-    }
-    std::sort(pairs.begin(), pairs.end(), [](const Pair &a, const Pair &b) {
-        return std::min(a.visits, a.dVisits) > std::min(b.visits, b.dVisits);
-    });
-    nlohmann::json top = nlohmann::json::array();
-    for (std::size_t i = 0; i < pairs.size() && i < 16; ++i)
-        top.push_back({pairs[i].visits, pairs[i].q, pairs[i].dVisits, pairs[i].dq});
-    return {{"minVisits", minVisits}, {"nodes", nodes}, {"guarded", guarded}, {"tests", tests},
-            {"dominated", dominated}, {"domVisits", domVisits}, {"rootSims", searcher.rootNode().simulationCount},
-            {"depth1Nodes", depth1Nodes}, {"depth1Dominated", depth1Dominated},
-            {"seconds", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count()},
-            {"pairs", top}};
-}
-
 nlohmann::json rootEdges(const search::SilverSearcher &searcher) {
     nlohmann::json edges = nlohmann::json::array();
     const auto &state = searcher.rootSearchState();
@@ -585,66 +360,6 @@ nlohmann::json rootEdges(const search::SilverSearcher &searcher) {
                                     : nlohmann::json(nullptr)}});
         if (mb > 0)   // only under max backup, so other rows keep their keys
             edges.back()["qBacked"] = hasQ ? nlohmann::json(backedValue(*edge.node, mb)) : nlohmann::json(nullptr);
-    }
-    return edges;
-}
-
-// The semantic fingerprint of `action` in `state` without the cards' unique ids, equal for plays or selections of
-// two search-equivalent copies; empty when the action has no semantic form.
-std::string copyFreeFingerprint(const BattleContext &state, const search::Action &action) {
-    try {
-        auto semantic = search::semanticFromSearchAction(state, action);
-        semantic.card.uniqueId = 0;
-        for (auto &card : semantic.selectedCards) card.uniqueId = 0;
-        return search::semanticFingerprint(semantic);
-    } catch (const std::exception &) {
-        return {};
-    }
-}
-
-// STS_AZGEN_LABEL_SEARCH: the label search's root edges in the played search's root order, with that root's
-// action bits and semantics, so they read against the row's wire like the played edges do. The two roots are
-// equal for search but can order the hand differently (the label graph reached the state by another path), and
-// Silver expands one copy of each set of equivalent cards, so the two roots can keep different copies. Each label
-// edge is matched to the played edge it translates to, else to the played edge that plays or selects an
-// equivalent copy (same semantic action up to the cards' unique ids). Null when the two edge sets do not match one
-// to one.
-nlohmann::json labelRootEdges(const search::SilverSearcher &label, const search::SilverSearcher &played) {
-    const auto &from = label.rootSearchState();
-    const auto &to = played.rootSearchState();
-    const auto &labelEdges = label.rootNode().edges;
-    const auto &playedEdges = played.rootNode().edges;
-    const int n = static_cast<int>(playedEdges.size());
-    if (static_cast<int>(labelEdges.size()) != n) return nullptr;
-    std::vector<search::Action> translated;
-    try {
-        for (const auto &edge : labelEdges)
-            translated.push_back(search::SilverSearcher::translateAction(edge.action, from, to));
-    } catch (const std::exception &) {
-        return nullptr;
-    }
-    std::vector<int> labelAt(n, -1);
-    std::vector<bool> matched(n, false);
-    const auto match = [&](int i, int j) { labelAt[j] = i; matched[i] = true; };
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n && !matched[i]; ++j)
-            if (labelAt[j] < 0 && playedEdges[j].action.bits == translated[i].bits) match(i, j);
-    for (int i = 0; i < n; ++i) {
-        if (matched[i]) continue;
-        const std::string copyFree = copyFreeFingerprint(to, translated[i]);
-        for (int j = 0; j < n && !matched[i] && !copyFree.empty(); ++j)
-            if (labelAt[j] < 0 && copyFreeFingerprint(to, playedEdges[j].action) == copyFree) match(i, j);
-        if (!matched[i]) return nullptr;
-    }
-    nlohmann::json edges = nlohmann::json::array();
-    for (int j = 0; j < n; ++j) {
-        const auto &edge = labelEdges[labelAt[j]];
-        const bool hasQ = edge.node && edge.node->simulationCount > 0;
-        edges.push_back({{"bits", playedEdges[j].action.bits}, {"semantic", fingerprint(to, playedEdges[j].action)},
-                         {"visits", edge.visitCount},
-                         {"childSims", edge.node ? edge.node->simulationCount : 0},
-                         {"q", hasQ ? nlohmann::json(edge.node->evaluationSum / edge.node->simulationCount)
-                                    : nlohmann::json(nullptr)}});
     }
     return edges;
 }
@@ -686,11 +401,9 @@ struct FightRecorder {
     int sims = 0;
     bool lean = false;   // silverazgen: no second teacher or continuations
     bool gumbel = false;  // STS_AZGEN_GUMBEL_ROOT / _WHOLE_RUN_GUMBEL: root rows add priors and the Gumbel pick
-    int domAuditMinVisits = 0;   // STS_AZGEN_DOMINANCE_AUDIT: 0 = off
     std::ostringstream *out = nullptr;
     search::SilverLeafSamples leaves;
-    long long roots = 0, leafRows = 0, secondTeachers = 0, continuationRoots = 0, labelRoots = 0;
-    long long labelEdgeFallbacks = 0;
+    long long roots = 0, leafRows = 0, secondTeachers = 0, continuationRoots = 0;
     long long extraRows = 0, extraTree = 0, extraPlayout = 0;   // STS_AZGEN_EXTRA_LABELS rows
     // Scores the fight's end with Silver's own terminal evaluation, referenced to the fight's first
     // searched root (its gold and max-HP terms): the label a leaf value must share with the tree.
@@ -715,18 +428,6 @@ struct FightRecorder {
             {"inheritedVisits", view.inheritedVisits}, {"simulations", view.simulations},
             {"skipped", view.skipped}, {"chosen", fingerprint(view.live, view.chosen)},
             {"edges", rootEdges(searcher)}};
-        if (view.label) {
-            // STS_AZGEN_LABEL_SEARCH: the label search's edges are the row's; the played search's stay beside them.
-            row["edges"] = labelRootEdges(*view.label, searcher);
-            if (row["edges"].is_null()) {
-                row["edges"] = rootEdges(*view.label);   // its own root's order: the extractor drops the root
-                ++labelEdgeFallbacks;
-            }
-            row["inheritedVisits"] = view.labelInheritedVisits;
-            row["playEdges"] = rootEdges(searcher);
-            row["playInheritedVisits"] = view.inheritedVisits;
-            ++labelRoots;
-        }
         if (searcher.maxBackupMinVisits > 0 && searcher.rootNode().simulationCount > 0)
             row["rootQBacked"] = backedValue(searcher.rootNode(), searcher.maxBackupMinVisits);
         if (gumbel) {
@@ -740,24 +441,10 @@ struct FightRecorder {
         if (view.ladder) {
             nlohmann::json lad = nlohmann::json::array();
             for (const auto &p : *view.ladder)
-                if (p.dominance) {
-                    const auto &d = p.domStats;
-                    lad.push_back({{"budget", p.budget}, {"edge", p.edge}, {"sims", p.sims}, {"cpu", p.cpu},
-                                   {"dominance", true}, {"slot", p.slot}, {"rules", p.rules}, {"domNodes", d.nodes},
-                                   {"domGuarded", d.guardedNodes}, {"domTests", d.tests}, {"domSkipped", d.skipped},
-                                   {"domPruned", d.pruned}, {"domSeconds", d.seconds}, {"domStats", domStatsJson(d)}});
-                } else if (p.arm < 0) {
-                    lad.push_back({{"budget", p.budget}, {"edge", p.edge}, {"sims", p.sims}, {"cpu", p.cpu}});
-                } else {
-                    lad.push_back({{"budget", p.budget}, {"edge", p.edge}, {"sims", p.sims}, {"cpu", p.cpu},
-                                   {"policy", search::g_nativeSilverRolloutLadder.at(p.arm).name},
-                                   {"priorCalls", p.priorCalls}, {"playoutActions", p.playoutActions}});
-                }
+                lad.push_back({{"budget", p.budget}, {"edge", p.edge}, {"sims", p.sims}, {"cpu", p.cpu}});
             row["ladder"] = lad;
             row["mainCpu"] = view.mainCpu;
         }
-        if (domAuditMinVisits > 0 && !view.skipped && searcher.rootNode().edges.size() > 1)
-            row["domAudit"] = dominanceAudit(searcher, domAuditMinVisits);
         if (searcher.dominanceObserve != 0 && !view.skipped && searcher.rootNode().edges.size() > 1)
             row["domWaste"] = dominanceWasteJson(searcher);
         try {
@@ -860,7 +547,6 @@ struct SeedResult {
     std::string rows;
     bool complete = false;
     long long roots = 0, leaves = 0, secondTeachers = 0, continuationRoots = 0, fights = 0, invalidFights = 0;
-    long long labelRoots = 0, labelEdgeFallbacks = 0;
     long long extraTree = 0, extraPlayout = 0;
     std::string error;
 };
@@ -870,12 +556,9 @@ struct AzPrior {
     int treeMinVisits = 0;
     bool rootBonus = true;
     bool production = false;  // STS_AZGEN_PRODUCTION_COMBAT: no search override
-    bool labelSearch = false;  // STS_AZGEN_LABEL_SEARCH: a production label search per root
     int gumbelK = 0;           // STS_AZGEN_GUMBEL_ROOT: 0 = off
     int wholeRunGumbelK = 0;   // STS_AZGEN_WHOLE_RUN_GUMBEL: STS_SILVER_GUMBEL_ROOT's K (0 = off), no override
     std::vector<std::int64_t> ladder;   // STS_AZGEN_BUDGET_LADDER: empty = off
-    std::vector<search::NativeSilverRolloutArm> rolloutArms;   // STS_AZGEN_ROLLOUT_LADDER: empty = off
-    std::vector<search::NativeSilverDominanceArm> dominanceArms;   // STS_AZGEN_DOMINANCE_LADDER: empty = off
     search::NativeSilverExtraLabels extraLabels;   // STS_AZGEN_EXTRA_LABELS: nodes = playouts = 0 = off
 };
 
@@ -898,7 +581,6 @@ SeedResult runSynthSeed(std::uint64_t seed, int sims, int asc, const std::string
     recorder.sims = sims;
     recorder.lean = az.has_value();
     recorder.gumbel = az && (az->gumbelK > 0 || az->wholeRunGumbelK > 0);
-    recorder.domAuditMinVisits = az ? dominanceAuditMinVisits() : 0;
     recorder.out = &out;
     recorder.leaves.stride = kLeafStride;
     recorder.leaves.max = kLeavesPerRoot;
@@ -909,10 +591,8 @@ SeedResult runSynthSeed(std::uint64_t seed, int sims, int asc, const std::string
             search::g_nativeSilverRootPriorOverride.reset();
             search::g_nativeSilverTreePriorOverride.reset();
             search::g_nativeSilverRootPriorBonusOff = false;
-            search::g_nativeSilverLabelSearch = false;
             search::g_nativeSilverGumbelRootOverride.reset();
             search::g_nativeSilverBudgetLadder.clear();
-            search::g_nativeSilverRolloutLadder.clear();
             search::g_nativeSilverExtraLabels = {};
         }
     } hooks;
@@ -922,10 +602,7 @@ SeedResult runSynthSeed(std::uint64_t seed, int sims, int asc, const std::string
         search::g_nativeSilverTreePriorOverride = az->treeMinVisits;
         search::g_nativeSilverRootPriorBonusOff = !az->rootBonus;
     }
-    if (az && az->labelSearch) search::g_nativeSilverLabelSearch = true;
     if (az) search::g_nativeSilverBudgetLadder = az->ladder;
-    if (az) search::g_nativeSilverRolloutLadder = az->rolloutArms;
-    if (az) search::g_nativeSilverDominanceLadder = az->dominanceArms;
     if (az) search::g_nativeSilverExtraLabels = az->extraLabels;
     if (az && az->gumbelK > 0) {
         // Every fight of the run (recorded or not) plays the Gumbel root.
@@ -1051,8 +728,6 @@ SeedResult runSynthSeed(std::uint64_t seed, int sims, int asc, const std::string
     result.leaves = recorder.leafRows;
     result.secondTeachers = recorder.secondTeachers;
     result.continuationRoots = recorder.continuationRoots;
-    result.labelRoots = recorder.labelRoots;
-    result.labelEdgeFallbacks = recorder.labelEdgeFallbacks;
     result.extraTree = recorder.extraTree;
     result.extraPlayout = recorder.extraPlayout;
     return result;
@@ -1170,32 +845,18 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
     if (prodCombat && (rootBonus != 1 || treeMinVisits != search::nativeSilverTreePriorMinVisits()))
         throw std::runtime_error("silverazgen: STS_AZGEN_PRODUCTION_COMBAT=1 requires ROOT_BONUS 1 and TREE_MIN_VISITS"
                                  " equal to STS_SILVER_TREE_PRIOR_MIN_VISITS");
-    const bool label = labelSearch();
-    if (label && (!prodCombat || search::nativeSilverLeafSettings().leafHead.empty()))
-        throw std::runtime_error("silverazgen: STS_AZGEN_LABEL_SEARCH=1 requires STS_AZGEN_PRODUCTION_COMBAT=1 and"
-                                 " STS_SILVER_LEAF_HEAD");
-    if (label && focus) throw std::runtime_error("silverazfocusgen: STS_AZGEN_LABEL_SEARCH is silverazgen only");
     const int gumbelK = gumbelRootK();
-    if (gumbelK > 0 && (!prodCombat || label || focus))
-        throw std::runtime_error("silverazgen: STS_AZGEN_GUMBEL_ROOT requires STS_AZGEN_PRODUCTION_COMBAT=1, no"
-                                 " STS_AZGEN_LABEL_SEARCH and is silverazgen only");
-    if (wholeRunK > 0 && (!prodCombat || label || focus || gumbelK > 0))
+    if (gumbelK > 0 && (!prodCombat || focus))
+        throw std::runtime_error("silverazgen: STS_AZGEN_GUMBEL_ROOT requires STS_AZGEN_PRODUCTION_COMBAT=1 and is"
+                                 " silverazgen only");
+    if (wholeRunK > 0 && (!prodCombat || focus || gumbelK > 0))
         throw std::runtime_error("silverazgen: STS_AZGEN_WHOLE_RUN_GUMBEL requires STS_AZGEN_PRODUCTION_COMBAT=1, no"
-                                 " STS_AZGEN_GUMBEL_ROOT, no STS_AZGEN_LABEL_SEARCH and is silverazgen only");
+                                 " STS_AZGEN_GUMBEL_ROOT and is silverazgen only");
     const int wholeRunMb = wholeRunK > 0 ? positiveEnvInt("STS_SILVER_GUMBEL_ROOT_MAX_BACKUP") : 0;
     const std::vector<std::int64_t> ladder = budgetLadder();
     if (!ladder.empty() && (wholeRunK == 0 || focus))
         throw std::runtime_error("silverazgen: STS_AZGEN_BUDGET_LADDER requires STS_AZGEN_WHOLE_RUN_GUMBEL=1 and is"
                                  " silverazgen only");
-    const auto rolloutArms = rolloutLadder();
-    if (!rolloutArms.empty() && (wholeRunK == 0 || focus))
-        throw std::runtime_error("silverazgen: STS_AZGEN_ROLLOUT_LADDER requires STS_AZGEN_WHOLE_RUN_GUMBEL=1 and is"
-                                 " silverazgen only");
-    const auto dominanceArms = dominanceLadder();
-    if (!dominanceArms.empty() && (wholeRunK == 0 || focus))
-        throw std::runtime_error("silverazgen: STS_AZGEN_DOMINANCE_LADDER requires STS_AZGEN_WHOLE_RUN_GUMBEL=1 and is"
-                                 " silverazgen only");
-    const nlohmann::json studentInfo = loadRolloutStudents(rolloutArms);
     const auto extras = extraLabels();
     const bool extrasOn = extras.nodes + extras.playouts > 0;
     if (extrasOn && (wholeRunK == 0 || focus))
@@ -1214,21 +875,18 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
     if (!rows) throw std::runtime_error("silverazgen: cannot open " + rowsPath);
     const std::string priorSha = fileSha256(priorPath);
     const std::string teacherId = "silver-az-" + std::to_string(sims) + "-k" + std::to_string(treeMinVisits)
-        + "-rb" + std::to_string(rootBonus) + (prodCombat ? "-prod" : "") + (label ? "-headplay" : "")
+        + "-rb" + std::to_string(rootBonus) + (prodCombat ? "-prod" : "")
         + (gumbelK > 0 ? "-gsh" + std::to_string(gumbelK) : "")
         + (wholeRunK > 0 ? "-wrg" + std::to_string(wholeRunK) + "mb" + std::to_string(wholeRunMb) : "")
         + (ladder.empty() ? "" : "-lad" + std::to_string(ladder.size()))
-        + (rolloutArms.empty() ? "" : "-rl" + std::to_string(rolloutArms.size()))
-        + (dominanceArms.empty() ? "" : "-dl" + std::to_string(dominanceArms.size()))
         + (extrasOn ? "-xl" + std::to_string(extras.nodes) + "n" + std::to_string(extras.playouts) + "p"
                       + std::to_string(extras.sims) : "")
         + "-" + priorSha.substr(0, 8);
-    const AzPrior az{treeMinVisits, rootBonus == 1, prodCombat, label, gumbelK, wholeRunK, ladder, rolloutArms,
-                     dominanceArms, extras};
+    const AzPrior az{treeMinVisits, rootBonus == 1, prodCombat, gumbelK, wholeRunK, ladder, extras};
     // Under the self-play overrides Silver plays no prior playouts (NativeSilverBackend skips them).
     nlohmann::json silverLeaf = effectiveSilverLeafSpecification();
     if (!prodCombat && silverLeaf.contains("prior_playout_rooms")) silverLeaf["prior_playout_rooms"] = "none";
-    long long roots = 0, fights = 0, invalidFights = 0, labelRoots = 0, labelEdgeFallbacks = 0;
+    long long roots = 0, fights = 0, invalidFights = 0;
     long long extraTree = 0, extraPlayout = 0;
     int completed = 0;
     nlohmann::json seeds = nlohmann::json::array();
@@ -1243,8 +901,6 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
             roots += result.roots;
             fights += result.fights;
             invalidFights += result.invalidFights;
-            labelRoots += result.labelRoots;
-            labelEdgeFallbacks += result.labelEdgeFallbacks;
             extraTree += result.extraTree;
             extraPlayout += result.extraPlayout;
             if (result.complete) ++completed;
@@ -1275,10 +931,6 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
         {"seeds", seeds},
         {"rows", {{"path", std::filesystem::absolute(rowsPath).string()}, {"sha256", fileSha256(rowsPath)}}}};
     // Recorded only when on, so other manifests keep their keys.
-    if (label)
-        manifest["labelSearch"] = {{"rows", "edges = production Silver without the leaf head; playEdges = played"},
-                                   {"play", "leaf_head"}, {"budget", sims}, {"labelRoots", labelRoots},
-                                   {"edgeFallbacks", labelEdgeFallbacks}};
     if (gumbelK > 0) {
         const search::SilverSearcher::GumbelRoot g;
         manifest["gumbelRoot"] = {{"k", gumbelK}, {"cVisit", g.cVisit}, {"cScale", g.cScale}, {"budget", sims},
@@ -1297,23 +949,6 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
                                     {"rows", "ladder[] = {budget, edge, sims, cpu}: a fresh Gumbel root search of the"
                                              " root per budget after the played one; mainCpu = the played search's"
                                              " thread seconds"}};
-    if (!rolloutArms.empty()) {
-        nlohmann::json arms = nlohmann::json::array();
-        for (const auto &a : rolloutArms) arms.push_back(a.name);
-        manifest["rolloutLadder"] = {{"arms", arms}, {"students", studentInfo},
-                                     {"rows", "ladder[] entries with `policy`: a fresh Gumbel root search of a"
-                                              " prior-playout root with that playout policy and budget; priorCalls ="
-                                              " rolloutPrior evaluations, playoutActions = playout actions"}};
-    }
-    if (!dominanceArms.empty()) {
-        nlohmann::json arms = nlohmann::json::array();
-        for (const auto &a : dominanceArms)
-            arms.push_back({{"budget", a.budget}, {"slot", a.slot}, {"rules", a.rules}});
-        manifest["dominanceLadder"] = {{"arms", arms},
-                                       {"rows", "ladder[] entries with `dominance`: a fresh Gumbel root search with"
-                                                " order dominance on, seeded like budget-ladder slot `slot`"}};
-    }
-    if (dominanceAuditMinVisits() > 0) manifest["dominanceAudit"] = {{"minVisits", dominanceAuditMinVisits()}};
     if (search::SilverSearcher::envDominanceObserve() != 0)
         manifest["dominanceObserve"] = {{"rules", search::SilverSearcher::envDominanceObserve()},
                                         {"rows", "domWaste on every searched multi-edge root: the played tree's"
@@ -1330,7 +965,6 @@ void silverAzRun(int nSeeds, int sims, int asc, const std::string &outPrefix, lo
     mf << manifest.dump(2) << '\n';
     std::cout << "silverazgen variant=" << variant << " teacher=" << teacherId << " completed=" << completed
               << '/' << nSeeds << " fights=" << fights << " roots=" << roots;
-    if (label) std::cout << " labelRoots=" << labelRoots << " labelEdgeFallbacks=" << labelEdgeFallbacks;
     std::cout << " -> " << rowsPath << '\n';
     writeTrainingProvenance(rowsPath, "silverazgen", nSeeds, completed, nSeeds - completed,
                             g_trainingHealthFailures.load(), roots, seedOffset, sims, asc);

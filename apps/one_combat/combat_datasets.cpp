@@ -4350,7 +4350,7 @@ struct FinalFightLeafScope {
 };
 // rootregret armset (per-root Silver search-parameter pilot): during the base2500 replay, every
 // probed multi-action root is searched again from a fresh tree, independent of the replay's own
-// randomness: twice at STS_CTMSILVER_ROOT_REF_SIMS (default 20,000) with the base constants as the
+// randomness: twice at 20,000 simulations with the base constants as the
 // reference, and kRootRegretReps times per candidate arm (shared planner seeds per replicate, so arms
 // are paired). Every search copies the replay searcher's settings (leaf weights, gen-6 root and tree
 // prior, rollouts) and changes only the constants and the budget. One JSONL row per probed root.
@@ -4677,52 +4677,6 @@ void ctmSilverWriteSample(std::ostream &out, const std::string &stateId, const s
         << std::hex << h << std::dec << ',' << (s.smokeBombUsed ? 1 : 0) << ',' << s.stolenGold << '\n';
 }
 
-// leafhead armset diagnostics (STS_CTMSILVER_LEAFHEAD_TRACE): one replayed root as a JSON line, with the root's
-// edges (visits, Q) and the armset head's value (uncapped; a shortfall head's as win-now - max(0, shortfall)) and
-// the win-now value of the root and of every decision child, whichever arm searched.
-void ctmLeafHeadTraceRow(std::ostream &out, const std::string &stateId, const std::string &arm, int k,
-                         const search::NativeSilverRootView &view, const search::SilverValueHead &head,
-                         const search::CombatValueNet &trunk) {
-    const auto semantic = [](const BattleContext &state, const search::Action &action) {
-        try {
-            return search::semanticFingerprint(search::semanticFromSearchAction(state, action));
-        } catch (const std::exception &) {
-            return std::string("?");
-        }
-    };
-    const auto &root = view.searcher.rootSearchState();
-    std::vector<float> feat, base;
-    nlohmann::json monsters = nlohmann::json::array(), edges = nlohmann::json::array();
-    for (int i = 0; i < root.monsters.monsterCount; ++i) {
-        const auto &m = root.monsters.arr[i];
-        monsters.push_back({{"id", static_cast<int>(m.id)}, {"hp", m.curHp}, {"block", m.block},
-                            {"strength", m.strength}});
-    }
-    const auto winNow = [&](const BattleContext &state) {
-        BattleContext copy = state;
-        return view.searcher.winNowValue(copy);
-    };
-    const auto headOf = [&](const BattleContext &state) {
-        const double v = head.value(state, trunk, feat, base);
-        return head.shortfall ? winNow(state) - std::max(0.0, v) : v;
-    };
-    for (const auto &e : view.searcher.rootNode().edges) {
-        nlohmann::json row = {{"action", semantic(root, e.action)}, {"visits", e.visitCount}};
-        if (e.node && e.node->simulationCount > 0) row["q"] = e.node->evaluationSum / e.node->simulationCount;
-        if (e.node && !e.node->isRandomNode && e.node->state) {
-            row["head"] = headOf(*e.node->state);
-            if (e.node->state->outcome == Outcome::UNDECIDED) row["winNow"] = winNow(*e.node->state);
-        }
-        edges.push_back(std::move(row));
-    }
-    out << nlohmann::json{{"stateId", stateId}, {"arm", arm}, {"k", k}, {"decision", view.decision},
-                          {"turn", root.turn}, {"hp", root.player.curHp}, {"maxHp", root.player.maxHp},
-                          {"block", root.player.block}, {"energy", root.player.energy},
-                          {"potions", root.potionCount}, {"monsters", monsters}, {"simulations", view.simulations},
-                          {"skipped", view.skipped}, {"chosen", semantic(view.live, view.chosen)},
-                          {"headRoot", headOf(root)}, {"winNowRoot", winNow(root)},
-                          {"edges", edges}}.dump() << '\n';
-}
 } // namespace
 
 void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long long seedOffset,
@@ -4799,10 +4753,9 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     // paired fight-level tree-prior pilot at 2k; treeprior452k8 drops the K=1 arm.
     // mlpprior (Silver AZ MLP loop milestone): plain2k, plain_cpu at
     // STS_CTMSILVER_PLAIN_CPU_SIMS, and the MLP tree prior (K = 8, 2k) scored by
-    // STS_CTMSILVER_MLP_PRIOR; STS_CTMSILVER_MLP_PRIOR_PREV adds a second MLP arm.
+    // STS_CTMSILVER_MLP_PRIOR.
     // mlpsweep (§476): for every budget in STS_CTMSILVER_SWEEP_SIMS (comma list),
-    // plain<b>, mlp<b> (STS_CTMSILVER_MLP_PRIOR, K = 8) and, when set, mlpprev<b>
-    // (STS_CTMSILVER_MLP_PRIOR_PREV); STS_CTMSILVER_HALLWAY_EVERY = n > 1 replays
+    // plain<b> and mlp<b> (STS_CTMSILVER_MLP_PRIOR, K = 8); STS_CTMSILVER_HALLWAY_EVERY = n > 1 replays
     // only about one NORMAL fight in n (hash of seed and fight index).
     if (!armSet.empty() && armSet != "treeprior452" && armSet != "treeprior452k8" && armSet != "cpumatch453"
             && armSet != "mlpprior" && armSet != "finalleaf" && armSet != "mlpsweep" && armSet != "rollout479"
@@ -4819,10 +4772,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     search::SilverValueHead leafHead;
     search::CombatValueNet leafHeadTrunk;
     search::NativeSilverLeafHeadEnv leafHeadEnv;
-    // leafhead diagnostics (default off): STS_CTMSILVER_FIGHTS replays only these fight indices;
-    // STS_CTMSILVER_LEAFHEAD_TRACE writes every replayed root (ctmLeafHeadTraceRow).
-    std::set<int> onlyFights;
-    std::ofstream leafTrace;
     int hallwayEvery = 1;
     std::vector<int> sweepSims;
     if (sweepArmSet) {
@@ -4835,12 +4784,10 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
             hallwayEvery = static_cast<int>(n);
         }
     }
-    int rootEvery = 1, rootRefSims = 20000;
     if (armSet == "rootregret") {
         // Per-root search-parameter pilot: the control plus one base2500 replay (gen-6 MLP tree prior, K = 8,
-        // as widen518) whose roots are probed by RootRegretProbe. STS_CTMSILVER_ROOT_EVERY = n probes about
-        // one multi-action root in n (hash of seed, fight and decision); STS_CTMSILVER_ROOT_REF_SIMS sets the
-        // reference budget.
+        // as widen518) whose roots are probed by RootRegretProbe (every multi-action root, reference budget
+        // 20,000).
         const auto env = [](const char *name) { const char *v = std::getenv(name); return std::string(v ? v : ""); };
         const std::string mlp = env("STS_CTMSILVER_MLP_PRIOR");
         if (mlp.empty()) throw std::runtime_error("ctm vs silver: rootregret requires STS_CTMSILVER_MLP_PRIOR");
@@ -4848,18 +4795,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         if (!net->load(mlp) || !net->isPolicyMlp)
             throw std::runtime_error("ctm vs silver: cannot load a combat_policy_mlp model from " + mlp);
         priorNets[mlp] = std::move(net);
-        const auto parse = [&](const char *name, int lo, int hi, int &value) {
-            const std::string v = env(name);
-            if (v.empty()) return;
-            char *end = nullptr;
-            const long n = std::strtol(v.c_str(), &end, 10);
-            if (*end != '\0' || n < lo || n > hi)
-                throw std::runtime_error(std::string("ctm vs silver: ") + name + " must be " + std::to_string(lo)
-                                         + ".." + std::to_string(hi));
-            value = static_cast<int>(n);
-        };
-        parse("STS_CTMSILVER_ROOT_EVERY", 1, 1000, rootEvery);
-        parse("STS_CTMSILVER_ROOT_REF_SIMS", 1000, 200000, rootRefSims);
         if (replicates != 1) throw std::runtime_error("ctm vs silver: rootregret requires REPLICATES=1");
         arms = {{"control", sims, false, false, 1}, {"base2500", 2500, true, true, 1, 8, mlp}};
         arms.back().params = search::NativeSilverSearchParams{};
@@ -4888,7 +4823,7 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         }
     } else if (armSet == "mlpsweep" || armSet == "rollout479") {
         const auto env = [](const char *name) { const char *v = std::getenv(name); return std::string(v ? v : ""); };
-        const std::string mlp = env("STS_CTMSILVER_MLP_PRIOR"), prev = env("STS_CTMSILVER_MLP_PRIOR_PREV");
+        const std::string mlp = env("STS_CTMSILVER_MLP_PRIOR");
         if (mlp.empty()) throw std::runtime_error("ctm vs silver: " + armSet + " requires STS_CTMSILVER_MLP_PRIOR");
         std::stringstream list(env("STS_CTMSILVER_SWEEP_SIMS"));
         for (std::string item; std::getline(list, item, ',');) {
@@ -4900,19 +4835,17 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
             sweepSims.push_back(static_cast<int>(b));
         }
         if (sweepSims.empty()) throw std::runtime_error("ctm vs silver: " + armSet + " requires STS_CTMSILVER_SWEEP_SIMS");
-        for (const auto &path : {mlp, prev}) {
-            if (path.empty() || priorNets.count(path)) continue;
+        {
             auto net = std::make_unique<search::CombatValueNet>();
-            if (!net->load(path) || !net->isPolicyMlp)
-                throw std::runtime_error("ctm vs silver: cannot load a combat_policy_mlp model from " + path);
-            priorNets[path] = std::move(net);
+            if (!net->load(mlp) || !net->isPolicyMlp)
+                throw std::runtime_error("ctm vs silver: cannot load a combat_policy_mlp model from " + mlp);
+            priorNets[mlp] = std::move(net);
         }
         arms = {{"control", sims, false, false, 1}};
         for (const int b : sweepSims) {
             const std::string tag = std::to_string(b);
             arms.push_back({"plain" + tag, b, false, true, replicates});
             arms.push_back({"mlp" + tag, b, true, true, replicates, 8, mlp});
-            if (!prev.empty()) arms.push_back({"mlpprev" + tag, b, true, true, replicates, 8, prev});
         }
         if (armSet == "rollout479") {
             // §479: the source run and control must play the pre-ADR-0040 greedy rollouts.
@@ -5022,7 +4955,7 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     } else if (armSet == "priorpl") {
         // Leaf headroom pilot: greedy<b> (production rollouts, ADR-0046 root table) for every budget in
         // STS_CTMSILVER_SWEEP_SIMS vs priorpl<b>, whose playouts play the STS_SILVER_ROOT_PRIOR argmax at every card
-        // play (STS_SILVER_ROLLOUT_PRIOR), for every budget in STS_CTMSILVER_PRIOR_SIMS (default: the sweep budgets).
+        // play (STS_SILVER_ROLLOUT_PRIOR), at the same budgets.
         // Both arms use the root prior and the tree prior (K = 8); only the playout differs. Imagined-fight Silver
         // fallbacks must be off: every imagined fight goes through the CTM.
         const auto env = [](const char *name) { const char *v = std::getenv(name); return std::string(v ? v : ""); };
@@ -5051,8 +4984,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         };
         sweepSims = budgets("STS_CTMSILVER_SWEEP_SIMS");
         if (sweepSims.empty()) throw std::runtime_error("ctm vs silver: priorpl requires STS_CTMSILVER_SWEEP_SIMS");
-        std::vector<int> priorSims = budgets("STS_CTMSILVER_PRIOR_SIMS");
-        if (priorSims.empty()) priorSims = sweepSims;
         if (const std::string every = env("STS_CTMSILVER_HALLWAY_EVERY"); !every.empty()) {
             char *end = nullptr;
             const long n = std::strtol(every.c_str(), &end, 10);
@@ -5065,7 +4996,7 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
             arms.push_back({"greedy" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
         }
-        for (const int b : priorSims) {
+        for (const int b : sweepSims) {
             arms.push_back({"priorpl" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
             arms.back().rollout.prior = true;
@@ -5073,8 +5004,8 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     } else if (armSet == "maxbackup") {
         // Exact-solver candidate (thread "Silver leaf and rollout bias"): base<b> (production search, mean
         // backups, production block rule) for every budget in STS_CTMSILVER_SWEEP_SIMS vs fix<b>, which adds
-        // max backups (m = 4) and the block-first playout (margin 3, lethal check, offset 4), for every budget
-        // in STS_CTMSILVER_FIX_SIMS (default: the sweep budgets). Both arms use the root prior, the tree prior
+        // max backups (m = 4) and the block-first playout (margin 3, lethal check, offset 4), at the same
+        // budgets. Both arms use the root prior, the tree prior
         // (K = 8) and the ADR-0046 root table; both run under a rollout override, so neither plays ADR-0050
         // boss prior playouts. Imagined-fight Silver fallbacks must be off.
         const auto env = [](const char *name) { const char *v = std::getenv(name); return std::string(v ? v : ""); };
@@ -5104,8 +5035,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         };
         sweepSims = budgets("STS_CTMSILVER_SWEEP_SIMS");
         if (sweepSims.empty()) throw std::runtime_error("ctm vs silver: maxbackup requires STS_CTMSILVER_SWEEP_SIMS");
-        std::vector<int> fixSims = budgets("STS_CTMSILVER_FIX_SIMS");
-        if (fixSims.empty()) fixSims = sweepSims;
         if (const std::string every = env("STS_CTMSILVER_HALLWAY_EVERY"); !every.empty()) {
             char *end = nullptr;
             const long n = std::strtol(every.c_str(), &end, 10);
@@ -5118,7 +5047,7 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
             arms.push_back({"base" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
         }
-        for (const int b : fixSims) {
+        for (const int b : sweepSims) {
             arms.push_back({"fix" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
             arms.back().rollout.blockRule = {3, true, 4};
@@ -5127,8 +5056,8 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     } else if (armSet == "leafhead") {
         // Leaf-value research (../leaf_head_turn_penalty_20261022): base<b> (production search) for every budget in
         // STS_CTMSILVER_SWEEP_SIMS vs head<b>, whose undecided leaves blend the value head STS_CTMSILVER_LEAF_HEAD
-        // (with _TRUNK, _BLEND and _TURN_PENALTY, read as STS_SILVER_LEAF_HEAD's) with the playout, for every budget
-        // in STS_CTMSILVER_HEAD_SIMS (default: the sweep budgets). Both arms use the root prior, the tree prior
+        // (with _TRUNK, _BLEND and _TURN_PENALTY, read as STS_SILVER_LEAF_HEAD's) with the playout, at the same
+        // budgets. Both arms use the root prior, the tree prior
         // (K = 8) and the ADR-0046 root table under a rollout override that plays production's prior playouts in
         // boss rooms (ADR-0050/0056), so the source run must play them too. Imagined-fight Silver fallbacks and
         // STS_SILVER_LEAF_HEAD must be off.
@@ -5150,18 +5079,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         const auto loaded = search::nativeSilverLeafHeadFromEnv("STS_CTMSILVER_LEAF_HEAD", leafHead, leafHeadTrunk);
         if (!loaded) throw std::runtime_error("ctm vs silver: leafhead requires STS_CTMSILVER_LEAF_HEAD");
         leafHeadEnv = *loaded;
-        std::stringstream fights(env("STS_CTMSILVER_FIGHTS"));
-        for (std::string item; std::getline(fights, item, ',');) {
-            char *end = nullptr;
-            const long f = std::strtol(item.c_str(), &end, 10);
-            if (item.empty() || *end != '\0' || f < 0 || f > 1000)
-                throw std::runtime_error("ctm vs silver: STS_CTMSILVER_FIGHTS must list fight indices 0..1000");
-            onlyFights.insert(static_cast<int>(f));
-        }
-        if (const std::string path = env("STS_CTMSILVER_LEAFHEAD_TRACE"); !path.empty()) {
-            leafTrace.open(path);
-            if (!leafTrace) throw std::runtime_error("ctm vs silver: cannot open " + path);
-        }
         const auto budgets = [&](const char *name) {
             std::vector<int> out;
             std::stringstream list(env(name));
@@ -5178,14 +5095,12 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         };
         sweepSims = budgets("STS_CTMSILVER_SWEEP_SIMS");
         if (sweepSims.empty()) throw std::runtime_error("ctm vs silver: leafhead requires STS_CTMSILVER_SWEEP_SIMS");
-        std::vector<int> headSims = budgets("STS_CTMSILVER_HEAD_SIMS");
-        if (headSims.empty()) headSims = sweepSims;
         arms = {{"control", sims, false, false, 1}};
         for (const int b : sweepSims) {
             arms.push_back({"base" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
         }
-        for (const int b : headSims) {
+        for (const int b : sweepSims) {
             arms.push_back({"head" + std::to_string(b), b, true, true, replicates, 8});
             arms.back().rollout = envRollout;
             arms.back().leafHead = true;
@@ -5217,18 +5132,17 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
     } else if (armSet == "mlpprior") {
         const auto env = [](const char *name) { const char *v = std::getenv(name); return std::string(v ? v : ""); };
         const std::string cpuSims = env("STS_CTMSILVER_PLAIN_CPU_SIMS");
-        const std::string mlp = env("STS_CTMSILVER_MLP_PRIOR"), prev = env("STS_CTMSILVER_MLP_PRIOR_PREV");
+        const std::string mlp = env("STS_CTMSILVER_MLP_PRIOR");
         char *end = nullptr;
         const long plainCpu = cpuSims.empty() ? 0 : std::strtol(cpuSims.c_str(), &end, 10);
         if (cpuSims.empty() || *end != '\0' || plainCpu < 1 || plainCpu > 100000)
             throw std::runtime_error("ctm vs silver: mlpprior requires STS_CTMSILVER_PLAIN_CPU_SIMS (1..100000)");
         if (mlp.empty()) throw std::runtime_error("ctm vs silver: mlpprior requires STS_CTMSILVER_MLP_PRIOR");
-        for (const auto &path : {mlp, prev}) {
-            if (path.empty() || priorNets.count(path)) continue;
+        {
             auto net = std::make_unique<search::CombatValueNet>();
-            if (!net->load(path) || !net->isPolicyMlp)
-                throw std::runtime_error("ctm vs silver: cannot load a combat_policy_mlp_v1 model from " + path);
-            priorNets[path] = std::move(net);
+            if (!net->load(mlp) || !net->isPolicyMlp)
+                throw std::runtime_error("ctm vs silver: cannot load a combat_policy_mlp_v1 model from " + mlp);
+            priorNets[mlp] = std::move(net);
         }
         arms = {
             {"control", sims, false, false, 1},
@@ -5236,7 +5150,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
             {"plain_cpu", static_cast<int>(plainCpu), false, true, replicates},
             {"mlp8_2k", 2000, true, true, replicates, 8, mlp},
         };
-        if (!prev.empty()) arms.push_back({"mlp_prev8_2k", 2000, true, true, replicates, 8, prev});
     } else if (armSet == "finalleaf") {
         // Final-fight leaf replay: only act-3 boss fights (the run-ending fight
         // without keys) are replayed, by plain exact-10k Silver with the default
@@ -5291,8 +5204,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
         rootsOut.open(rootsPath);
         if (!rootsOut) throw std::runtime_error("ctm vs silver: cannot open " + rootsPath);
         probe.out = &rootsOut;
-        probe.every = rootEvery;
-        probe.refSims = rootRefSims;
     }
     std::ofstream progress;
     if (teacherA20) {
@@ -5422,7 +5333,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
                 ++hallwaySkipped;
                 continue;
             }
-            if (!onlyFights.empty() && !onlyFights.count(entry.fightIdx)) continue;
             const auto stateId = "s" + std::to_string(entry.pre->seed) + "-f" + std::to_string(entry.fightIdx);
             if (teacherA20 && !selectedIds.count(stateId)) continue;
             const auto stateCpuStart = vwinThreadCpuNanos();
@@ -5585,10 +5495,6 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
                         struct ObserverScope {
                             ~ObserverScope() { search::g_nativeSilverRootObserver = nullptr; }
                         } observerScope;
-                        if (leafTrace.is_open())
-                            search::g_nativeSilverRootObserver = [&](const search::NativeSilverRootView &view) {
-                                ctmLeafHeadTraceRow(leafTrace, stateId, arm.name, k, view, leafHead, leafHeadTrunk);
-                            };
                         if (probe.out && arm.name == "base2500") {
                             probe.stateId = stateId; probe.sourceSeed = entry.pre->seed;
                             probe.fightIdx = entry.fightIdx; probe.act = entry.act; probe.floor = entry.floor;
@@ -5693,7 +5599,7 @@ void ctmSilverCompareGen(int nSeeds, int asc, const std::string &outPrefix, long
                 {"exploration", a.params.exploration}, {"explorationChance", a.params.explorationChance},
                 {"chanceWideningC", a.params.chanceWideningC}, {"chanceWideningAlpha", a.params.chanceWideningAlpha},
                 {"endTurnWideningC", a.params.endTurnWideningC}, {"endTurnWideningAlpha", a.params.endTurnWideningAlpha}});
-        manifest["rootRegret"] = {{"every", rootEvery}, {"refSims", rootRefSims}, {"refReplicates", 2},
+        manifest["rootRegret"] = {{"every", probe.every}, {"refSims", probe.refSims}, {"refReplicates", 2},
             {"arms", probeArms}, {"observedRoots", probe.observed}, {"probedRoots", probe.probed},
             {"probeCpuSeconds", probe.cpuSeconds}, {"rootsSha256", fileSha256(rootsPath)},
             {"rootRow", "ref: 2 x [[bits, visits, q]] per root edge; arms: name -> [[edgeIndex, bits, visits]] per replicate"}};
