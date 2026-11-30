@@ -26,11 +26,11 @@ namespace sts::search {
         // #544: cards played this turn after which zero-cost non-attacks lose
         // first priority; 0 = no cap.
         int zeroCostSkillTurnCap = 50;
-        // Research block rule (default = production). blockFirstMargin >= 0
-        // (STS_SILVER_ROLLOUT_BLOCK_FIRST=M): while incoming damage exceeds block by more than
-        // M and (with blockLethalCheck) the hand's affordable attacks cannot kill a lone
-        // monster, play the best-priority defensive card before anything else. blockOffset
-        // (STS_SILVER_ROLLOUT_BLOCK_OFFSET, production 4): defensive cards are dropped once
+        // Research block rule (default = production; set only by research arms and
+        // exact_combat_solver, §624/§638). blockFirstMargin = M >= 0: while incoming damage
+        // exceeds block by more than M and (with blockLethalCheck) the hand's affordable attacks
+        // cannot kill a lone monster, play the best-priority defensive card before anything
+        // else. blockOffset (production 4): defensive cards are dropped once
         // block > incoming - act - blockOffset.
         struct BlockRule {
             int blockFirstMargin = -1;

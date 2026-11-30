@@ -72,10 +72,6 @@ namespace sts::search {
             // ADR-0036: a Smoke Bomb escape forfeits the fight's rewards (§473 values); "0,0" restores escape = win.
             double escapePenalty = kDefaultEscapePenalty;
             double eliteEscapePenalty = kDefaultEliteEscapePenalty;
-            // Research-only per-type potion weights (STS_SILVER_POTION_WEIGHTS).
-            bool potionTypeWeightsOn = false;
-            std::array<double, kSilverPotionTypeCount> potionTypeWeights{};
-            double concaveHpK = 0;           // STS_SILVER_CONCAVE_HP_LEAF (research; 0 = off)
             // Research-only victory-leaf resource weights (STS_SILVER_GOLD_WEIGHT, STS_SILVER_MAXHP_WEIGHT).
             double goldWeight = SilverEvalWeights{}.goldWeight;
             double maxHpWeight = SilverEvalWeights{}.maxHpWeight;
@@ -105,11 +101,9 @@ namespace sts::search {
             bool combatNetPrior = false;
             double combatNetPriorTemp = 1.0;
             // Gumbel distillation T2 (research, default off): the net's root prior only at roots with at least this
-            // many edges (STS_SILVER_COMBATNET_PRIOR_MIN_ACTIONS; 0 = every root), the net as a second tree prior at
-            // non-root nodes with at least this many simulations (STS_SILVER_COMBATNET_TREE_MIN_VISITS; 0 = off),
-            // and per-encounter models (STS_SILVER_COMBATNET_BOSS_MODELS=ENC=path,...).
+            // many edges (STS_SILVER_COMBATNET_PRIOR_MIN_ACTIONS; 0 = every root) and per-encounter models
+            // (STS_SILVER_COMBATNET_BOSS_MODELS=ENC=path,...).
             int combatNetPriorMinActions = 0;
-            int combatNetTreeMinVisits = 0;
             std::string combatNetBossModels;
             // Value-net-as-leaf V2 (research, default off): STS_SILVER_LEAF_QNET=boss values new tree leaves of
             // whole-run boss rooms and Act-4 elite rooms with the Q head of STS_SILVER_LEAF_QNET_MODEL (a CombatTokNet
@@ -144,16 +138,9 @@ namespace sts::search {
             // STS_SILVER_GUMBEL_ROOT_MAX_BACKUP=M adds max backup (min M visits) in exactly those fights.
             int gumbelRootK = 0;
             int gumbelRootMaxBackup = 0;
-            // STS_SILVER_GUMBEL_ROOT_ROOMS=<list> (research, default all): the Gumbel root (and its max backup and tree
-            // constants) only in whole-run fights whose room is in the comma list of normal, elite, boss, event (Act 4's
-            // Shield and Spear is elite, the Heart boss); other fights search as without STS_SILVER_GUMBEL_ROOT.
             // STS_SILVER_GUMBEL_ROOT_SIMS=N (research, default 0 = the agent's simulation count): those fights' flat
             // budget (Act 4 strong's fights: the larger of N and their own budget).
-            unsigned gumbelRootRooms = 0;   // bit per Room value; 0 = every room
             std::int64_t gumbelRootSims = 0;
-            // STS_SILVER_GUMBEL_ROOT_NOISE (research, default 1 = unchanged): scale of the Gumbel draw at the
-            // whole-run Gumbel root (GumbelRoot::noise; 0 = the k candidates are the prior's top k).
-            double gumbelRootNoise = 1.0;
             // STS_SILVER_GUMBEL_ROOT_SIMS_HALLWAY=N (research, default 0 = as the other fights): the flat budget of
             // those fights in Acts 1-3 outside elite and boss rooms (per-encounter budget work, cheap-combat roadmap).
             std::int64_t gumbelRootSimsHallway = 0;
@@ -172,11 +159,6 @@ namespace sts::search {
             // default threshold). 0 or unset = off (search unchanged).
             bool gumbelLearnedStop = false;
             double gumbelLearnedStopThreshold = 0;
-            // STS_SILVER_GUMBEL_ROOT_UCB / _WIDEN_END_TURN / _WIDEN_CHANCE (research, default off): the tree constants
-            // of exactly those fights' searchers (UCB exploration at decision and chance children, widening C at
-            // end-turn and other chance nodes; the others SilverSearcher's defaults), as the expert-fights arm
-            // tokens ucb / wet / wch set them.
-            std::optional<NativeSilverSearchParams> gumbelRootTree;
             // STS_SILVER_LEAF_HEAD (default off): whole-run fights value undecided leaves with this value head
             // on the trunk of STS_SILVER_LEAF_HEAD_TRUNK, blended with the playout (SilverSearcher::LeafHead).
             std::string leafHeadPath, leafHeadTrunkPath;
@@ -207,7 +189,7 @@ namespace sts::search {
         int g_leafQInitVisits = 0;  // STS_SILVER_LEAF_QNET_QINIT=K:M (research)
         double g_leafQInitWeight = 0;
         std::map<int, std::unique_ptr<CombatTokNet>> g_combatNetBoss;   // encounter -> STS_SILVER_COMBATNET_BOSS_MODELS
-        std::atomic<std::int64_t> g_ctnRootForwards{0}, g_ctnTreeForwards{0};   // whole process (T2 exit line)
+        std::atomic<std::int64_t> g_ctnRootForwards{0};   // whole process (T2 exit line)
         SilverValueHead g_leafHead;
         CombatValueNet g_leafHeadTrunk;
         CombatValueNet g_rolloutRootTableNet;
@@ -791,20 +773,16 @@ namespace sts::search {
             // research override and the stop trace keep their own settings.
             const bool wholeRunGumbel = g_options.gumbelRootK > 0 && !budgetOverride
                 && g_options.stopTrace.empty() && !g_nativeSilverGumbelRootOverride && !g_nativeSilverRolloutOverride
-                && !g_nativeSilverRootPriorOverride && !g_nativeSilverPriorNetOverride
-                && (g_options.gumbelRootRooms == 0
-                    || (g_options.gumbelRootRooms >> static_cast<unsigned>(gc.curRoom) & 1u) != 0);
+                && !g_nativeSilverRootPriorOverride && !g_nativeSilverPriorNetOverride;
             const std::int64_t gumbelSims = g_options.gumbelRootSims > 0 ? g_options.gumbelRootSims
                                                                          : agent.simulationCountBase;
             std::optional<SilverSearcher::GumbelRoot> gumbelRoot = g_nativeSilverGumbelRootOverride;
             if (wholeRunGumbel) {
                 SilverSearcher::GumbelRoot g;
                 g.k = g_options.gumbelRootK;
-                g.noise = g_options.gumbelRootNoise;
                 gumbelRoot = g;
             }
             // Learned stopping with the boss fallback runs boss rooms under #199.
-            // (A room outside STS_SILVER_GUMBEL_ROOT_ROOMS keeps every setting below as without the Gumbel root.)
             const bool bossFallback = !budgetOverride && g_options.learnedStop && !act4Strong && !wholeRunGumbel
                 && g_options.learnedStopBossFallback && gc.curRoom == Room::BOSS;
             const bool adaptive = budgetOverride ? budgetOverride->policy == BudgetPolicy::Adaptive
@@ -830,8 +808,6 @@ namespace sts::search {
             const std::size_t reuseCap = g_nativeSilverReuseCapOverride.value_or(
                 act4Heart ? std::max(g_options.reuseCap, kAct4HeartReuseCap) : g_options.reuseCap);
 
-            if (g_nativeSilverLabelSearch && (adaptive || learnedStop || lockOnly || stopTrace))
-                fail(gc, bc, "the label search requires a flat budget");
             if (gumbelRoot && (adaptive || learnedStop || lockOnly || stopTrace))
                 fail(gc, bc, "the Gumbel root requires a flat budget");
 
@@ -847,8 +823,6 @@ namespace sts::search {
             }
 
             std::unique_ptr<SilverSearcher> searcher;
-            // g_nativeSilverLabelSearch: searches each root again as `searcher` does, without the leaf head.
-            std::unique_ptr<SilverSearcher> labelSearcher;
             // Reroots `s` at `root` when its retained graph has the root, else starts it fresh there;
             // returns the simulations the root inherits. `count` updates the reroot counters.
             const auto prepareSearcher = [&](std::unique_ptr<SilverSearcher> &s, const BattleContext &root,
@@ -881,9 +855,6 @@ namespace sts::search {
                     s = std::make_unique<SilverSearcher>(root, context);
                     s->evalWeights.escapePenalty = g_options.escapePenalty;
                     s->evalWeights.eliteEscapePenalty = g_options.eliteEscapePenalty;
-                    s->evalWeights.potionTypeWeightsOn = g_options.potionTypeWeightsOn;
-                    s->evalWeights.potionTypeWeights = g_options.potionTypeWeights;
-                    s->evalWeights.concaveHpK = g_nativeSilverConcaveHpLeafOverride.value_or(g_options.concaveHpK);
                     s->evalWeights.goldWeight = g_options.goldWeight;
                     s->evalWeights.maxHpWeight = g_options.maxHpWeight;
                     s->evalWeights.victoryTurnPenalty = g_options.victoryTurnPenalty;
@@ -892,9 +863,7 @@ namespace sts::search {
                     s->priceTable = priceTable;
                     if (g_nativeSilverPotionWeightOverride)
                         s->evalWeights.potionWeight = *g_nativeSilverPotionWeightOverride;
-                    const std::optional<NativeSilverSearchParams> params = g_nativeSilverSearchParamOverride
-                        ? g_nativeSilverSearchParamOverride : wholeRunGumbel ? g_options.gumbelRootTree : std::nullopt;
-                    if (params) {
+                    if (const auto &params = g_nativeSilverSearchParamOverride) {
                         s->explorationParameter = params->exploration;
                         s->explorationParameterChance = params->explorationChance;
                         s->chanceWideningC = params->chanceWideningC;
@@ -913,11 +882,10 @@ namespace sts::search {
                 }
                 return inheritedVisits;
             };
-            // The settings of this fight's searches at the current root. The label searcher gets no
-            // leaf head, leaf sampler or outcome capture.
-            const auto configureSearcher = [&](SilverSearcher &s, bool label) {
-                s.leafSamples = label ? nullptr : g_nativeSilverLeafSamples;
-                s.outcomes = label ? nullptr : g_nativeSilverOutcomeCapture;
+            // The settings of this fight's searches at the current root.
+            const auto configureSearcher = [&](SilverSearcher &s) {
+                s.leafSamples = g_nativeSilverLeafSamples;
+                s.outcomes = g_nativeSilverOutcomeCapture;
                 s.rootPrior = nativeSilverRootPrior(s);
                 if (!s.rootPrior.empty() && nativeSilverCombatNetPriorOn()
                         && static_cast<int>(s.rootPrior.size()) >= g_options.combatNetPriorMinActions)
@@ -926,7 +894,6 @@ namespace sts::search {
                     : g_nativeSilverPriorWeightOverride.value_or(g_options.rootPriorWeight);
                 s.rootPriorBonus = !g_nativeSilverRootPriorBonusOff;
                 s.nodePrior = nullptr;
-                s.nodePriorNet = nullptr;
                 if (!s.rootPrior.empty() && g_nativeSilverTreePriorOverride) {
                     s.nodePrior = nativeSilverPolicyPrior;
                     s.treePriorMinVisits = *g_nativeSilverTreePriorOverride;
@@ -935,24 +902,13 @@ namespace sts::search {
                     // Whole-run §452 tree prior; research thread overrides keep their own setting.
                     s.nodePrior = nativeSilverPolicyPrior;
                     s.treePriorMinVisits = g_options.treePriorMinVisits;
-                    if (g_options.combatNetTreeMinVisits > 0) {
-                        // Gumbel distillation T2: heavy nodes are re-scored by the native combat net.
-                        SilverSearcher *self = &s;
-                        s.nodePriorNet = [self](const BattleContext &state, const std::vector<SilverSearcher::Edge> &edges) {
-                            ++g_nativeSilverCombatStats.combatNetTreePriors;
-                            ++g_ctnTreeForwards;
-                            return nativeSilverCombatNetPolicy(state, self->searchContext(), edges);
-                        };
-                        s.treePriorNetMinVisits = g_options.combatNetTreeMinVisits;
-                    }
                 }
-                // Value-net-as-leaf V2 (STS_SILVER_LEAF_QNET, research): the Q head values new leaves; the label
-                // search keeps playouts.
+                // Value-net-as-leaf V2 (STS_SILVER_LEAF_QNET, research): the Q head values new leaves.
                 s.leafQNet = nullptr;
                 const int leafQScope = g_nativeSilverLeafQNetOverride.value_or(g_options.leafQNetScope);
                 if (leafQScope > 0 && !g_leafQNet.loaded())
                     throw std::runtime_error("the value-net leaf requires STS_SILVER_LEAF_QNET_MODEL");
-                if (!label && leafQScope > 0
+                if (leafQScope > 0
                         && (leafQScope == 2 || gc.curRoom == Room::BOSS
                             || (gc.act == 4 && gc.curRoom == Room::ELITE))) {
                     SilverSearcher *self = &s;
@@ -1019,9 +975,7 @@ namespace sts::search {
                 // STS_SILVER_LEAF_HEAD: whole-run fights, as the prior playouts above; a research
                 // override (leafhead armset) sets its own.
                 s.leafHead = {};
-                if (label) {
-                    // The label search plays the playout leaf alone.
-                } else if (g_nativeSilverLeafHeadOverride) {
+                if (g_nativeSilverLeafHeadOverride) {
                     s.leafHead = *g_nativeSilverLeafHeadOverride;
                 } else if (!g_options.leafHeadPath.empty() && !g_nativeSilverRolloutOverride
                         && !g_nativeSilverRootPriorOverride && !g_nativeSilverPriorNetOverride) {
@@ -1092,7 +1046,7 @@ namespace sts::search {
                 const bool planContinuation = planNext != nullptr && searcher && searcher->findNode(root) == planNext;
                 planNext = nullptr;
                 std::int64_t inheritedVisits = prepareSearcher(searcher, root, true);
-                configureSearcher(*searcher, false);
+                configureSearcher(*searcher);
                 // STS_SILVER_TREE_PROFILE_SCOPE=real leaves out fights under a budget override
                 // (imagined OOC fights, research arms).
                 ProfileScope profiling(*searcher, !(g_treeProfileRealOnly && budgetOverride));
@@ -1117,8 +1071,7 @@ namespace sts::search {
                 }
                 const auto stepsBefore = searcher->stats.steps;
                 // g_nativeSilverBudgetLadder: the played search's CPU (research only; reads the clock, nothing else).
-                const bool ladderOn = (!g_nativeSilverBudgetLadder.empty() || !g_nativeSilverDominanceLadder.empty()
-                        || (!g_nativeSilverRolloutLadder.empty() && searcher->rolloutConfig.prior))
+                const bool ladderOn = !g_nativeSilverBudgetLadder.empty()
                     && wholeRunGumbel && gumbelRoot && g_nativeSilverRootObserver;
                 const double ladderCpu0 = ladderOn ? threadCpuSeconds() : 0;
                 // Tree profile only (#888): cost, starting graph and checkpoint reads of this search.
@@ -1354,15 +1307,6 @@ namespace sts::search {
                     g_leafQForwards += searcher->stats.leafQForwards - leafQForwardsBefore;
                 }
                 agent.simulationCountTotal += simulations;
-                // g_nativeSilverLabelSearch: the root again, without the leaf head; it labels the root and
-                // never chooses the action.
-                const bool labelSearch = g_nativeSilverLabelSearch && !skipSearch && searcher->leafHead.head;
-                std::int64_t labelInheritedVisits = 0;
-                if (labelSearch) {
-                    labelInheritedVisits = prepareSearcher(labelSearcher, root, false);
-                    configureSearcher(*labelSearcher, true);
-                    labelSearcher->search(flatBudget);
-                }
                 // g_nativeSilverBudgetLadder: fresh searches of this root at each ladder budget; they read copies of
                 // the root only, and the played searcher is not touched.
                 std::vector<NativeSilverRootView::LadderPick> ladder;
@@ -1374,7 +1318,7 @@ namespace sts::search {
                         const std::int64_t b = g_nativeSilverBudgetLadder[li];
                         std::unique_ptr<SilverSearcher> shadow;
                         prepareSearcher(shadow, root, false);
-                        configureSearcher(*shadow, false);
+                        configureSearcher(*shadow);
                         shadow->leafSamples = nullptr;
                         shadow->outcomes = nullptr;
                         const double c0 = threadCpuSeconds();
@@ -1399,98 +1343,6 @@ namespace sts::search {
                                 }
                             }
                         ladder.push_back({b, edge, sims, cpu});
-                    }
-                    // g_nativeSilverDominanceLadder: the same with order dominance on, seeded like budget-ladder slot.
-                    for (const auto &arm : g_nativeSilverDominanceLadder) {
-                        std::unique_ptr<SilverSearcher> shadow;
-                        prepareSearcher(shadow, root, false);
-                        configureSearcher(*shadow, false);
-                        shadow->leafSamples = nullptr;
-                        shadow->outcomes = nullptr;
-                        shadow->orderDominance = arm.rules;
-                        shadow->dominanceObserve = 0;
-                        const double c0 = threadCpuSeconds();
-                        const std::uint64_t salt = 0xb5ad4eceda1ce2a9ULL * static_cast<std::uint64_t>(arm.slot);
-                        const std::int64_t sims = shadow->searchGumbelRoot(arm.budget, *gumbelRoot,
-                            nativeSilverBattleSeed(bc) ^ (0x9e3779b97f4a7c15ULL * static_cast<std::uint64_t>(decision + 1))
-                            ^ salt);
-                        const double cpu = threadCpuSeconds() - c0;
-                        const auto pick = SilverSearcher::translateAction(
-                            shadow->bestAction(), shadow->rootSearchState(), bc);
-                        int edge = -1;
-                        for (int pass = 0; pass < 2 && edge < 0; ++pass)
-                            for (std::size_t e = 0; e < mainEdges.size(); ++e) {
-                                const auto mine = SilverSearcher::translateAction(
-                                    mainEdges[e].action, searcher->rootSearchState(), bc);
-                                if (pass == 0 ? mine.bits == pick.bits
-                                              : SilverSearcher::actionsEquivalentOn(mine, pick, bc)) {
-                                    edge = static_cast<int>(e);
-                                    break;
-                                }
-                            }
-                        NativeSilverRootView::LadderPick lp{arm.budget, edge, sims, cpu};
-                        lp.dominance = true;
-                        lp.domStats = shadow->orderDominanceStats;
-                        lp.slot = arm.slot;
-                        lp.rules = arm.rules;
-                        ladder.push_back(lp);
-                    }
-                    // g_nativeSilverRolloutLadder: the same, once per playout-policy arm (prior-playout roots only).
-                    for (std::size_t ai = 0; searcher->rolloutConfig.prior && ai < g_nativeSilverRolloutLadder.size(); ++ai) {
-                        const auto &arm = g_nativeSilverRolloutLadder[ai];
-                        std::unique_ptr<SilverSearcher> shadow;
-                        prepareSearcher(shadow, root, false);
-                        configureSearcher(*shadow, false);
-                        shadow->leafSamples = nullptr;
-                        shadow->outcomes = nullptr;
-                        auto &rc = shadow->rolloutConfig;
-                        using P = NativeSilverRolloutArm;
-                        const CombatValueNet *student = nullptr;
-                        switch (arm.policy) {
-                            case P::AS_PLAYED: break;
-                            case P::GREEDY: rc.prior = false; break;
-                            case P::TURN_TABLE: rc.priorTurnTable = true; break;
-                            case P::FIRST_TURNS: rc.priorTurns = arm.turns; break;
-                            case P::STUDENT: case P::STUDENT_TURN_TABLE:
-                                student = g_nativeSilverRolloutStudent;
-                                rc.priorTurnTable = arm.policy == P::STUDENT_TURN_TABLE;
-                                break;
-                            case P::STUDENT_ENCOUNTER: {
-                                const auto it = g_nativeSilverRolloutStudentByEncounter.find(int(bc.encounter));
-                                student = it != g_nativeSilverRolloutStudentByEncounter.end() ? it->second
-                                                                                               : g_nativeSilverRolloutStudent;
-                                break;
-                            }
-                        }
-                        if (arm.policy >= P::STUDENT) {
-                            if (!student) throw std::runtime_error("rollout ladder: student arm without a student model");
-                            shadow->rolloutPrior = [student](const BattleContext &state, const std::vector<SilverSearcher::Edge> &edges) {
-                                return nativeSilverPolicyPriorWith(*student, state, edges);
-                            };
-                        }
-                        const auto calls0 = shadow->stats.rolloutPriorCalls;
-                        const auto acts0 = shadow->stats.rolloutActions;
-                        const double c0 = threadCpuSeconds();
-                        const std::uint64_t salt = 0x7f4a7c15b5ad4eceULL * static_cast<std::uint64_t>(ai + 101);
-                        const std::int64_t sims = shadow->searchGumbelRoot(arm.budget, *gumbelRoot,
-                            nativeSilverBattleSeed(bc) ^ (0x9e3779b97f4a7c15ULL * static_cast<std::uint64_t>(decision + 1))
-                            ^ salt);
-                        const double cpu = threadCpuSeconds() - c0;
-                        const auto pick = SilverSearcher::translateAction(
-                            shadow->bestAction(), shadow->rootSearchState(), bc);
-                        int edge = -1;
-                        for (int pass = 0; pass < 2 && edge < 0; ++pass)
-                            for (std::size_t e = 0; e < mainEdges.size(); ++e) {
-                                const auto mine = SilverSearcher::translateAction(
-                                    mainEdges[e].action, searcher->rootSearchState(), bc);
-                                if (pass == 0 ? mine.bits == pick.bits
-                                              : SilverSearcher::actionsEquivalentOn(mine, pick, bc)) {
-                                    edge = static_cast<int>(e);
-                                    break;
-                                }
-                            }
-                        ladder.push_back({arm.budget, edge, sims, cpu, static_cast<int>(ai),
-                                          shadow->stats.rolloutPriorCalls - calls0, shadow->stats.rolloutActions - acts0});
                     }
                 }
                 // g_nativeSilverExtraLabels: label interior tree nodes and sampled playout states by fresh searches.
@@ -1570,7 +1422,7 @@ namespace sts::search {
                         auto &c = chosen[ci];
                         std::unique_ptr<SilverSearcher> shadow;
                         prepareSearcher(shadow, c.state, false);
-                        configureSearcher(*shadow, false);
+                        configureSearcher(*shadow);
                         shadow->leafSamples = nullptr;
                         shadow->outcomes = nullptr;
                         if (shadow->prepareRootActions() <= 1) continue;
@@ -1611,8 +1463,7 @@ namespace sts::search {
                 if (g_nativeSilverRootObserver) {
                     KnowledgeObserverSuspension observing;
                     g_nativeSilverRootObserver({gc, bc, *searcher, decision, inheritedVisits, simulations,
-                                                skipSearch, action, labelSearch ? labelSearcher.get() : nullptr,
-                                                labelInheritedVisits, &preEdges,
+                                                skipSearch, action, &preEdges,
                                                 ladder.empty() ? nullptr : &ladder, mainCpu,
                                                 extras.empty() ? nullptr : &extras});
                 }
@@ -1788,17 +1639,6 @@ namespace sts::search {
             if (end == elite || *end != '\0' || g_options.escapePenalty < 0 || g_options.eliteEscapePenalty < 0)
                 throw std::runtime_error("STS_SILVER_ESCAPE_PENALTY must be <normal>,<elite>");
         }
-        if (const char *raw = std::getenv("STS_SILVER_POTION_WEIGHTS"); raw && *raw) {
-            g_options.potionTypeWeightsOn = true;
-            g_options.potionTypeWeights = parseSilverPotionWeights(raw, SilverEvalWeights{}.potionWeight);
-        }
-        if (const char *raw = std::getenv("STS_SILVER_CONCAVE_HP_LEAF"); raw && *raw) {
-            char *end = nullptr;
-            g_options.concaveHpK = std::strtod(raw, &end);
-            if (end == raw || *end != '\0' || !std::isfinite(g_options.concaveHpK) || g_options.concaveHpK < 0
-                    || g_options.concaveHpK > 20)
-                throw std::runtime_error("STS_SILVER_CONCAVE_HP_LEAF must be a number in [0, 20] (0 = off)");
-        }
         for (const auto &[name, target] : {std::pair<const char *, double *>{"STS_SILVER_GOLD_WEIGHT", &g_options.goldWeight},
                                             {"STS_SILVER_MAXHP_WEIGHT", &g_options.maxHpWeight},
                                             {"STS_SILVER_VICTORY_TURN_PENALTY", &g_options.victoryTurnPenalty}}) {
@@ -1812,8 +1652,6 @@ namespace sts::search {
         {
             const char *raw = std::getenv("STS_SILVER_PRICE_TABLE_LEAF");
             g_options.priceTableLeaf = raw && std::string(raw) != "0" ? raw : "";
-            if (!g_options.priceTableLeaf.empty() && g_options.concaveHpK != 0)
-                throw std::runtime_error("STS_SILVER_PRICE_TABLE_LEAF replaces the HP term: unset STS_SILVER_CONCAVE_HP_LEAF");
         }
         if (const char *raw = std::getenv("STS_SILVER_INCENSE_HEART_PHASE"); raw && *raw) {
             // "1" = the default price; any other value is the HP per pp of Heart kill (0 = off).
@@ -1852,30 +1690,6 @@ namespace sts::search {
             if (g_options.gumbelRootK > 0 && g_options.adaptive)
                 throw std::runtime_error("STS_SILVER_GUMBEL_ROOT requires STS_SILVER_ADAPTIVE=0 (flat budget)");
             std::string gumbelRoomsText = "all acts";
-            if (const char *raw = std::getenv("STS_SILVER_GUMBEL_ROOT_ROOMS"); raw && *raw && std::string(raw) != "all") {
-                if (g_options.gumbelRootK == 0)
-                    throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_ROOMS requires STS_SILVER_GUMBEL_ROOT");
-                std::string text(raw), names;
-                std::size_t pos = 0;
-                while (pos <= text.size()) {
-                    const std::size_t comma = std::min(text.find(',', pos), text.size());
-                    const std::string token = text.substr(pos, comma - pos);
-                    Room room;
-                    if (token == "normal") room = Room::MONSTER;
-                    else if (token == "elite") room = Room::ELITE;
-                    else if (token == "boss") room = Room::BOSS;
-                    else if (token == "event") room = Room::EVENT;
-                    else throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_ROOMS must be all or a comma list of normal,"
-                                                  " elite, boss, event (got '" + token + "')");
-                    const unsigned bit = 1u << static_cast<unsigned>(room);
-                    if (g_options.gumbelRootRooms & bit)
-                        throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_ROOMS lists '" + token + "' twice");
-                    g_options.gumbelRootRooms |= bit;
-                    names += (names.empty() ? "" : ",") + token;
-                    pos = comma + 1;
-                }
-                gumbelRoomsText = "rooms " + names;
-            }
             if (const char *raw = std::getenv("STS_SILVER_GUMBEL_ROOT_SIMS"); raw && *raw && std::string(raw) != "0") {
                 if (g_options.gumbelRootK == 0)
                     throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_SIMS requires STS_SILVER_GUMBEL_ROOT");
@@ -1885,20 +1699,6 @@ namespace sts::search {
                     throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_SIMS must be 0 or an integer in [1, 10000000]");
                 g_options.gumbelRootSims = v;
                 gumbelRoomsText += ", sims " + std::to_string(v);
-            }
-            if (const char *raw = std::getenv("STS_SILVER_GUMBEL_ROOT_NOISE"); raw && *raw) {
-                if (g_options.gumbelRootK == 0)
-                    throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_NOISE requires STS_SILVER_GUMBEL_ROOT");
-                char *end = nullptr;
-                const double v = std::strtod(raw, &end);
-                if (end == raw || *end != '\0' || !(v >= 0.0 && v <= 10.0))
-                    throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_NOISE must be a number in [0, 10]");
-                g_options.gumbelRootNoise = v;
-                if (v != 1.0) {
-                    std::ostringstream text;
-                    text << ", noise " << v;
-                    gumbelRoomsText += text.str();
-                }
             }
             if (const char *raw = std::getenv("STS_SILVER_GUMBEL_ROOT_SIMS_HALLWAY");
                     raw && *raw && std::string(raw) != "0") {
@@ -1932,35 +1732,9 @@ namespace sts::search {
                               << "\n";
                 });
             }
-            const auto decimalEnv = [](const char *name, double hi) {
-                const char *raw = std::getenv(name);
-                if (!raw || !*raw || std::string(raw) == "0") return 0.0;
-                char *end = nullptr;
-                const double v = std::strtod(raw, &end);
-                if (end == raw || *end != '\0' || !std::isfinite(v) || v <= 0 || v > hi)
-                    throw std::runtime_error(std::string(name) + " must be 0 or a number in (0, " + std::to_string(hi)
-                        + "]");
-                return v;
-            };
-            const double ucb = decimalEnv("STS_SILVER_GUMBEL_ROOT_UCB", 1000);
-            const double widenEndTurn = decimalEnv("STS_SILVER_GUMBEL_ROOT_WIDEN_END_TURN", 100);
-            const double widenChance = decimalEnv("STS_SILVER_GUMBEL_ROOT_WIDEN_CHANCE", 100);
-            if (ucb > 0 || widenEndTurn > 0 || widenChance > 0) {
-                if (g_options.gumbelRootK == 0)
-                    throw std::runtime_error("STS_SILVER_GUMBEL_ROOT_UCB / _WIDEN_END_TURN / _WIDEN_CHANCE require"
-                                             " STS_SILVER_GUMBEL_ROOT");
-                NativeSilverSearchParams params;   // SilverSearcher's defaults
-                if (ucb > 0) params.exploration = params.explorationChance = ucb;
-                if (widenEndTurn > 0) params.endTurnWideningC = widenEndTurn;
-                if (widenChance > 0) params.chanceWideningC = widenChance;
-                g_options.gumbelRootTree = params;
-            }
             if (g_options.gumbelRootK > 0)
                 std::cerr << "[silver] research search: whole-run Gumbel root k=" << g_options.gumbelRootK
                           << " max backup=" << g_options.gumbelRootMaxBackup << " (" << gumbelRoomsText << ")\n";
-            if (const auto &t = g_options.gumbelRootTree)
-                std::cerr << "[silver] research search: whole-run Gumbel tree ucb=" << t->exploration
-                          << " widen end turn=" << t->endTurnWideningC << " widen chance=" << t->chanceWideningC << "\n";
             g_options.gumbelLearnedStop = false;
             g_options.gumbelLearnedStopThreshold = 0;
             if (const char *raw = std::getenv("STS_SILVER_GUMBEL_LEARNED_STOP"); raw && *raw && std::string(raw) != "0") {
@@ -1997,16 +1771,10 @@ namespace sts::search {
                               << " reuse_cap=" << g_options.reuseCap << "\n";
                 });
         }
-        if (const auto v = SilverSearcher::envRiskVeto(); v.delta > 0)
-            std::cerr << "[silver] research search: risk veto delta=" << v.delta << " share=" << v.minShare
-                      << " min samples=" << v.minSamples << "\n";
         if (g_options.goldWeight != SilverEvalWeights{}.goldWeight || g_options.maxHpWeight != SilverEvalWeights{}.maxHpWeight
-                || g_options.victoryTurnPenalty != SilverEvalWeights{}.victoryTurnPenalty
-                || g_options.concaveHpK != 0 || g_options.potionTypeWeightsOn)
+                || g_options.victoryTurnPenalty != SilverEvalWeights{}.victoryTurnPenalty)
             std::cerr << "[silver] research leaf: gold=" << g_options.goldWeight << " maxhp=" << g_options.maxHpWeight
-                      << " victoryTurnPenalty=" << g_options.victoryTurnPenalty
-                      << " concave=" << g_options.concaveHpK << " potionWeights=" << (g_options.potionTypeWeightsOn ? "on" : "off")
-                      << "\n";
+                      << " victoryTurnPenalty=" << g_options.victoryTurnPenalty << "\n";
         if (const char *raw = std::getenv("STS_SILVER_LEARNED_STOP")) {
             g_options.learnedStop = std::atoi(raw) != 0;
         }
@@ -2106,9 +1874,6 @@ namespace sts::search {
         g_options.combatNetPriorMinActions = nonNegativeInt("STS_SILVER_COMBATNET_PRIOR_MIN_ACTIONS");
         if (g_options.combatNetPriorMinActions > 0 && !g_options.combatNetPrior)
             throw std::runtime_error("STS_SILVER_COMBATNET_PRIOR_MIN_ACTIONS requires STS_SILVER_COMBATNET_PRIOR=1");
-        g_options.combatNetTreeMinVisits = nonNegativeInt("STS_SILVER_COMBATNET_TREE_MIN_VISITS");
-        if (g_options.combatNetTreeMinVisits > 0 && g_options.combatNetPriorPath.empty())
-            throw std::runtime_error("STS_SILVER_COMBATNET_TREE_MIN_VISITS requires STS_SILVER_COMBATNET_PRIOR_MODEL");
         // Value-net-as-leaf V2 (research, default off).
         g_options.leafQNetScope = 0;
         g_options.leafQNetPath.clear();
@@ -2198,17 +1963,15 @@ namespace sts::search {
                 g_combatNetBoss[code] = std::move(net);
             }
         }
-        if (g_options.combatNetTreeMinVisits > 0 || g_options.combatNetPriorMinActions > 0 || !g_combatNetBoss.empty())
+        if (g_options.combatNetPriorMinActions > 0 || !g_combatNetBoss.empty())
         {
             std::cerr << "[silver] combat net T2: root prior from " << g_options.combatNetPriorMinActions
-                      << " actions, tree prior from " << g_options.combatNetTreeMinVisits << " visits, "
-                      << g_combatNetBoss.size() << " encounter models\n";
+                      << " actions, " << g_combatNetBoss.size() << " encounter models\n";
             static bool registered = false;
             if (!registered) {
                 registered = true;
                 std::atexit([] {
-                    std::cerr << "[silver] combat net T2 forwards: root=" << g_ctnRootForwards.load()
-                              << " tree=" << g_ctnTreeForwards.load() << "\n";
+                    std::cerr << "[silver] combat net T2 forwards: root=" << g_ctnRootForwards.load() << "\n";
                 });
             }
         }
@@ -2853,18 +2616,12 @@ namespace sts::search {
     thread_local const CombatValueNet *g_nativeSilverPriorNetOverride = nullptr;
     thread_local const CombatValueNet *g_nativeSilverRolloutRootTableOverride = nullptr;
     thread_local std::optional<bool> g_nativeSilverFinalFightLeafOverride;
-    thread_local std::optional<double> g_nativeSilverConcaveHpLeafOverride;
     thread_local std::optional<NativeSilverSearchParams> g_nativeSilverSearchParamOverride;
     thread_local std::optional<std::uint64_t> g_nativeSilverPlannerSeedOverride;
     thread_local std::function<void(const NativeSilverRootView &)> g_nativeSilverRootObserver;
     thread_local SilverLeafSamples *g_nativeSilverLeafSamples = nullptr;
-    thread_local bool g_nativeSilverLabelSearch = false;
     thread_local std::vector<std::int64_t> g_nativeSilverBudgetLadder;
-    thread_local std::vector<NativeSilverDominanceArm> g_nativeSilverDominanceLadder;
-    thread_local std::vector<NativeSilverRolloutArm> g_nativeSilverRolloutLadder;
     thread_local NativeSilverExtraLabels g_nativeSilverExtraLabels;
-    const CombatValueNet *g_nativeSilverRolloutStudent = nullptr;
-    std::map<int, const CombatValueNet *> g_nativeSilverRolloutStudentByEncounter;
     thread_local NativeSilverPriorTiming *g_nativeSilverPriorTiming = nullptr;
     thread_local SilverOutcomeCapture *g_nativeSilverOutcomeCapture = nullptr;
 
