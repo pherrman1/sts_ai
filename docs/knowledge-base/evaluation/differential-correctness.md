@@ -68,7 +68,7 @@ projection, not equality of hidden counters or stale simulator storage.
 
 Focused checks:
 
-    python3 -m unittest tests.test_differential_trace tests.test_live_game_driver -q
+    python3 -m unittest tests.test_differential_trace tests.test_live_game_driver tests.test_live_game_driver_ooc -q
     ctest --test-dir <build-dir> -R differential_trace --output-on-failure
 
 The trace test replays a native self-fixture and covers precise state diffs,
