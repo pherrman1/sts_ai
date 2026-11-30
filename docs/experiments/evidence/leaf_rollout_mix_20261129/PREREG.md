@@ -1,7 +1,6 @@
 # Rollout leaf mix (AlphaGo-style net + Silver rollout), offline probe: pre-registration
 
-Status: **registered 2026-11-29, not run.** The run needs Philipp's typed go (seeds / run size) and the merge of
-PR #1201 (fight roots, fight dump, fight log), whose tooling the arms use.
+Status: **registered 2026-11-29; run 2026-11-30 07:21-11:07 CET; result NOT_SHOWN, see RESULT.md and §TBD.**
 
 ## Question
 
