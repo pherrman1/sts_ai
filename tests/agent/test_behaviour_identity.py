@@ -148,5 +148,60 @@ class MatrixTests(unittest.TestCase):
             self.assertIsNone(bi.fixture_manifest())
 
 
+class FixtureTierTests(unittest.TestCase):
+    @staticmethod
+    def explore_blob(items):
+        import struct
+        b = b"STSEXPL1" + struct.pack("<iq", 1, 7) + struct.pack("<I", 1) + struct.pack("<iII", 3, 2, 5)
+        b += struct.pack("<I", len(items))
+        for key, natural, runs, bins in items:
+            b += struct.pack("<iqqI", key, natural, runs, len(bins))
+            for bin_, n in bins:
+                b += struct.pack("<HI", bin_, n)
+        return b
+
+    def test_explore_state_digest_ignores_item_order(self):
+        ns = {}
+        exec(bi.EXPLORE_DECODE, ns)
+        items = [(4, 1, 2, [(0, 3)]), (9, 0, 5, [(1, 1), (7, 2)])]
+        a, b = self.explore_blob(items), self.explore_blob(items[::-1])
+        self.assertNotEqual(a, b)
+        self.assertEqual(ns["decode_explore"](a), ns["decode_explore"](b))
+        self.assertNotEqual(ns["decode_explore"](a), ns["decode_explore"](self.explore_blob(items[:1])))
+        self.assertEqual(ns["decode_explore"](b"junk")[0], "undecodable")
+
+    def test_b_train_scrub_drops_machine_measures_only(self):
+        probe = {"args": {"out": "/tmp/x"}, "results": [{"curve": [{"step": 16, "samples_per_s": 1.0, "data_share": 0.1,
+                                                                     "mem_avail_gb": 3.0, "top1": 0.5}],
+                                                          "wall_s": 9.0, "saved": "/tmp/x.pt", "params": 7}],
+                 "memory_estimate": {"a": 1}}
+        self.assertEqual(bi.scrub(probe), {"args": {"out": "/tmp/x"},
+                                           "results": [{"curve": [{"step": 16, "top1": 0.5}], "params": 7}]})
+
+    def test_b_argv_small_row_buckets_and_every_fight_start(self):
+        side = bi.Side("0" * 40)
+        side.artifacts = {bi.TARGET_NATIVE: Path("/mod/az_bench_native.so")}
+        manifest = {"counters": {"seeds_used": 3}, "net": "0.44M", "bench_argv": ["--net", "0.44M"],
+                    "expect": {"fights": {"count": 4}}}
+        with mock.patch.object(bi, "export_runtime", return_value=Path("/src")):
+            leaf = bi.b_selfplay_argv("B-leaf", side, Path("/out"), 1, manifest)
+            live = bi.b_selfplay_argv("B-live", side, Path("/out"), 1, manifest)
+        self.assertEqual(leaf[leaf.index("--max-runs") + 1], "4")
+        self.assertEqual(live[live.index("--max-runs") + 1], "5")
+        for argv in (leaf, live):
+            self.assertEqual(argv[argv.index("--row-buckets") + 1], bi.B_ROW_BUCKETS)
+        self.assertFalse(set(bi.GPU_ONLY_FLAGS) & set(live))
+
+    def test_fixture_manifest_has_what_the_b_tiers_read(self):
+        manifest = bi.fixture_manifest()
+        if manifest is None:
+            self.skipTest("no compat fixture")
+        self.assertGreater(int(manifest["counters"]["seeds_used"]), 0)
+        self.assertTrue(manifest["net"])
+        self.assertIn("--net", manifest["bench_argv"])
+        for name in ("ckpt.pt", "fights.states", "replay/state.json"):
+            self.assertTrue((bi.FIXTURE / name).is_file(), name)
+
+
 if __name__ == "__main__":
     unittest.main()

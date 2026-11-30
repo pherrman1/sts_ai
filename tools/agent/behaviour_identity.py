@@ -59,6 +59,7 @@ A2_MATRIX = (
 )
 B_LIVE_SEED_OFFSET = 400     # B-live: 4 processes x 2 runs
 B_BENCH_SEED_OFFSET = 500    # B-bench: 4 processes x 1 run
+B_ROW_BUCKETS = "16,32,64,128,256,2048"   # B-* inference row padding on the CPU (see b_selfplay_argv)
 BESTBENCH_SIMS = 1000
 BESTBENCH_SEEDS = 4
 BESTBENCH_OFFSET = 995_000
@@ -514,8 +515,8 @@ def tier_c(side: Side, jobs: int, timeout: float) -> dict:
     return out
 
 
-# --- fixture tiers (B-*, D): need tests/fixtures/amber_compat_v1 (package H2). Written against the design (A6
-# sections 3.3 and 3.5); not exercised until the fixture exists.
+# --- fixture tiers (B-*, D): need tests/fixtures/amber_compat_v1 (package H2; tools/agent/make_compat_fixture.py
+# writes it). Design: A6 sections 3.3 and 3.5.
 
 def fixture_manifest() -> dict | None:
     path = FIXTURE / "MANIFEST.json"
@@ -524,12 +525,38 @@ def fixture_manifest() -> dict | None:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+# RunDriver::exploreState() (az_run_driver.cpp) decoded to a canonical digest: its item map is an unordered_map, so
+# the byte order can change without any change in meaning (A6 3.4.9). Same decoding as
+# tools/agent/make_compat_fixture.py decode_explore_state.
+EXPLORE_DECODE = r'''
+import hashlib, json, struct
+def decode_explore(blob):
+    pos = 8
+    def get(fmt):
+        nonlocal pos
+        v = struct.unpack_from("<" + fmt, blob, pos)
+        pos += struct.calcsize("<" + fmt)
+        return v[0] if len(v) == 1 else v
+    if blob[:8] != b"STSEXPL1":
+        return ["undecodable", len(blob), hashlib.sha256(blob).hexdigest()]
+    out = {"clean_keys": get("i"), "games": get("q")}
+    out["buckets"] = sorted(list(get("iII")) for _ in range(get("I")))
+    items = []
+    for _ in range(get("I")):
+        key, natural, runs = get("i"), get("q"), get("q")
+        items.append([key, natural, runs, [list(get("HI")) for _ in range(get("I"))]])
+    out["items"] = sorted(items)
+    out["trailing_bytes"] = len(blob) - pos
+    return hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()
+'''
+
 CANON_RUN_DIR = r'''
 import hashlib, json, os, sys
 import numpy as np, torch
 out_dir, src = sys.argv[1], sys.argv[2]
 res = {}
 def h(b): return hashlib.sha256(b).hexdigest()
+''' + EXPLORE_DECODE + r'''
 dl = os.path.join(out_dir, "d.jsonl")
 if os.path.exists(dl):
     rows = [json.loads(x) for x in open(dl) if x.strip()]
@@ -565,7 +592,7 @@ if ckpts:
     res["ckpt/args"] = json.dumps(args, sort_keys=True, default=repr)
     res["ckpt/net_size"] = repr(ck.get("net_size"))
     es = ck.get("explore_state")
-    res["ckpt/explore_state"] = None if es is None else [len(es), h(bytes(es))]   # Open question: decode (A6 3.4.9)
+    res["ckpt/explore_state"] = None if es is None else decode_explore(bytes(es))
 mp = os.path.join(out_dir, "metrics.jsonl")
 if os.path.exists(mp):
     rows = [json.loads(x) for x in open(mp) if x.strip()]
@@ -573,7 +600,9 @@ if os.path.exists(mp):
         last = rows[-1]
         res["metrics/keys"] = sorted(last)
         res["metrics/counters"] = {k: last[k] for k in sorted(last)
-                                   if k in ("runs", "seeds_used", "samples", "step", "wins", "moves")}
+                                   if k in ("runs_done", "wins_total", "samples_added", "replay", "replay_loaded",
+                                            "train_steps", "trained_samples", "death_log", "fight_dump", "stalls",
+                                            "invalid_actions", "unsupported", "forced_potions", "auto_gold")}
 fl = os.path.join(out_dir, "f.jsonl")
 if os.path.exists(fl):
     res["fight_log"] = sorted(json.dumps(json.loads(x), sort_keys=True) for x in open(fl) if x.strip())
@@ -584,8 +613,11 @@ print(json.dumps(res, sort_keys=True, indent=1))
 def b_selfplay_argv(kind: str, side: Side, out: Path, seed_base: int, manifest: dict) -> list[str]:
     src = export_runtime(side.sha)
     fix = FIXTURE
+    # --row-buckets: the default pads every inference batch to 2048 rows (one compiled shape on the GPU); on the CPU
+    # that made a forward of the 0.44M net ~0.6 s for the ~6 rows of a games=1 wave (runs of tens of minutes). Fixed
+    # small buckets keep the comparison exact (the same on both sides) and the tier minutes long.
     common = ["--device", "cpu", "--workers", "1", "--games", "1", "--min-replay", "1000000000000",
-              "--train-batch", "1", "--pack-threads", "1", "--death-log", str(out / "d.jsonl"), "--hours", "2",
+              "--row-buckets", B_ROW_BUCKETS, "--train-batch", "1", "--pack-threads", "1", "--death-log", str(out / "d.jsonl"), "--hours", "2",
               "--out-dir", str(out), "--module-dir", str(side.artifacts[TARGET_NATIVE].parent),
               "--seed-base", str(seed_base)]
     seeds_used = int(manifest.get("counters", {}).get("seeds_used", 0))
@@ -610,7 +642,10 @@ def b_selfplay_argv(kind: str, side: Side, out: Path, seed_base: int, manifest: 
         bench = manifest.get("bench_argv")
         if not bench:
             raise IdentityError("compat fixture MANIFEST.json has no bench_argv")
-        argv = [*bench, "--init-net", str(fix / "ckpt.pt"), "--ascension", "20", "--max-runs", "1"]
+        # B-leaf: every fixture fight start is one run (the process stops when all are played); --max-runs 1 played
+        # only the first of them
+        fights = int(manifest.get("expect", {}).get("fights", {}).get("count", 1)) if kind == "B-leaf" else 1
+        argv = [*bench, "--init-net", str(fix / "ckpt.pt"), "--ascension", "20", "--max-runs", str(fights)]
         if kind == "B-leaf":
             argv += ["--leaf-rollout-lambda", "0.5", "--fight-roots", str(fix / "fights.states"),
                      "--fight-log", str(out / "f.jsonl")]
@@ -640,20 +675,56 @@ def tier_b(kind: str, side: Side, jobs: int, timeout: float, manifest: dict) -> 
     return out
 
 
-def tier_b_train(side: Side, timeout: float) -> dict:
+# capacity_probe.py output keys that measure the machine, not the training (wall time, speed, free memory)
+B_TRAIN_VOLATILE = ("seconds", "wall", "time", "wall_s", "samples_per_s", "data_share", "mem_avail_gb",
+                    "memory_estimate", "saved")
+
+HASH_SAVED_NETS = r'''
+import hashlib, json, sys
+import torch
+out = {}
+for path in sys.argv[1:]:
+    sd = torch.load(path, map_location="cpu", weights_only=False)["net"]
+    out[path.rsplit(".", 2)[-2]] = {k: [str(v.dtype), list(v.shape), hashlib.sha256(v.contiguous().numpy().tobytes())
+                                        .hexdigest()] for k, v in sorted(sd.items())}
+print(json.dumps(out, sort_keys=True, indent=1))
+'''
+
+
+def scrub(obj, drop=B_TRAIN_VOLATILE):
+    if isinstance(obj, dict):
+        return {k: scrub(v, drop) for k, v in obj.items() if k not in drop}
+    if isinstance(obj, list):
+        return [scrub(v, drop) for v in obj]
+    return obj
+
+
+def tier_b_train(side: Side, timeout: float, manifest: dict) -> dict:
+    """capacity_probe.py trains the fixture's net shape from scratch on the fixture window (seeded, one thread). The
+    fixture window holds samples of one run, so nothing is held out: the trained weights (--save-nets, hashed) and
+    the probe's training record are compared."""
     src = export_runtime(side.sha)
     with tempfile.TemporaryDirectory(prefix="sts-ai-identity-btrain-") as tmp:
         probe = Path(tmp) / "probe.json"
+        net = manifest.get("net", "32x1")
         argv = [sys.executable, str(src / "tools" / "az_bench" / "capacity_probe.py"), "--replay",
-                str(FIXTURE / "replay"), "--arch-ckpt", str(FIXTURE / "ckpt.pt"), "--nets", "32x1", "--samples", "256",
+                str(FIXTURE / "replay"), "--arch-ckpt", str(FIXTURE / "ckpt.pt"), "--nets", net,
+                "--samples", "256", "--holdout", "0",
                 "--budget", "4096", "--batch", "64", "--eval-every", "16", "--threads", "1", "--device", "cpu",
-                "--seed", "0", "--out", str(probe)]
+                "--seed", "0", "--save-nets", "--out", str(probe)]
         r = run_child(argv, ROOT, timeout)
         lines = [f"rc: {r['rc']}"]
         if probe.exists():
-            data = json.loads(probe.read_text(encoding="utf-8"))
-            lines += canonical_json_lines(json.dumps(data, sort_keys=True), ("seconds", "wall", "time"))
-        return {"B-train/probe": {"lines": lines, "rc": r["rc"], "seconds": round(r["seconds"], 2)}}
+            data = scrub(json.loads(probe.read_text(encoding="utf-8")))
+            data.get("args", {}).pop("out", None)
+            lines += canonical_json_lines(json.dumps(data, sort_keys=True).replace(tmp, "<OUT>"))
+        saved = sorted(str(p) for p in Path(tmp).glob("probe.*.pt"))
+        h = run_child([sys.executable, "-I", "-c", HASH_SAVED_NETS, *saved], ROOT, timeout, guard=False)
+        lines += [f"saved nets: {len(saved)}", f"hash rc: {h['rc']}"] + h["stdout"].splitlines() \
+            + ["stderr: " + ln for ln in canonical_stderr(h["stderr"])]
+        rc = r["rc"] if r["rc"] != 0 or saved else "no saved net"
+        return {"B-train/probe": {"lines": lines, "rc": rc if h["rc"] == 0 else h["rc"],
+                                  "seconds": round(r["seconds"], 2)}}
 
 
 def tier_d(timeout: float) -> dict:
@@ -709,7 +780,7 @@ def run_tier(tier: str, side: Side, jobs: int, timeout: float, manifest: dict | 
     if tier == "C":
         return tier_c(side, jobs, timeout)
     if tier == "B-train":
-        return tier_b_train(side, timeout)
+        return tier_b_train(side, timeout, manifest)
     if tier == "D":
         return tier_d(timeout)
     return tier_b(tier, side, jobs, timeout, manifest)

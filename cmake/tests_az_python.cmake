@@ -24,6 +24,11 @@ add_test(NAME az_py_run_driver COMMAND bash -c
     "ls build/*/az_bench_native*.so >/dev/null 2>&1 || { echo 'SKIP: az_bench_native not built'; exit 77; }; exec python3 ${CMAKE_SOURCE_DIR}/tests/test_az_run_driver_py.py")
 set_tests_properties(az_py_run_driver PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     SKIP_RETURN_CODE 77 LABELS "integration")
+# Frozen checkpoint / replay / manifest fixture (tests/fixtures/amber_compat_v1, tools/agent/make_compat_fixture.py):
+# the current code still loads and reproduces it. No games. The script exits 77 without torch or az_bench_native.
+add_test(NAME az_py_amber_compat COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_amber_compat.py)
+set_tests_properties(az_py_amber_compat PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    SKIP_RETURN_CODE 77 LABELS "integration;needs-ml-python")
 add_test(NAME az_py_sp_profile COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_sp_profile.py)
 add_test(NAME az_py_baseline_build COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/agent/test_baseline_build.py)
 set_tests_properties(az_py_sp_profile az_py_baseline_build PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
