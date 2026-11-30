@@ -145,13 +145,13 @@ Current tracked artifact identities:
 ```text
 models/v_rich_trees.txt    sha256 3a3420469b1d648e0e306d6cb6a7e85f3d3499105e3ff3a56eee6c579194ffe3
 models/v_win_trees.txt     sha256 fc52c14cb7239a33b3c1f9d0477ccb6c895fd51a07240fe804744e605067ad70
-models/policy_trees_c.txt  sha256 24793bd39dd1a35c8865035e458c3aa40616ef021cb26b05f914f72fb5e5a321
 models/v_combat_7k_tuned.txt sha256 ea35b78c888e70e09566e1143d296577b0bea2ec8d437276b7aab81a7cdaf15c
 selfplay/models/ooc_strategic_tok_final.native sha256 e62abd833fc8cb9081a1cec4a1a012832ac3b0e3166da3892841911664f1184c
 ```
 
 These hashes identify the current tracked files, not the unavailable historical
-artifact set behind §66i.
+artifact set behind §66i. `models/policy_trees_c.txt` (sha256 `24793bd3…`) was
+removed 2026-11-30 (PR #1227), see git history.
 
 ## Invariants and assumptions
 
@@ -178,13 +178,14 @@ artifact set behind §66i.
   21.9% vs 6.3%). The leaky NGLOB=50 model is rejected by the current C++ loader
   (dims-check failure).
 - The V3 strategic net at `selfplay/models/ooc_strategic.native`
-  (sha256 `b096498abf…`) is also **leaky** — it consumes the full `richRow()`
+  (sha256 `b096498abf…`; removed 2026-11-30, PR #1227, see git history) was also **leaky** — it consumes the full `richRow()`
   feature vector which includes all 8 hidden-information leaks (nextEliteId,
   nextFight0/1/2, remElites, remFights, monOffset, eliteOffset) with no
   filtering. It is not in the recommended configuration (which uses V4 token-net
-  gates via `STS_OOC_STRATEGIC_TOK_NN`) but remains a git-tracked artifact and
-  is used by several experimental ablation scripts (`tools/run/run_screen_ablate.sh`,
-  no longer in the tree; `tools/run/run_mapgate_ab.sh`, `tools/run/run_distgate_ab.sh`).
+  gates via `STS_OOC_STRATEGIC_TOK_NN`); the experimental ablation scripts that
+  used it (`tools/run/run_screen_ablate.sh`, `tools/run/run_mapgate_ab.sh`,
+  `tools/run/run_distgate_ab.sh`) are no longer in the tree (the last two removed
+  2026-11-30, PR #1224).
 - The PVNet sweep omits a recorded seed range and exact full command, and its
   “heuristic OOC baseline” label is not a reproducible policy definition.
   The 2026-08-02 re-check (§72) on the recorded block did not reproduce the

@@ -21,7 +21,8 @@ artifacts below are git-ignored — they must be transferred manually.
   `export_strategic.py` writes `OOC_STRAT_V5` (sigmoid on Q/aux); the native
   loader accepts both V3 (legacy, bit-identical — verified seed-for-seed
   against `ref_m1.csv`) and V5. Laptop CPU retrain on the BIASED labels
-  produced `selfplay/models/ooc_strategic_qwin.native` (V5, best epoch 24).
+  produced `selfplay/models/ooc_strategic_qwin.native` (V5, best epoch 24;
+  removed 2026-11-30, PR #1227).
 - **Wave A2 (V_win recalibration, §95):** parity check first — new
   `winnettest` mode + `tools/analysis/parity_vwin.py` (removed 2026-11-30, PR #1223; see git history) proved the Python tree-walk matches
   C++ `WinNet` bit-identically (max |diff| 0.0 over 200 rows). Then
@@ -42,7 +43,7 @@ From this laptop to the desktop (or re-sync via the GCP server):
 |---|---|---|
 | `build/strategic_qwin_cal.csv` | 1.92 GB | **corrected training data** (the primary input) |
 | `selfplay/models/ooc_strategic_qwin_cal_state.bin` | 1.83 GB | precomputed z-scored state (trainer reuses by byte-size; skip = ~10 min rewrite on the desktop) |
-| `selfplay/models/ooc_strategic_qwin.native` | 1.8 MB | biased-label V5 artifact (the A/B comparator) |
+| `selfplay/models/ooc_strategic_qwin.native` | 1.8 MB | biased-label V5 artifact (the A/B comparator; removed 2026-11-30, PR #1227) |
 | `selfplay/models/ooc_strategic_qwin.pt` | 1.8 MB | its checkpoint (optional; for metric comparison) |
 | `build/strategic_qwin_cal_calmap.json` | small | the fitted map record |
 

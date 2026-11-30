@@ -18,9 +18,9 @@ clear gate benefit. Deployed artifact:
 `e62abd833f…`). Previous deployed model (50-glob leaky, `f6bc6a96…`)
 replaced.
 **Honest model** (8 leaks removed, NGLOB=41, bossId incorrectly removed):
-trained 2026-08-09, `selfplay/models/ooc_strategic_tok_honest.native`,
+trained 2026-08-09, `selfplay/models/ooc_strategic_tok_honest.native` (removed 2026-11-30, PR #1227),
 sha256 `fabbcb938a…`. 128-seed gate (S2 fair @1k): 22.7% (baseline 21.1%).
-**Corrected model** (NGLOB=42): `selfplay/models/ooc_strategic_tok_honest_v2.native`
+**Corrected model** (NGLOB=42): `selfplay/models/ooc_strategic_tok_honest_v2.native` (removed 2026-11-30, PR #1227)
 (799KB, 40 epochs, val_pol_ce 0.488, policy_top1 0.793, q_top1 0.295).
 192-seed gate (S2 fair @1k, margin 1.0): 15.6% win (baseline 21.1%) —
 offline→online inversion persists; gate benefit collapsed.

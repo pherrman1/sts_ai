@@ -203,7 +203,8 @@ Representative model families:
   `build/card_meta.csv`, which `train_value_rich.py` and three other tracked
   trainers read synchronously;
 - paired/action OOC: `train_rest_cf.py`, `train_card_cf.py`,
-  `train_path_cf.py`, `train_ooc_next_action.py`, `train_ooc_checkpoint.py`;
+  `train_path_cf.py`, `train_ooc_next_action.py`, `train_ooc_checkpoint.py`
+  (all removed 2026-11-30, PR #1226, see git history);
   future-fight card collection used
   `STS_FUTURE_FIGHT_BIN=<fresh one_combat binary> bash selfplay/run_future_fight_collection.sh N_RUNS SEED_OFFSET [TAG]`
   (script removed with the self-play collection scripts by ADR-0020);
@@ -213,15 +214,15 @@ Representative model families:
   failure;
 - strategic run-level: `train_strategic.py` (joint policy + value heads,
   Tier-A `chosen` labels; exported by `export_strategic.py`);
-- combat value: `train_value_combat.py` (XGBoost, hyperparameter-tuned defaults §148: max_depth 8, eta 0.03, subsample 0.54, colsample_bytree 0.81, min_child_weight 82, reg_alpha 1.8, gamma 4.4, 2000 rounds, 40 early stop); entity, meta-MLP, and distribution variants;
+- combat value: `train_value_combat.py` (removed 2026-11-30, PR #1226, see git history; XGBoost, hyperparameter-tuned defaults §148: max_depth 8, eta 0.03, subsample 0.54, colsample_bytree 0.81, min_child_weight 82, reg_alpha 1.8, gamma 4.4, 2000 rounds, 40 early stop); entity, meta-MLP, and distribution variants;
 
 Retired trainer entry points: `tools/train_deepsets_mcts.py` was an unlaunched,
 closed DeepSets MCTS-leaf experiment, and `train_value_combat_mlp.py` was an
 unlaunched flat sparse-MLP trainer with an invalid validation target. Their
 historical evidence remains in the experiment ledger and decision log. This
 does not retire `combat_deepsets_v1` or `combat_mlp_sparse_v1` runtime support:
-`train_combat_deepsets.py` remains the tracked producer for
-`combat_deepsets_v1`; the `combat_mlp_sparse_v1` producer
+the `combat_deepsets_v1` producer `train_combat_deepsets.py` was removed
+2026-11-30 (PR #1226, see git history), and the `combat_mlp_sparse_v1` producer
 (`train_value_combat_nn.py`) was removed in the post-ADR-0020 tidy-up.
 
 **Per-encounter specialization (removed producers):** the runtime still
@@ -230,8 +231,8 @@ dispatches `CombatValueNet::encounterModels` (keyed by `MonsterEncounter`) and
 Reptile meta-learning trainers were removed after Searcher2, their only
 consumer (ADR-0020). Their evidence remains in the experiment ledger.
 
-The canonical combat-value trainer (`train_value_combat.py`) selects its
-label with `VCOMBAT_TARGET`:
+The canonical combat-value trainer (`train_value_combat.py`, removed 2026-11-30, PR #1226, see git history)
+selected its label with `VCOMBAT_TARGET`:
 - `endhp` (default, unset behaves identically to the pre-option recipe):
   regress the fight's end HP — the deployed §126 objective;
 - `utility_r`: regress the terminal utility R = 0 on a loss (abandoned
@@ -257,7 +258,8 @@ depth/eta/rounds/objective/capacity (9×150 trees) as well as the label; see
 EXPERIMENTS.md §134 audit. The historical implementations remain available in
 Git history.
 - combat joint policy/value: `train_combat_pvnet.py::PolicyValueNet` (training
-  only; the native `CombatPVNet` runtime was removed after ADR-0020).
+  only; the native `CombatPVNet` runtime was removed after ADR-0020, and the
+  trainer was removed 2026-11-30, PR #1226, see git history).
 
 Runtime interfaces and their default/experimental status are summarized in
 [evaluation/current-baselines.md](../evaluation/current-baselines.md).
@@ -310,9 +312,10 @@ their specific producer; consumers must use headers, not old comments.
 Correlated samples remain together:
 
 - run values split by seed (`train_winrate.py::GroupShuffleSplit`);
-- combat value splits by fight (`train_value_combat.py::group`);
-- OOC checkpoint training splits `(seed, decisionIdx)` groups
-  (`train_ooc_checkpoint.py::groups`).
+- combat value split by fight (`train_value_combat.py::group`) and OOC
+  checkpoint training split `(seed, decisionIdx)` groups
+  (`train_ooc_checkpoint.py::groups`); both trainers were removed 2026-11-30
+  (PR #1226), see git history.
 
 Changing a grouping key is a schema/evaluation change and requires documented
 leakage analysis.
@@ -543,13 +546,9 @@ models for play (ADR-0020); only the parity tools use these libraries.
 
 ### Deployment-aligned strategic metrics
 
-`strategic_metrics.py` contains non-training metrics for gate-fire curves,
-override quality, fallback-relative label/predicted advantage, and model versus
-fallback regret. `tools/analyze_strategic_metrics.py` consumes a prediction
-CSV (`screen,margin,fired,modelIdx,fallbackIdx,bestIdx,predQ,labelQ`) and works
-on existing checkpoint/dataset prediction pairs without retraining. Its
-`--self-test` uses synthetic groups; it is intentionally separate from the
-ordinary policy CE/Q error reports.
+`strategic_metrics.py` (gate-fire curves, override quality, fallback-relative
+advantage and regret) and its CLI `tools/analyze_strategic_metrics.py` were
+removed 2026-11-30 (PR #1226), see git history.
 
 ### Deployment VNet query distribution diagnostics
 
@@ -580,9 +579,8 @@ The `STS_VNET_QUERY_LOG` producer was removed with Searcher2 (ADR-0020).
 - `include/sim/search/ScumSearchAgent2.h` data-generation hooks
 - `src/sim/search/CombatValueNet.cpp::combatFeatureNames`,
   `combatExtractFeatures`, `combatFillActionFeatures`
-- `train_winrate.py`, `train_value_combat.py`
-- `train_combat_pvnet.py::PolicyValueNet`
-- `train_ooc_checkpoint.py`; `export_ooc_checkpoint.py`
+- `train_winrate.py`
+- `export_ooc_checkpoint.py`
 - `train_strategic.py`; `export_strategic.py`; `apps/ooc_strategic_net.h`
 - `train_strategic_tok.py`; `strategic_tok_net.py`; `export_strategic_tok.py`; `apps/ooc_strategic_tok_net.h`
 - `v_server.py::H.handle`, `RAW`

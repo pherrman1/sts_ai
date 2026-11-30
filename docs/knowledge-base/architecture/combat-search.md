@@ -655,16 +655,10 @@ replay locator. Capture adds no simulations and does not export a private
 snapshot. Unsupported public conversion is explicit, and child values can
 include inherited samples rather than newly evaluated independent rollouts.
 
-The separate CMake target `silver-public-pair-probe` builds
-`silver_public_pair_probe SPEC.json check|canary|evaluation [K]`. It is a bounded
-research executable for one hash-bound Champ decision and two declared actions,
-not a general gameplay backend. It samples public-compatible futures, lowers
-semantic actions through the existing bridge, and rebuilds a public planner
-root for every subsequent decision under fresh exact-10,000 search. Supported
-wire round-trip equality is required. It does not reconstruct the original
-retained learned-stop controller, historical private RNG or an arbitrary saved
-combat. Its endpoint is conditional combat survival, not whole-run Act-3
-strength. Source and protocol are routed by
+The separate pair-probe executable `silver_public_pair_probe` (CMake target
+`silver-public-pair-probe`), a bounded research tool for one hash-bound Champ
+decision and two declared actions, was removed 2026-11-30 (PR #1229), see git
+history. Its protocol and results are routed by
 [the campaign packet](../../experiments/evidence/ironclad_a0_overnight_20261008/README.md).
 
 ## Invariants / failure behavior
@@ -802,12 +796,10 @@ Verified rows contain seed/floor/turn/decision identity, snapshot fingerprint
 and full binary snapshot, selected/comparator actions, all root edge visits
 and child Q denominators, configured/completed simulations, and the proof's
 resource/counter differences. Snapshot round-trip must preserve the root's
-search state, ordered cards and RNG before a result is accepted. The verifier
-`bash tools/seed_guard.sh build/.../silver_useless_replay TRACE.jsonl` replays
-all verified examples (up to 128 locally). `tools/analyze_silver_useless.py`
-checks final-selection/Q accounting and groups higher-Q, near-equal-Q and
-lower-Q-but-selected cases. Its absolute 1e-6 near-Q band is a descriptive
-label, not a confidence interval. A zero census does not establish absence of
+search state, ordered cards and RNG before a result is accepted. The replay
+verifier `silver_useless_replay` (PR #1229) and the analyzer
+`tools/analyze_silver_useless.py` (PR #1224) were removed 2026-11-30, see git
+history. A zero census does not establish absence of
 other wasted-block classes. No policy fix follows from these diagnostics alone.
 ### Silver tree profile
 
@@ -875,16 +867,13 @@ stop the same counts are read at each checkpoint (`checkpoints`). Rows also
 record thread CPU and wall seconds of the search. The graph read includes
 visits inherited through a reroot; per-simulation counters do not.
 `STS_SILVER_TREE_PROFILE_SCOPE=real` skips fights under a budget override
-(imagined OOC fights). `tools/analyze_silver_tree_shape.py` summarizes the
-block per encounter. Measurement: [§706](../../experiments/ledger-06.md).
+(imagined OOC fights). The per-encounter summarizer
+`tools/analyze_silver_tree_shape.py` was removed 2026-11-30 (PR #1224), see git
+history. Measurement: [§706](../../experiments/ledger-06.md).
 
-Run `python3 tools/analyze_silver_tree_profile.py PROFILE.jsonl --output
-SUMMARY.json` to validate all denominators and generate counts/shares and depth
-quantiles by act, room, encounter, turn, decision, HP quarter, enemy HP in
-25-point bands, and configured budget. The report ranks encounters with at
-least 20 observed decisions (override `--minimum-decisions`) and includes one
-complete fight's evolution per encounter. It uses simulation-weighted shares,
-not averages of per-decision percentages. Zero-sample shares are null. Reused
+The profile analyzer `tools/analyze_silver_tree_profile.py` (denominator
+validation and per-act/encounter/turn summaries) was removed 2026-11-30
+(PR #1224), see git history. Reused
 visits and correlated search samples are not independent gameplay outcomes;
 terminal reachability alone establishes no search-quality or budget claim.
 

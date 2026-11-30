@@ -192,9 +192,9 @@ Operational assumptions that are not enforced by types or tests:
 - No test automatically asserts schema order, native/server parity, or
   self-play arm ownership end to end. CTest runs parse/syntax checks, and the
   `test` dispatcher gains targeted checks (observation identity, card-select
-  parity, battle-context round-trip, simulator-health empty-hand detection;
-  `small-test isbattleover`); the
-  remaining invariants are
+  parity, battle-context round-trip, simulator-health empty-hand detection);
+  the `small-test isbattleover` check was tautological and was removed
+  2026-11-30 (PR #1229). The remaining invariants are
   review-enforced.
 - The simulator health monitor covers only its four hard invariants
   (UNDECIDED_BATTLE_EXIT, NO_LEGAL_PROGRESSION, ACTION_SELECTION_FAILED,
