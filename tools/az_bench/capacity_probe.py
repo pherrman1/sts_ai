@@ -144,11 +144,13 @@ HEAD_PREFIXES = ("pol.", "pol_soft.", "outcome.", "hp.", "hp_floor.", "aux_fight
 HEAD_WEIGHTS = ("w_policy", "w_soft_policy", "w_outcome", "w_hp", "w_hp_floor", "w_aux")
 
 
-def grad_share(net, batches, args, dev):
+def grad_share(net, rv, batches, args, dev):
     """Per-head share of the squared norm of the mean shared-trunk gradient (the method of
     docs/experiments/evidence/heads_20261127/softpol_probe.py part (a)): for each weighted loss term alone (the
     run's own weight, the others 0), the gradient on every parameter outside the heads' own MLPs, averaged over the
-    fixed batches; share_sq = |mean grad_h|^2 / sum over heads. fp32 forward (no autocast). Read-only on the net."""
+    fixed batches (ring positions; each one gathered in --grad-share-micro row micro-batches, the loss weighted by
+    rows, so the batch fits an 8 GB GPU); share_sq = |mean grad_h|^2 / sum over heads. Same autocast as the training
+    step. Read-only on the net."""
     shared = [p_ for n_, p_ in net.named_parameters() if not n_.startswith(HEAD_PREFIXES)]
     W = {k: getattr(args, k) for k in HEAD_WEIGHTS}
     net.train()
@@ -158,13 +160,15 @@ def grad_share(net, batches, args, dev):
             continue
         acc = None
         for b in batches:
-            bt = sp.to_torch(b, dev)
             net.zero_grad(set_to_none=True)
-            with torch.enable_grad():
-                loss, _ = sp.losses(net, bt, **{k: (W[k] if k == h else 0.0) for k in HEAD_WEIGHTS})
-            if not loss.requires_grad:   # head absent from this net / batch
-                break
-            loss.backward()
+            rows = len(b)
+            mb = max(1, args.grad_share_micro)
+            for i in range(0, rows, mb):   # micro-batches: a full fp32 2048-row backward does not fit an 8 GB GPU
+                part = rv.batch(b[i:i + mb])
+                bt = sp.to_torch(part, dev)
+                with torch.enable_grad(), amp_ctx(dev):   # as the training step (bf16 autocast on CUDA)
+                    loss, _ = sp.losses(net, bt, **{k: (W[k] if k == h else 0.0) for k in HEAD_WEIGHTS})
+                (loss * (len(part["outcome"]) / rows)).backward()
             g = torch.cat([(p_.grad if p_.grad is not None else torch.zeros_like(p_)).flatten().float()
                            for p_ in shared])
             acc = g if acc is None else acc + g
@@ -227,12 +231,12 @@ def train_one(name, net, rv, train_pos, held_batches, args, dev, log, teacher=No
     if args.grad_share_at:   # fixed training batches, the same for every net and every point
         grad_at = {int(round(float(f) * steps)) for f in args.grad_share_at.split(",") if f.strip()}
         g_rng = np.random.default_rng(args.seed + 7)
-        grad_batches = [rv.batch(train_pos[g_rng.integers(0, len(train_pos), args.batch)])
+        grad_batches = [train_pos[g_rng.integers(0, len(train_pos), args.batch)]
                         for _ in range(args.grad_share_batches)]
 
     def grad_point(step):
         if step in grad_at:
-            grads.append({"step": step, **grad_share(net, grad_batches, args, dev)})
+            grads.append({"step": step, **grad_share(net, rv, grad_batches, args, dev)})
             log(name, {"grad_share_step": step, **{h: round(v["share_sq"], 8) for h, v in grads[-1]["heads"].items()}})
 
     grad_point(0)
@@ -343,6 +347,7 @@ def main(argv=None):
     ap.add_argument("--grad-share-at", default="", help="fractions of the run's steps (e.g. 0,0.5,1) at which to log "
                     "each head's share of the mean shared-trunk gradient (softpol_probe part (a)); default off")
     ap.add_argument("--grad-share-batches", type=int, default=16, help="fixed training batches per --grad-share-at point")
+    ap.add_argument("--grad-share-micro", type=int, default=256, help="rows per micro-batch in the gradient share")
     ap.add_argument("--per-run-eval", action="store_true", help="store held-out loss parts per run (for a paired "
                     "bootstrap between two outputs with the same --seed)")
     args = ap.parse_args(argv)

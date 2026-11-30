@@ -48,7 +48,7 @@ class CapacityProbeTest(unittest.TestCase):
         cp.main(["--replay", path, "--samples", "600", "--holdout", "0.3", "--eval-samples", "200", "--budget", "256",
                  "--batch", "32", "--nets", "32x1", "--eval-every", "4", "--min-avail-gb", "0", "--seed", "5",
                  "--w-soft-policy", "0", "--w-hp-floor", str(w_hp_floor), "--grad-share-at", "0,0.5,1",
-                 "--grad-share-batches", "2", "--per-run-eval", "--out", out])
+                 "--grad-share-batches", "2", "--grad-share-micro", "8", "--per-run-eval", "--out", out])
         with open(out) as fh:
             o = json.load(fh)
         return {**o["results"][0], "eval_samples": o["eval_samples"]}
