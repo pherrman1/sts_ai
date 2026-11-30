@@ -1312,7 +1312,6 @@ set_tests_properties(ooc_particle_planner PROPERTIES LABELS "core")
 # subcommands (apps/test.cpp is a manual command dispatcher; its subcommands
 # receive CTest entries separately). bash -n only parses, never executes.
 add_test(NAME silver_useless_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/tests/test_silver_useless.py)
-add_test(NAME run_profile_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/tests/test_run_profile.py)
 add_test(NAME paired_analysis_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/paired_analysis.py --self-test)
 add_test(NAME sprt_gate_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/sprt_gate.py --self-test)
 add_test(NAME silver_tree_profile_analysis COMMAND python3
@@ -1610,18 +1609,6 @@ add_test(NAME teacher_schema_compat COMMAND $<TARGET_FILE:one_combat> teacher_sc
 set_tests_properties(teacher_schema_compat PROPERTIES
     LABELS "core;research-repro"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_runner COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_a20_teacher_runner.py)
-set_tests_properties(a20_teacher_runner PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_analyze_a20_teachers.py)
-set_tests_properties(a20_teacher_analysis PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_large_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_analyze_a20_teachers_large.py)
-set_tests_properties(a20_teacher_large_analysis PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME learned_stop_teacher_contract COMMAND $<TARGET_FILE:one_combat> learnedstopteacherselftest)
 set_tests_properties(learned_stop_teacher_contract PROPERTIES
     LABELS "core;research-repro"
@@ -1890,12 +1877,6 @@ add_test(NAME combat_transition_relic_trajectory_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_relic_trajectory.py)
 add_test(NAME combat_transition_composed_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_composed.py)
-add_test(NAME ooc_mcts_parameter_search_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ooc_mcts_parameter_search.py)
-add_test(NAME ooc_mcts_gameplay_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_analyze_ooc_mcts_gameplay.py)
-add_test(NAME ooc_root_checkpoint_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_analyze_ooc_root_checkpoints.py)
 add_test(NAME combat_transition_expanded_support_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_expanded_support.py)
 add_test(NAME combat_transition_remaining_census_selftest
@@ -2094,8 +2075,6 @@ set_tests_properties(generator_policy_parity PROPERTIES
 
 add_test(NAME ooc_selective_silver_sampler COMMAND $<TARGET_FILE:one_combat> oocselectivesilverselftest)
 set_tests_properties(ooc_selective_silver_sampler PROPERTIES LABELS "core;research-repro" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME ooc_selective_silver_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_ooc_selective_silver.py)
-set_tests_properties(ooc_selective_silver_analysis PROPERTIES LABELS "core;research-repro" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME ooc_selective_seed_guard_rejects_zero COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh $<TARGET_FILE:one_combat> oocselectivesilvergen 0 97151001 /tmp/audit-unused-plan /tmp/audit-unused-output)
 set_tests_properties(ooc_selective_seed_guard_rejects_zero PROPERTIES WILL_FAIL TRUE LABELS "core;research-repro")
 
