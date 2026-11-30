@@ -1244,21 +1244,9 @@ boss-entry states by act (11/11/10, or all available below quota), ranked by
 must match the source outcome and terminal HP; only then are B100 (flat 100k)
 and B30 (flat 30k) valid paired comparisons. The mode writes source states,
 per-arm outcome/signed-outcome/HP/first-action/CPU/simulation/decision rows and
-a provenance manifest. `tools/analyze_boss_headroom_347.py` requires the
-adjacent hash-bound manifest and verifies the state/arm joins before analysis.
-Both bundle loading and the analysis entry point require source-state rows,
-recompute A's outcome/terminal-HP match, and reject contradictory match flags.
-A valid B100 or B30 arm requires a matching valid A replay; quarantined A states
-are excluded from both paired analyses.
-It reports paired metrics and source-seed-clustered bootstrap intervals
-overall, by act, and by boss; applies the Stage-1 classification thresholds;
-and flags the authorized extension case.
-
-The analysis command is:
-
-```text
-python3 tools/analyze_boss_headroom_347.py PREFIX.arms.csv
-```
+a provenance manifest. The analyzer `tools/analyze_boss_headroom_347.py`
+(paired, source-seed-clustered analysis of the arms CSV) was removed 2026-11-30
+(PR #1224), see git history.
 
 `bossheadroom347gen` reconstructs sources through `runCombatEvalGenSeed`, whose
 non-combat step is `runFullRunOocPolicyStep` only: it never runs live OOC MCTS,
@@ -1377,7 +1365,7 @@ python tools/ooc_pipeline_contract.py budgets 150,100,50
 
 python tools/ooc_pipeline_contract.py h-plan TOTAL_BRANCHES --futures 1,2,4
 
-python tools/make_ooc_k_budget_manifest.py PR100_AUDIT.csv build/ooc_k_budget/manifest.json
+# tools/make_ooc_k_budget_manifest.py (which froze manifest.json from PR100_AUDIT.csv) was removed 2026-11-30 (PR #1224).
 
 python tools/freeze_ooc_k_budget_experiment.py --manifest build/ooc_k_budget/manifest.json --executable build/one_combat --model floor=models/v_rich_trees.txt --model win=models/v_win_trees.txt --output build/ooc_k_budget/experiment.json
 
@@ -1392,8 +1380,9 @@ tools/seed_guard.sh build/one_combat oockbudgeteval 32 build/ooc_k_budget/manife
 python tools/analyze_ooc_k_budget.py stageA_A.shard-*-of-24.csv stageA_B.shard-*-of-24.csv --spec build/ooc_k_budget/experiment.json --output analysis.json
 ```
 
-`oockbudgeteval` consumes an `ooc_k_budget_manifest_v1` JSON manifest frozen by
-`tools/make_ooc_k_budget_manifest.py` from the complete PR-100 audit CSV. Before
+`oockbudgeteval` consumes an `ooc_k_budget_manifest_v1` JSON manifest frozen
+from the complete PR-100 audit CSV (by `tools/make_ooc_k_budget_manifest.py`,
+removed 2026-11-30, PR #1224, see git history). Before
 opening an output, it replays every source decision under the exact-10k Silver
 source policy and requires a one-to-one match for every frozen action bit plus
 semantic description and for the complete legal sibling set. It refuses a

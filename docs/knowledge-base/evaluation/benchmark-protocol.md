@@ -205,8 +205,9 @@ latency-only negative value margin) is recorded on the
   handler fails loudly when the file already contains any requested seed
   (disjoint batch appends, e.g. self-play gates, are unaffected).
 - CTest registers parse/syntax checks (`ctest --test-dir build`); the `test`
-  dispatcher holds targeted checks (its Searcher2 checks went with ADR-0020), and
-  `small-test isbattleover` covers the terminal-field derivation. Deeper
+  dispatcher holds targeted checks (its Searcher2 checks went with ADR-0020); the
+  tautological `small-test isbattleover` check was removed 2026-11-30 (PR #1229),
+  so no automated check covers the terminal-field derivation. Deeper
   integration invariants remain review-enforced. `tools/verify/vnettest_selftest.py
   --self-test` (CTest `vnettest_selftest`) regression-checks the asserting
   parity path: non-finite native predictions, float-overflow features, and

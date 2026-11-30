@@ -49,10 +49,12 @@ at 2.7× cpu.
 
 ## Current implementation
 
-The tracked prior is `models/policy_trees_c.txt` (sha256
-`24793bd39dd1a35c8865035e458c3aa40616ef021cb26b05f914f72fb5e5a321`).
-It auto-loads in both Searcher2 and Searcher3. The prior is a compact
-GBM tree ensemble; it does not require PVNet or any neural runtime.
+The former tracked prior `models/policy_trees_c.txt` (sha256
+`24793bd39dd1a35c8865035e458c3aa40616ef021cb26b05f914f72fb5e5a321`) was
+removed 2026-11-30 (PR #1227) because nothing loaded it; see git history.
+It had auto-loaded in Searcher2 and Searcher3, both since removed (ADR-0019,
+ADR-0020). The prior was a compact GBM tree ensemble; it did not require PVNet
+or any neural runtime.
 
 ## Open questions
 

@@ -329,8 +329,6 @@ void linearSelfTest();
 // Diagnostics for the parity harness (tools/heart1/); neither uses a seed range.
 // heart1score <weights> <records.jsonl> <out.jsonl>: native logits for records.
 int scoreCommand(int argc, char **argv);
-// heart1logitscheck <weights> <records.jsonl> [reps]: logits-only parity and timing.
-int logitsCheckCommand(int argc, char **argv);
 // heart1cardtable <out.json>: the per-card table deckAggregates() uses (type, energy
 // cost, exhaust, starter Strike/Defend, draws), for ppo_model.py's mirror.
 int cardTableCommand(int argc, char **argv);

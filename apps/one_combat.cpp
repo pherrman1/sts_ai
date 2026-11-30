@@ -12,16 +12,10 @@
 #include "one_combat/driver_shared.h"
 #include "one_combat/heart1_policy.h"
 #include "one_combat/silver_price_table.h"
-#include "one_combat/rollout_student.h"
 #include "one_combat/expert_replay.h"
 #include "one_combat/heart_outcome_capture.h"
 #include "one_combat/a4_perturb.h"
-#include "one_combat/heart_leaf_tail.h"
 #include "one_combat/differential_replay_native.h"
-#include "one_combat/screen_leaf_s0.h"
-#include "one_combat/screen_leaf_net.h"
-#include "one_combat/screen_leaf_gbm.h"
-#include "one_combat/screen_leaf_probes.h"
 
 OocCheckpointNet g_oocCheckpointNet;
 OocStrategicNet g_oocStrategicNet;
@@ -1072,41 +1066,6 @@ std::string vTransact(const std::string &req) {
         resp.append(buf, k);
     }
     return resp;
-}
-
-// Marginal V(deck+card)-V(deck) for each card reward candidate (empty on error).
-std::vector<double> vQueryMarginals(GameContext &gc, int rIdx) {
-    auto &r = gc.info.rewardsContainer;
-    const int n = r.cardRewards[rIdx].size();
-    std::string req = "M;";
-    for (int i = 0; i < n; ++i) { if (i) req += ','; req += std::to_string((int)r.cardRewards[rIdx][i].getId()); }
-    req += ";" + vFeatCsv(gc) + "\n";
-    std::string resp = vTransact(req);
-    std::vector<double> out;
-    std::istringstream is(resp);
-    double m;
-    while (is >> m) out.push_back(m);
-    return out;
-}
-
-// Softmax-sample WHICH card to take (0..n-1) among the n candidates by marginal V
-// (temp; higher = more spread). With prob uniformEps pick a uniformly-random card
-// (coverage floor so V's blind spots still get sampled). The take-vs-skip decision
-// is handled by the caller (skip@g_cardSkipThresh on the BEST marginal), so deck
-// sizes match the exploit policy and we only diversify the card choice.
-int sampleCardSoftmax(const std::vector<double> &marg, double temp, double uniformEps,
-                             std::default_random_engine &ex) {
-    const int n = (int)marg.size();
-    if (n <= 1) return 0;
-    std::uniform_real_distribution<double> ur(0.0, 1.0);
-    if (ur(ex) < uniformEps) return std::uniform_int_distribution<int>(0, n - 1)(ex);
-    const double mx = *std::max_element(marg.begin(), marg.end());
-    const double t = temp > 1e-6 ? temp : 1e-6;
-    double sum = 0.0; std::vector<double> w(n);
-    for (int i = 0; i < n; ++i) { w[i] = std::exp((marg[i] - mx) / t); sum += w[i]; }
-    double rnd = ur(ex) * sum, acc = 0.0;
-    for (int i = 0; i < n; ++i) { acc += w[i]; if (rnd <= acc) return i; }
-    return n - 1;
 }
 
 // ---------------------------------------------------------------------------
@@ -3189,6 +3148,78 @@ static bool envSwitch(const char *name, bool fallback) {
     std::exit(2);
 }
 
+// Shared OOC stepping helpers, moved here from the deleted counterfactual_gen.cpp
+// (advanceOocToNextBattle) and ooc_factor_eval.cpp (stepCounterfactualAuditSource)
+// when their research modes were removed; declared in one_combat/driver_shared.h.
+bool advanceOocToNextBattle(GameContext &gc, int sims, std::uint64_t agentSeed,
+                                   PathHistory path, std::ostringstream *failureTrace) {
+    search::ScumSearchAgent2 agent;
+    agent.simulationCountBase = sims;
+    agent.rng = std::default_random_engine(agentSeed);
+    t_curPath = &path;
+    using RT = search::GameAction::RewardsActionType;
+    for (int steps = 0; steps < 180 && gc.outcome == GameOutcome::UNDECIDED; ++steps) {
+        path.update(gc);
+        const int beforeScreen=(int)gc.screenState,beforeEvent=(int)gc.curEvent,beforeHp=gc.curHp;
+        std::uint32_t executed=UINT32_MAX;
+        if(failureTrace)search::g_onGameActionExecute=[&](std::uint32_t bits,const GameContext*target){if(target==&gc&&executed==UINT32_MAX)executed=bits;};
+        const bool inRemoveSelect = gc.screenState == ScreenState::CARD_SELECT
+                                    && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
+        if (gc.screenState == ScreenState::BATTLE) {
+            if(failureTrace)search::g_onGameActionExecute={};
+            t_curPath = nullptr;
+            return true;
+        } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
+            search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
+        } else if (gc.screenState == ScreenState::REWARDS) {
+            auto &r = gc.info.rewardsContainer;
+            if      (r.goldRewardCount > 0) search::GameAction(RT::GOLD, 0).execute(gc);
+            else if (r.relicCount > 0)      search::GameAction(RT::RELIC, 0).execute(gc);
+            else if (r.potionCount > 0)     search::GameAction(RT::POTION, 0).execute(gc);
+            else if (g_collectKeys && r.emeraldKey) search::GameAction(RT::KEY, 0).execute(gc);
+            else if (g_collectKeys && r.sapphireKey) search::GameAction(RT::KEY, 0).execute(gc);
+            else if (r.cardRewardCount == 0) search::GameAction(RT::SKIP).execute(gc);
+            else                            one_combat::serverCardRewardPolicy(gc);
+        } else if (gc.screenState == ScreenState::SHOP_ROOM) {
+            one_combat::shopVPolicy(gc);
+        } else if (inRemoveSelect) {
+            one_combat::removeSelectVPolicy(gc);
+        } else if (g_restWin && gc.screenState == ScreenState::REST_ROOM && one_combat::restWinPolicy(gc)) {
+            // handled by the deployed rest policy
+        } else if (g_restWin && gc.screenState == ScreenState::CARD_SELECT
+                   && gc.info.selectScreenType == CardSelectScreenType::UPGRADE) {
+            one_combat::upgradeSelectWinPolicy(gc);
+        } else {
+            agent.stepOutOfCombatPolicy(gc);
+        }
+        if(failureTrace){search::g_onGameActionExecute={};*failureTrace<<" step="<<steps<<":screen="<<beforeScreen<<",event="<<beforeEvent<<",actionBits="<<executed<<",hp="<<beforeHp<<">"<<gc.curHp<<",finalScreen="<<(int)gc.screenState<<",outcome="<<(int)gc.outcome;}
+    }
+    if(failureTrace)search::g_onGameActionExecute={};
+    t_curPath = nullptr;
+    return false;
+}
+
+void stepCounterfactualAuditSource(GameContext &gc,
+                                           search::ScumSearchAgent2 &agent) {
+    using RT=search::GameAction::RewardsActionType;
+    if(gc.screenState==ScreenState::BATTLE){
+        agent.simulationCountBase=fightSims(gc,10000);BattleContext bc{};
+        agent.playoutBattle(gc,bc);
+        if(bc.outcome==Outcome::UNDECIDED)throw std::runtime_error("oockbudgeteval: source replay combat unresolved");
+        bc.exitBattle(gc);
+    }else if(gc.screenState==ScreenState::MAP_SCREEN&&gc.curMapNodeY<14)
+        search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
+    else if(gc.screenState==ScreenState::REWARDS){auto&r=gc.info.rewardsContainer;
+        if(r.goldRewardCount>0)search::GameAction(RT::GOLD,0).execute(gc);
+        else if(r.relicCount>0)search::GameAction(RT::RELIC,0).execute(gc);
+        else if(r.potionCount>0)search::GameAction(RT::POTION,0).execute(gc);
+        else if(g_collectKeys&&r.emeraldKey)search::GameAction(RT::KEY,0).execute(gc);
+        else if(g_collectKeys&&r.sapphireKey)search::GameAction(RT::KEY,0).execute(gc);
+        else if(r.cardRewardCount==0)search::GameAction(RT::SKIP).execute(gc);
+        else evalCardRewardPolicy(gc);
+    }else agent.stepOutOfCombatPolicy(gc);
+}
+
 int main(int argc, char **argv) {
     g_mainBinaryPath = argc > 0 ? argv[0] : "one_combat";
     g_mainArgv.clear();
@@ -3790,33 +3821,6 @@ int main(int argc, char **argv) {
                   << " -> " << out << '\n';
         strategicMargGen(nSeeds, outerSims, H, maxPerRun, out, seedOff);
 
-    } else if (mode == "potionpriceprobe") {
-        // Paired-continuation resource prices (research only):
-        // potionpriceprobe NSEEDS SEED_START SIMS ASC OUT [STATES_PER_RUN] [FIGHTS_AHEAD] [HP_DELTA] [SAMPLE] [EXTRA]
-        // FIGHTS_AHEAD: a fight count, or "act" = until the current act's boss fight ends.
-        // SAMPLE: potions (states holding a potion; default) or all. EXTRA: comma list of
-        // leaf:concave=K, gold:-N, maxhp:-N, ooc=heart1, addpot:NAME ("-" = none).
-        if (argc < 7) { std::cerr << "usage: potionpriceprobe NSEEDS SEED_START SIMS ASC OUT [STATES_PER_RUN=4] [FIGHTS_AHEAD=3|act] [HP_DELTA=8] [SAMPLE=potions|all] [EXTRA=-]\n"; return 2; }
-        const int nSeeds = std::stoi(argv[2]);
-        const std::uint64_t seedStart = std::stoull(argv[3]);
-        const int sims = std::stoi(argv[4]);
-        const int asc = std::stoi(argv[5]);
-        const std::string out = argv[6];
-        const int statesPerRun = argc > 7 ? std::stoi(argv[7]) : 4;
-        const int fightsAhead = argc <= 8 ? 3
-            : std::string(argv[8]) == "act" ? kPriceProbeActHorizon : std::max(0, std::stoi(argv[8]));  // <= 0 is refused
-        const int hpDelta = argc > 9 ? std::stoi(argv[9]) : 8;
-        const std::string sample = argc > 10 ? argv[10] : "potions";
-        if (sample != "potions" && sample != "all") { std::cerr << "potionpriceprobe: SAMPLE must be potions or all\n"; return 2; }
-        const std::string extra = argc > 11 && std::string(argv[11]) != "-" ? argv[11] : "";
-        std::cout << "potionpriceprobe seeds " << seedStart << ".." << seedStart + nSeeds - 1
-                  << " sims=" << sims << " asc=" << asc << " statesPerRun=" << statesPerRun
-                  << " fightsAhead=" << (fightsAhead == kPriceProbeActHorizon ? std::string("act") : std::to_string(fightsAhead))
-                  << " hpDelta=" << hpDelta << " sample=" << sample
-                  << " extra=" << (extra.empty() ? "-" : extra) << " -> " << out << '\n';
-        potionPriceProbe(nSeeds, seedStart, sims, asc, out, statesPerRun, fightsAhead, hpDelta,
-                         sample == "all", extra);
-
     } else if (mode == "fightendpairgen") {
         // Paired fight-end continuations (research only; docs/knowledge-base/research/fight-end-pairs.md):
         // fightendpairgen NSEEDS SEED_START SIMS ASC OUT [OPTIONS=-] [VARIANTS=default]
@@ -3839,66 +3843,6 @@ int main(int argc, char **argv) {
 
     } else if (mode == "fightendpairselftest") {
         return one_combat::fightEndPairSelfTest(argc, argv);
-
-    } else if (mode == "oocfactoreval") {
-        // nDecisions is explicit for tools/seed_guard.sh and checked against
-        // the manifest by the offline workflow.
-        int nDecisions = argc > 2 ? std::stoi(argv[2]) : 0;
-        std::string manifest = argc > 3 ? argv[3] : "build/ooc_factor/manifest.csv";
-        std::string out = argc > 4 ? argv[4] : "build/ooc_factor/adjudication.csv";
-        int referenceSims = argc > 5 ? std::stoi(argv[5]) : 1000;
-        int futures = argc > 6 ? std::stoi(argv[6]) : 16;
-        int futureStart = argc > 7 ? std::stoi(argv[7]) : 0;
-        std::cout << "oocfactoreval decisions=" << nDecisions
-                  << " referenceSims=" << referenceSims << " futures=" << futures
-                  << " futureStart=" << futureStart << " -> " << out << '\n';
-        oocFactorEvaluate(manifest, out, referenceSims, futures, futureStart, nDecisions);
-
-    } else if (mode == "oocmargtradeoffeval") {
-        // Each replicate resamples the remaining encounters once, shared by
-        // the safe/strength sibling actions.
-        int nDecisions = argc > 2 ? std::stoi(argv[2]) : 0;
-        std::string manifest = argc > 3 ? argv[3] : "build/ooc_targeted/targets.csv";
-        std::string out = argc > 4 ? argv[4] : "build/ooc_targeted/adjudication.csv";
-        int referenceSims = argc > 5 ? std::stoi(argv[5]) : 1000;
-        int futures = argc > 6 ? std::stoi(argv[6]) : 16;
-        int futureStart = argc > 7 ? std::stoi(argv[7]) : 0;
-        std::cout << "oocmargtradeoffeval decisions=" << nDecisions
-                  << " referenceSims=" << referenceSims << " futures=" << futures
-                  << " futureStart=" << futureStart << " -> " << out << '\n';
-        oocFactorEvaluate(manifest, out, referenceSims, futures, futureStart,
-                          nDecisions, true);
-
-    } else if (mode == "oock3tradeoffeval") {
-        // Resolve the frozen semantic pair before evaluating sibling-shared
-        // marginal futures under the strategic K=3+bootstrap contract.
-        int nDecisions = argc > 2 ? std::stoi(argv[2]) : 0;
-        std::string manifest = argc > 3 ? argv[3] : "build/ooc_targeted/k3_targets.csv";
-        std::string out = argc > 4 ? argv[4] : "build/ooc_targeted/k3_validation.csv";
-        int futures = argc > 5 ? std::stoi(argv[5]) : 16;
-        int futureStart = argc > 6 ? std::stoi(argv[6]) : 1000;
-        if (futures < 0) throw std::runtime_error("oock3tradeoffeval: futures must be nonnegative");
-        std::cout << "oock3tradeoffeval decisions=" << nDecisions
-                  << " futures=" << futures << " futureStart=" << futureStart
-                  << " contract=K3+bootstrap -> " << out << '\n';
-        oocFactorEvaluate(manifest, out, 0, futures, futureStart,
-                          nDecisions, true, true);
-
-    } else if (mode == "oocsemanticfullruneval") {
-        // Resolve the frozen semantic pair exactly as oock3tradeoffeval does,
-        // then continue both siblings to terminal run outcome.
-        int nDecisions = argc > 2 ? std::stoi(argv[2]) : 0;
-        std::string manifest = argc > 3 ? argv[3] : "build/ooc_targeted/fullrun_targets.csv";
-        std::string out = argc > 4 ? argv[4] : "build/ooc_targeted/fullrun_adjudication.csv";
-        int referenceSims = argc > 5 ? std::stoi(argv[5]) : 1000;
-        int futures = argc > 6 ? std::stoi(argv[6]) : 16;
-        int futureStart = argc > 7 ? std::stoi(argv[7]) : 0;
-        if (futures < 0) throw std::runtime_error("oocsemanticfullruneval: futures must be nonnegative");
-        std::cout << "oocsemanticfullruneval decisions=" << nDecisions
-                  << " referenceSims=" << referenceSims << " futures=" << futures
-                  << " futureStart=" << futureStart << " -> " << out << '\n';
-        oocFactorEvaluate(manifest, out, referenceSims, futures, futureStart,
-                          nDecisions, true, false, true);
 
     } else if (mode == "heartoutcomeselftest") {
         return one_combat::heartOutcomeSelfTest();
@@ -3989,21 +3933,6 @@ int main(int argc, char **argv) {
         if (seed.empty() || seed.find_first_not_of("0123456789") != std::string::npos)
             throw std::runtime_error("heart outcome seed must be a nonnegative integer");
         return one_combat::heartOutcomeGen(std::stoull(seed), argv[4], capture != "off", capture == "policy");
-    } else if (mode == "heartleafparity") {
-        if (argc != 4) throw std::runtime_error("usage: one_combat heartleafparity MANIFEST.json ROWS.jsonl");
-        return one_combat::heartLeafParity(argv[2], argv[3]);
-    } else if (mode == "heartleaftail") {
-        if (argc < 6) throw std::runtime_error("usage: one_combat heartleaftail SALT REPEATS OUT.jsonl ROOTS.jsonl...");
-        for (int i : {2, 3}) {
-            const std::string value(argv[i]);
-            if (value.empty() || value.find_first_not_of("0123456789") != std::string::npos)
-                throw std::runtime_error("heartleaftail SALT and REPEATS must be nonnegative integers");
-        }
-        return one_combat::heartLeafTailGen(std::stoull(argv[2]), unsigned(std::stoul(argv[3])), argv[4],
-                                            std::vector<std::string>(argv + 5, argv + argc));
-    } else if (mode == "oocselectivesilverspec") {
-        try { std::cout << one_combat::oocSelectiveSilverAuditSpec().dump() << '\n'; return 0; }
-        catch (const std::exception &e) { std::cerr << e.what() << '\n'; return 1; }
     } else if (mode == "oocselectivesilvergen") {
         if (argc != 6 || std::string(argv[2]) != "1") {
             std::cerr << "usage: one_combat oocselectivesilvergen 1 SEED PLAN.json OUT.jsonl\n"; return 2;
@@ -4091,32 +4020,6 @@ int main(int argc, char **argv) {
     } else if (mode == "oocsemanticeval") {
         if(argc!=6 && argc!=7) throw std::runtime_error("usage: one_combat oocsemanticeval N_DECISIONS MANIFEST.json OUT.csv TEACHER.json [COMBAT.csv]");
         semanticPilotEvaluate(std::stoi(argv[2]),argv[3],argv[4],argv[5],argc==7?argv[6]:"");
-    } else if (mode == "oockbudgeteval") {
-        int nDecisions = argc > 2 ? std::stoi(argv[2]) : 0;
-        std::string manifest = argc > 3 ? argv[3] : "build/ooc_k_budget/manifest.json";
-        std::string out = argc > 4 ? argv[4] : "build/ooc_k_budget/rows.csv";
-        std::string budgetText = argc > 5 ? argv[5] : "10000,10000,10000";
-        int futures = argc > 6 ? std::stoi(argv[6]) : 4;
-        int futureStart = argc > 7 ? std::stoi(argv[7]) : 0;
-        std::string side = argc > 8 ? argv[8] : "A";
-        std::string spec = argc > 9 ? argv[9] : "build/ooc_k_budget/experiment.json";
-        int shardIndex = argc > 10 ? std::stoi(argv[10]) : -1;
-        int shardCount = argc > 11 ? std::stoi(argv[11]) : 24;
-        int workIndex = argc > 12 ? std::stoi(argv[12]) : -1;
-        int workCount = argc > 13 ? std::stoi(argv[13]) : 12;
-        std::vector<int> schedule; std::stringstream bs(budgetText); std::string cell;
-        while(std::getline(bs,cell,','))schedule.push_back(std::stoi(cell));
-        nlohmann::json manifestDoc; {std::ifstream mf(manifest);if(!mf)throw std::runtime_error("oockbudgeteval: cannot open manifest");mf>>manifestDoc;}
-        if(!manifestDoc.contains("decisions")||(int)manifestDoc["decisions"].size()!=nDecisions)
-            throw std::runtime_error("oockbudgeteval: guarded decision count does not match manifest");
-        std::cout<<"oockbudgeteval decisions="<<nDecisions<<" schedule="<<budgetText
-                 <<" futures="<<futures<<" futureStart="<<futureStart<<" side="<<side
-                 <<" shard="<<shardIndex<<'/'<<shardCount
-                 <<" work="<<workIndex<<'/'<<workCount
-                 <<" -> "<<out<<'\n';
-        oocBudgetEvaluate(manifest,out,schedule,futures,futureStart,side,spec,
-                          shardIndex,shardCount,workIndex,workCount);
-
     } else if (mode == "run") {          // one whole run, verbose
         int sims         = argc > 2 ? std::stoi(argv[2]) : 1000;
         std::uint64_t sd = argc > 3 ? std::stoull(argv[3]) : 42;
@@ -4125,72 +4028,14 @@ int main(int argc, char **argv) {
         std::printf("=== %s ===  reached floor %d (act %d)  hp %d/%d  %.2fs\n",
                     r.won ? "WIN" : "DEAD", r.floor, r.act, r.hpEnd, r.maxHp, r.sec);
 
-    } else if (mode == "e2cgen") {        // E2c matched RAW/POST combat-terminal dataset
-        int nSeeds    = argc > 2 ? std::stoi(argv[2]) : 8;
-        int sims      = argc > 3 ? std::stoi(argv[3]) : 1000;
-        int asc       = argc > 4 ? std::stoi(argv[4]) : 0;
-        std::string out = argc > 5 ? argv[5] : "build/e2c_raw_terminal.csv";
-        long long seedOff = argc > 6 ? std::stoll(argv[6]) : 0;
-        e2cGen(nSeeds, sims, asc, out, seedOff);
-
-    } else if (mode == "datagen3") {      // RICH outcomes + paired rest/card counterfactuals
-        int nSeeds       = argc > 2  ? std::stoi(argv[2])  : 2000;
-        int sims         = argc > 3  ? std::stoi(argv[3])  : 300;
-        int asc          = argc > 4  ? std::stoi(argv[4])  : 0;
-        double eps       = argc > 5  ? std::stod(argv[5])  : 0.05;
-        std::string out  = argc > 6  ? argv[6] : "vrich.csv";
-        std::string rout = argc > 7  ? argv[7] : "rest_cf.csv";
-        long long seedOff= argc > 8  ? std::stoll(argv[8]) : 0;
-        int restSims     = argc > 9  ? std::stoi(argv[9])  : sims;
-        int restFutures  = argc > 10 ? std::stoi(argv[10]) : 1;
-        int restStride   = argc > 11 ? std::stoi(argv[11]) : 4;
-        std::string cardOut = argc > 12 ? argv[12] : "";
-        int cardSims     = argc > 13 ? std::stoi(argv[13]) : 0;
-        int cardFights   = argc > 14 ? std::stoi(argv[14]) : 3;
-        int cardFutures  = argc > 15 ? std::stoi(argv[15]) : 1;
-        int cardStride   = argc > 16 ? std::stoi(argv[16]) : 4;
-        int cardMax      = argc > 17 ? std::stoi(argv[17]) : 1;
-        std::uint64_t cardFutureSalt = argc > 18 ? std::stoull(argv[18]) : 0;
-        int cardAdaptiveMax = argc > 19 ? std::stoi(argv[19]) : 0;
-        double cardAdaptiveGap = argc > 20 ? std::stod(argv[20]) : 5.0;
-        dataGen2(nSeeds, sims, asc, eps, out, seedOff, rout,
-                 restSims, restFutures, restStride, cardOut,
-                 cardSims, cardFights, cardFutures, cardStride, cardMax, cardFutureSalt,
-                 cardAdaptiveMax, cardAdaptiveGap);
-
-    } else if (mode == "pathcfgen") {     // one uniformly sampled paired route decision per run
-        int nSeeds        = argc > 2 ? std::stoi(argv[2]) : 500;
-        int outerSims     = argc > 3 ? std::stoi(argv[3]) : 100;
-        int asc           = argc > 4 ? std::stoi(argv[4]) : 0;
-        std::string out   = argc > 5 ? argv[5] : "path_cf.csv";
-        std::uint64_t off = argc > 6 ? std::stoull(argv[6]) : 0;
-        int branchSims    = argc > 7 ? std::stoi(argv[7]) : 100;
-        int futures       = argc > 8 ? std::stoi(argv[8]) : 2;
-        std::uint64_t salt= argc > 9 ? std::stoull(argv[9]) : 0;
-        pathCounterfactualGen(nSeeds, outerSims, asc, out, off, branchSims, futures, salt);
-
-    } else if (mode == "oocnextgen") {    // all legal OOC actions, labels at next combat
-        int nSeeds        = argc > 2 ? std::stoi(argv[2]) : 500;
-        int outerSims     = argc > 3 ? std::stoi(argv[3]) : 300;
-        int asc           = argc > 4 ? std::stoi(argv[4]) : 0;
-        std::string out   = argc > 5 ? argv[5] : "ooc_next_combat.csv";
-        std::uint64_t off = argc > 6 ? std::stoull(argv[6]) : 0;
-        int branchSims    = argc > 7 ? std::stoi(argv[7]) : 100;
-        int futures       = argc > 8 ? std::stoi(argv[8]) : 1;
-        oocNextCombatGen(nSeeds, outerSims, asc, out, off, branchSims, futures);
-
     } else if (mode == "ooclearnedstoptest") {  // learned OOC stop: features + model parity with the exporter
         return one_combat::oocLearnedStopTestCommand(argc, argv);
-    } else if (mode == "heart1logitscheck") {
-        return one_combat::heart1::logitsCheckCommand(argc, argv);
     } else if (mode == "heart1cardtable") {   // x3_deck card table for ppo_model.py's deck_aggregates
         return one_combat::heart1::cardTableCommand(argc, argv);
     } else if (mode == "heart1score") {   // heart1 parity: native logits for silverbot records
         return one_combat::heart1::scoreCommand(argc, argv);
     } else if (mode == "heart1replay") {  // heart1 parity: replay one seed's OOC action bits
         return one_combat::heart1::replayCommand(argc, argv);
-    } else if (mode == "rolloutstudentscore") {  // §494 rollout student parity on captured sibling rows
-        return one_combat::rolloutStudentScoreCommand(argc, argv);
     } else if (mode == "winnettest") {    // validate C++ WinNet (OOC win trees) vs Python predictions
         // Reads a tierb-schema CSV (state block between `chosen` and `won`),
         // runs the native WinNet on the rich state of each row, and prints
@@ -4260,47 +4105,6 @@ int main(int argc, char **argv) {
         }
         exportCardCfMaps(argv[2], argv[3]);
 
-    } else if (mode == "dumpmap") {       // dump a seed's map GRAPH (nodes+edges) for the future GNN
-        std::uint64_t seed = argc > 2 ? std::stoull(argv[2]) : 0;
-        int asc = argc > 3 ? std::stoi(argv[3]) : 0;
-        GameContext gc(CharacterClass::IRONCLAD, seed, asc);
-        const Map &map = *gc.map;
-        std::printf("# seed %llu act %d  format: y x room edge_x...\n", (unsigned long long)seed, gc.act);
-        for (int y = 0; y < 15; ++y) for (int x = 0; x < 7; ++x) {
-            const MapNode &n = map.getNode(x, y);
-            if (n.room == Room::NONE || n.room == Room::INVALID) continue;
-            std::printf("%d %d %d", y, x, (int)n.room);
-            for (int i = 0; i < n.edgeCount; ++i) std::printf(" %d", n.edges[i]);
-            std::printf("\n");
-        }
-
-    } else if (mode == "mapnntest") {    // deterministic C++-vs-Python parity for the V6 map-DAG path
-        // Fixed synthetic inputs; the Python side (export_strategic.py) computes
-        // the same Q from the same checkpoint — the printed numbers must match.
-        if (!g_oocStrategicNet.ok || !g_oocStrategicNet.mapEnc) { std::cerr << "mapnntest: need a loaded V6 net (STS_OOC_STRATEGIC_NN)\n"; return 1; }
-        std::vector<float> state(OocStrategicNet::NSTATE);
-        for (int i = 0; i < OocStrategicNet::NSTATE; ++i) state[i] = (float)((i % 7) * 0.5);
-        int rooms[105], edges[105], special[105];
-        for (int i = 0; i < 105; ++i) {
-            const int y = i / 7, x = i % 7;
-            rooms[i] = i % 10;
-            int em = 0;
-            if (y < 14) for (int cx = 0; cx < 7; ++cx) if (((x * 3 + y) % 7) == cx) em |= 1 << cx;
-            edges[i] = em;
-            special[i] = (i == 5) ? 1 : 0;
-        }
-        const int cats[6] = {1, 2, 3, 4, 5, 6};
-        const int px = 2, py = 3;
-        for (int cx = 0; cx < 7; ++cx)
-            std::printf("mapnntest q[child=%d] = %.10f\n", cx,
-                        (double)g_oocStrategicNet.predictMapActionValue(
-                            state.data(), 0x1234u, cats, 2, (int)ScreenState::MAP_SCREEN,
-                            rooms, edges, special, px, py, cx));
-        std::printf("mapnntest q[roots pool, no singleton] = %.10f\n",
-                    (double)g_oocStrategicNet.predictMapActionValue(
-                        state.data(), 0x1234u, cats, 2, (int)ScreenState::MAP_SCREEN,
-                        rooms, edges, special, px, -1, -1));
-
     } else if (mode == "wholecombatgen") {
         if (argc < 8) { std::cerr << "usage: one_combat wholecombatgen N_SEEDS SIMS ASC OUT.csv SEED_OFFSET TEACHER.json\n"; return 2; }
         wholeCombatGen(std::stoi(argv[2]),std::stoi(argv[3]),std::stoi(argv[4]),argv[5],std::stoll(argv[6]),argv[7]);
@@ -4323,20 +4127,6 @@ int main(int argc, char **argv) {
                                       "  VARIANT: natural | perturbed; prior: STS_SILVER_ROOT_PRIOR (combat_policy_mlp_v1); ROOT_BONUS: 0 | 1\n"; return 2; }
         silverAzGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5], std::stoll(argv[6]),
                     argv[7], std::stoi(argv[8]), std::stoi(argv[9]));
-    } else if (mode == "silverazfocusgen") {
-        if (argc < 12) { std::cerr << "usage: one_combat silverazfocusgen N_SEEDS SIMS ASC OUT_PREFIX SEED_OFFSET ENCOUNTER REPLICATES OTHER_SIMS TREE_MIN_VISITS ROOT_BONUS\n"
-                                      "  ENCOUNTER: MonsterEncounter enum name, e.g. COLLECTOR (a boss is forced as its act's boss)\n"; return 2; }
-        silverAzFocusGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5], std::stoll(argv[6]),
-                         argv[7], std::stoi(argv[8]), std::stoi(argv[9]), std::stoi(argv[10]), std::stoi(argv[11]));
-    } else if (mode == "silverfocusevalgen") {
-        if (argc < 13) { std::cerr << "usage: one_combat silverfocusevalgen N_SEEDS ASC OUT_PREFIX SEED_OFFSET ENCOUNTER REPLICATES OTHER_SIMS ARM_SIMS TREE_MIN_VISITS PRIOR_A PRIOR_B\n"; return 2; }
-        silverFocusEvalGen(std::stoi(argv[2]), std::stoi(argv[3]), argv[4], std::stoll(argv[5]), argv[6],
-                           std::stoi(argv[7]), std::stoi(argv[8]), std::stoi(argv[9]), std::stoi(argv[10]),
-                           argv[11], argv[12]);
-    } else if (mode == "turndomgen") {
-        if (argc < 7) { std::cerr << "usage: one_combat turndomgen N_SEEDS SIMS ASC SEED_OFFSET OUT.jsonl [MAX_EXECS=200000] [MAX_SNAPSHOTS=40]\n"; return 2; }
-        turnDominanceGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), std::stoll(argv[5]), argv[6],
-                         argc > 7 ? std::stoll(argv[7]) : 200000, argc > 8 ? std::stoi(argv[8]) : 40);
     } else if (mode == "act4replay") {
         if (argc < 8) { std::cerr << "usage: one_combat act4replay N_STATES STATES.jsonl OUT_PREFIX SEED_OFFSET SIMS[,SIMS..] REPLICATES\n"; return 2; }
         act4Replay(std::stoi(argv[2]), argv[3], argv[4], std::stoll(argv[5]), argv[6], std::stoi(argv[7]));
@@ -4388,45 +4178,6 @@ int main(int argc, char **argv) {
         return combatTransitionFixture(argv[2], argv[3]);
     } else if (mode == "combattransitionlizardselftest") {
         return activeLizardTransitionSelfTest();
-    } else if (mode == "combatevalgen") {
-        if (argc < 8) { std::cerr << "usage: one_combat combatevalgen N_SEEDS SIMS ASC OUT.csv SEED_OFFSET TEACHER.json [RUNOUT.csv]\n"; return 2; }
-        combatEvalGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5], std::stoll(argv[6]), argv[7], argc > 8 ? argv[8] : "");
-    } else if (mode == "screenleafprobesselftest") {
-        try { return one_combat::screenLeafProbesSelfTest(); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafprobes" || mode == "screenleafproject") {
-        if (argc != 5) {
-            std::cerr << "usage: one_combat " << mode << " INPUT OUTPUT_OR_DIRECTORY LIMIT\n";
-            return 2;
-        }
-        try {
-            return mode == "screenleafprobes"
-                ? one_combat::screenLeafProbes(argv[2], argv[3], std::stoul(argv[4]))
-                : one_combat::screenLeafProject(argv[2], argv[3], std::stoul(argv[4]));
-        } catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafnetliveparity") {
-        if (argc != 5) { std::cerr << "usage: one_combat screenleafnetliveparity MODEL SNAPSHOTS.jsonl LIMIT\n"; return 2; }
-        try { return one_combat::screenLeafNetLiveParity(argv[2], argv[3], std::stoul(argv[4])); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafgbmliveparity") {
-        if (argc != 4) { std::cerr << "usage: one_combat screenleafgbmliveparity SNAPSHOTS.jsonl OUT.jsonl\n"; return 2; }
-        try { return one_combat::screenLeafGbmLiveParity(argv[2], argv[3]); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafgbmparity") {
-        if (argc != 4) { std::cerr << "usage: one_combat screenleafgbmparity MODEL PARITY.jsonl\n"; return 2; }
-        try { return one_combat::screenLeafGbmParity(argv[2], argv[3]); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafnetparity") {
-        if (argc != 4) { std::cerr << "usage: one_combat screenleafnetparity MODEL PARITY.jsonl\n"; return 2; }
-        try { return one_combat::screenLeafNetParity(argv[2], argv[3]); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
-    } else if (mode == "screenleafs0") {
-        if (argc != 6) {
-            std::cerr << "usage: one_combat screenleafs0 SNAPSHOTS OUTPUT LIMIT REPLICATES\n";
-            return 2;
-        }
-        try { return one_combat::screenLeafS0(argv[2], argv[3], std::stoul(argv[4]), std::stoul(argv[5])); }
-        catch (const std::exception &error) { std::cerr << error.what() << '\n'; return 2; }
     } else if (mode == "vwinrefreshgen") {
         if (argc < 9 || argc > 10) {
             std::cerr << "usage: one_combat vwinrefreshgen N_SEEDS SIMS ASC OUT_PREFIX SEED_OFFSET TEACHER.json K [PARITY_PERCENT]\n";
@@ -4436,18 +4187,6 @@ int main(int argc, char **argv) {
             vwinRefreshGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5],
                            std::stoll(argv[6]), argv[7], std::stoi(argv[8]),
                            argc > 9 ? std::stoi(argv[9]) : 100);
-        } catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 2;
-        }
-    } else if (mode == "cardstrengthprobe") {
-        if (argc < 7 || argc > 9) {
-            std::cerr << "usage: one_combat cardstrengthprobe N_SEEDS OUT_PREFIX SEED_OFFSET TEACHER.json ASCENSION [SILVER_REPS] [NEXT_ACT 0|1]\n";
-            return 2;
-        }
-        try {
-            cardStrengthProbe(std::stoi(argv[2]), argv[3], std::stoll(argv[4]), argv[5], std::stoi(argv[6]),
-                              argc > 7 ? std::stoi(argv[7]) : 0, argc > 8 && std::string(argv[8]) == "1");
         } catch (const std::exception &error) {
             std::cerr << error.what() << '\n';
             return 2;
@@ -4495,52 +4234,6 @@ int main(int argc, char **argv) {
         try {
             bossHeadroom347Gen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5],
                                std::stoll(argv[6]), argv[7]);
-        } catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 2;
-        }
-    } else if (mode == "bossrescue347") {
-        if (argc != 6) {
-            std::cerr << "usage: one_combat bossrescue347 1 SELECTION.json STATE_ID OUT_PREFIX\n";
-            return 2;
-        }
-        try {
-            return bossRescue347(std::stoi(argv[2]), argv[3], argv[4], argv[5]);
-        } catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 2;
-        }
-    } else if (mode == "bossrescue347selftest") {
-        if (argc != 5) {
-            std::cerr << "usage: one_combat bossrescue347selftest 1 SEED SIMS\n";
-            return 2;
-        }
-        try {
-            return bossRescue347SelfTest(std::stoi(argv[2]), std::stoull(argv[3]), std::stoi(argv[4]));
-        } catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 2;
-        }
-    } else if (mode == "silverparams400gen") {
-        if (argc != 8) {
-            std::cerr << "usage: one_combat silverparams400gen N_SEEDS SIMS ASC OUT_PREFIX SEED_OFFSET TEACHER.json\n";
-            return 2;
-        }
-        try {
-            silverParamScreen400Gen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5],
-                                    std::stoll(argv[6]), argv[7]);
-        } catch (const std::exception &error) {
-            std::cerr << error.what() << '\n';
-            return 2;
-        }
-    } else if (mode == "silverstopreplaygen") {
-        if (argc != 8) {
-            std::cerr << "usage: one_combat silverstopreplaygen N_SEEDS SIMS ASC OUT_PREFIX SEED_OFFSET TEACHER.json\n";
-            return 2;
-        }
-        try {
-            silverStopReplayGen(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), argv[5],
-                                std::stoll(argv[6]), argv[7]);
         } catch (const std::exception &error) {
             std::cerr << error.what() << '\n';
             return 2;
@@ -4733,18 +4426,6 @@ int main(int argc, char **argv) {
     } else if (mode == "ctmcalibrationtest") {
         if (argc != 4) { std::cerr << "usage: one_combat ctmcalibrationtest FIXTURE.jsonl on|off\n"; return 2; }
         return ctmCalibrationSelfTest(argv[2], argv[3]);
-    } else if (mode == "ooccfaudit") {
-        if (argc < 8) { std::cerr << "usage: one_combat ooccfaudit N_SEEDS SIMS ASC OUT.csv SEED_OFFSET TEACHER.json\n"; return 2; }
-        counterfactualSurrogateAuditGen(std::stoi(argv[2]),std::stoi(argv[3]),std::stoi(argv[4]),argv[5],std::stoull(argv[6]),argv[7]);
-    } else if (mode == "carddump") {      // id,name,type,rarity,obtainWeight,baseDamage for all card ids
-        std::cout << "id,name,type,rarity,obtainWeight,baseDamage\n";
-        for (int i = 0; i < kNumCardIds; ++i) {
-            Card c((CardId)i);
-            std::cout << i << ',' << c.getName() << ',' << (int)c.getType() << ','
-                      << (int)c.getRarity() << ',' << search::Expert::getObtainWeight((CardId)i)
-                      << ',' << c.getBaseDamage() << '\n';
-        }
-
     } else if (mode == "bestbench") {     // current best OOC stack, single arm (baseline for new experiments)
         int sims   = argc > 2 ? std::stoi(argv[2]) : 1000;
         int nSeeds = argc > 3 ? std::stoi(argv[3]) : 512;

@@ -2445,49 +2445,6 @@ int scoreCommand(int argc, char **argv) {
     return 0;
 }
 
-int logitsCheckCommand(int argc, char **argv) {
-    if (argc != 4 && argc != 5) {
-        std::fprintf(stderr, "usage: one_combat heart1logitscheck <weights.bin> <records.jsonl> [reps]\n");
-        return 2;
-    }
-    const Net model = loadOrThrow(argv[2]);
-    const int reps = argc == 5 ? std::max(1, std::stoi(argv[4])) : 1;
-    std::ifstream in(argv[3]);
-    if (!in) throw std::runtime_error("heart1logitscheck: cannot open records");
-    std::vector<Record> records;
-    std::string line;
-    while (std::getline(in, line))
-        if (!line.empty()) {
-            const auto j = nlohmann::json::parse(line);
-            records.push_back(recordFromJson(j.contains("record") ? j.at("record") : j));
-        }
-    // Bitwise: the logits-only pass must reproduce every full-pass logit.
-    int mismatches = 0, logits = 0;
-    for (const auto &r : records) {
-        const auto full = model.forward(r).logits, fast = model.forward(r, /*logitsOnly=*/true).logits;
-        logits += int(full.size());
-        if (full.size() != fast.size() || std::memcmp(full.data(), fast.data(), full.size() * sizeof(float)) != 0)
-            ++mismatches;
-    }
-    const auto time = [&](bool logitsOnly) {
-        const auto start = std::chrono::steady_clock::now();
-        float sink = 0;
-        for (int k = 0; k < reps; ++k)
-            for (const auto &r : records) {
-                const auto out = model.forward(r, logitsOnly, /*memo=*/false);
-                if (!out.logits.empty()) sink += out.logits[0];
-            }
-        const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-        return std::make_pair(s, sink);
-    };
-    const auto full = time(false), fast = time(true);
-    const double calls = double(records.size()) * reps;
-    std::printf("heart1logitscheck records=%zu logits=%d mismatched_records=%d full_us=%.1f logits_only_us=%.1f speedup=%.3f (%g)\n",
-                records.size(), logits, mismatches, 1e6 * full.first / calls, 1e6 * fast.first / calls,
-                full.first / fast.first, double(full.second + fast.second));
-    return mismatches == 0 ? 0 : 1;
-}
-
 int replayCommand(int argc, char **argv) {
     if (argc != 7) {
         std::fprintf(stderr, "usage: one_combat heart1replay <weights.bin> <asc> <seed> <plan.json> <out.jsonl>\n");
