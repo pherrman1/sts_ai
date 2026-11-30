@@ -20,7 +20,7 @@ loss termination). Phase C: C_ψ trained (§79, `train_combat_cpsi.py`,
 no-peek entry inputs, death/win/HP-quantile/potion/turns heads,
 `combat_cpsi_v1` export; win accuracy 0.969, HP MAE 7.2%, turns MAE 0.98 on
 2,828,241 distgen rows / ~106k fights); encounter-probe integration
-delivered (§80): `probe_cpsi.py` (9 probe slots from C_ψ, 54
+delivered (§80): `probe_cpsi.py` (`tools/analysis/probe_cpsi.py`, removed 2026-11-30, PR #1223; see git history) (9 probe slots from C_ψ, 54
 features/decision, `build/strategic_tierb_probes.npy`) + `TOK_PROBES_FILE`
 trainer lever — held-out A/B neutral (Q MAE 16.89 vs 17.00 at equal epochs);
 the token-state calibration gap is not matchup-information-driven.
