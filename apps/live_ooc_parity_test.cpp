@@ -944,10 +944,15 @@ int main(int argc,char **argv){try{
                     && belief.mctsRoot.state.potionChance==source.potionChance
                     && belief.mctsRoot.state.cardRarityFactor==source.cardRarityFactor,
                     "mod capture must import exact counters but keep V4 unqualified");
-            setenv("STS_LIVE_OOC_EXACT_PITY","0",1);
-            const bool disabled=advisor::importLiveOocStateV1(captured,belief).ok && !belief.exactRewardPity;
-            unsetenv("STS_LIVE_OOC_EXACT_PITY");
-            check(disabled,"STS_LIVE_OOC_EXACT_PITY=0 must ignore the exact counters");
+            // The folded fix switches fail closed (removed 2026-11-30).
+            for(const char *removed:{"STS_LIVE_OOC_EXACT_PITY","STS_IMPORTER_ACT4_MAP_FIX"}) {
+                setenv(removed,"0",1);
+                const auto refused=advisor::importLiveOocStateV1(captured,belief);
+                unsetenv(removed);
+                check(!refused.ok && refused.message==std::string(removed)
+                        +" was removed 2026-11-30 (fix is unconditional); unset it",
+                    std::string(removed)+" must fail closed: "+refused.message);
+            }
             for(int defect=0;defect<5;++defect) {
                 auto bad=wire;auto &pub=bad["ooc"]["publicState"];
                 if(defect==0)pub.erase("potionChance");

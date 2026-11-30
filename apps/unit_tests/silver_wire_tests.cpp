@@ -248,6 +248,17 @@ int testSilverWireState() {
         check(!wire.pendingActionQueueObserved,"only the victory-surviving Toy heal maps to HEAL_PLAYER");
         bc.actionQueue.clear(); search::capturePendingActionQueue(bc,wire);
         check(wire.pendingActionQueueObserved && wire.pendingActionQueue.empty(),"observed empty tail must stay exact");
+        // The wire's folded fix switches fail closed (removed 2026-11-30).
+        for(const char *removed:{"STS_SILVER_MONSTER_REACTION_QUEUE","STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE",
+                "STS_SILVER_HEX_DAZED_QUEUE"}) {
+            setenv(removed,"1",1);
+            std::string error;
+            try { search::capturePendingActionQueue(bc,wire); }
+            catch(const std::runtime_error &e) { error=e.what(); }
+            unsetenv(removed);
+            check(error==std::string(removed)+" was removed 2026-11-30 (fix is unconditional); unset it",
+                  std::string(removed)+" must fail closed");
+        }
         auto envelope=silver_bridge::battleStateWireEnvelope(persisted);
         envelope["state"]["pendingActionQueue"][0]["kind"]=257;
         bool invalidKind=false;

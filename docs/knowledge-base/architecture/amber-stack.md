@@ -37,7 +37,7 @@ live run), [selfplay.py flags](../operations/selfplay-py-flags.md),
 | Dashboard | `tools/az_bench/selfplay_dashboard.py` | Reads `<out-dir>/metrics.jsonl` and writes one self-contained HTML page |
 | Test CLI (fake net) | `apps/az_bench/az_run_driver_main.cpp` → `az-run-driver` | The run driver against a C++ fake net. CTest smoke runs and `cmake/CheckMeanFloor.cmake` use it |
 | Stage 0 bench | `apps/az_bench/az_driver.{h,cpp}`, `apps/az_bench/az_bench_driver.cpp` → `az-bench-driver`, `apps/az_bench_producer.cpp` → `az-bench-producer`, `tools/az_bench/e2e_bench.py`, `tools/az_bench/gpu_forward_bench.py` | The combat-only throughput bench of §817; see [tools/az_bench/README.md](../../../tools/az_bench/README.md) |
-| Analysis and advisor (not on the live path) | `tools/az_bench/explain.py`, `explain_lab.py`, `explain_live.py`, `amber_probe.py`, `amber_advisor.py`, `root_target_probe.py`, `root_budget_probe.py`, `capacity_probe.py`, `infer_profile.py`, `heart_probe_report.py`, `enemy_speed.py`, `forward_profile.py`, `fused_net.py`, `fused_net_bench.py` | Offline probes and the decision-explainability advisor (§833, §840). `capacity_probe.py` holds the stage-1 distillation recipe of §875 |
+| Analysis and advisor (not on the live path) | `tools/az_bench/explain.py`, `explain_lab.py`, `explain_live.py`, `amber_probe.py`, `amber_advisor.py`, `root_target_probe.py`, `root_budget_probe.py`, `capacity_probe.py`, `infer_profile.py`, `heart_probe_report.py`, `enemy_speed.py`, `forward_profile.py` | Offline probes and the decision-explainability advisor (§833, §840). `capacity_probe.py` holds the stage-1 distillation recipe of §875 |
 
 `cmake/targets_python_modules.cmake` (included from `CMakeLists.txt`) builds `az_bench_native` from `az_bench_module.cpp`, `az_driver.cpp`,
 `az_run_driver.cpp` and `sts_core_pic_objects` (all of `src/`). `az_run_driver.cpp` is also
@@ -210,7 +210,7 @@ flowchart LR
   - Python (not in CTest): `tests/test_selfplay.py` (runs real self-play),
     `test_amber_net_flat.py`, `test_amber_consequences.py`, `test_input_fixes.py`,
     `test_run_log_loopcount.py`, `test_packed_heads.py`, `test_varlen_attn*.py`,
-    `test_fused_ffn.py`, `test_fused_net.py`, `test_infer_profile.py`, `test_az_e2e_bench.py`,
+    `test_fused_ffn.py`, `test_infer_profile.py`, `test_az_e2e_bench.py`,
     `test_az_gpu_forward_bench.py`.
 
 ## Known limitations

@@ -39,33 +39,9 @@ bool isOffColorIroncladCard(sts::CardId id);
 bool isOffColorIroncladCard(const silver_bridge::CardWire &wire);
 bool parseCards(const json &array, const std::string &location, std::vector<CardRecord> &out);
 
-// Importer fix toggles (live_silver_importer_flags.cpp); each reads its
-// environment variable on every call.
-bool highRelicFix();
-bool penNibPendingFix();
-bool escapingMonsterFix();
-bool backAttackFix();
-bool stasisReturnQueue();
-bool spireDeathQueue();
-bool centennialUsedFix();
-bool leaderEscapePassThrough();
-bool minionLeaderFix();
-bool lagavulinSleepFix();
-bool selectionToyHealFix();
-bool halfDeadSetMoveQueue();
-bool awakenedRebirthQueue();
-bool darklingDomeRegrowQueue();
-bool lagavulinOpenQueue();
-bool slimeSplitQueue();
+// The one importer fix toggle left (live_silver_importer_flags.cpp); it reads
+// its environment variable on every call.
 bool championBeltWeakQueue();
-bool hexDazedQueue();
-bool voidEnergyQueue();
-bool cardRewardPublicActions();
-bool lethalReactionQueue();
-bool byrdGroundingQueue();
-bool platedArmorRemovalQueue();
-bool thiefGoldFix();
-bool orangePelletsFix();
 
 template <typename T>
 bool parseEnumId(const json &item, const char *name, T &out) {
@@ -80,14 +56,7 @@ using namespace live_silver_importer_detail;
 // live_silver_importer_legacy.cpp
 SilverRootImportResult importSilverRootLegacy(const json &observation);
 
-// Runic Dome toggles (live_silver_importer_flags.cpp)
-bool domeWireFix();
-bool domeReactiveFix();
-bool domeAct4Fix();
-bool necronomiconReadyFix();
-bool domeBurningEliteHpFix();
-bool domeRebirthRollFix();
-bool domeNewbornAliveFix();
+// Runic Dome Act 4 move cycle (live_silver_importer_flags.cpp)
 int domeAct4Cycle(const std::string &id,int done,int last);
 
 // live_silver_importer_runic_dome.cpp

@@ -15,6 +15,7 @@
 #include "one_combat/expert_replay.h"
 #include "one_combat/heart_outcome_capture.h"
 #include "one_combat/a4_perturb.h"
+#include "one_combat/live_removed_fix_flags.h"
 #include "one_combat/differential_replay_native.h"
 #include "one_combat/one_combat_internal.h"
 
@@ -1286,6 +1287,11 @@ int main(int argc, char **argv) {
             std::cerr << "error: " << removed << " was removed 2026-11-30 (closed research arm); unset it\n";
             return 2;
         }
+    // Live importer / Silver wire / advisor fix switches folded 2026-11-30 (fix is unconditional).
+    if (const auto removed = one_combat::advisor::removedLiveFixFlagError(); !removed.empty()) {
+        std::cerr << "error: " << removed << '\n';
+        return 2;
+    }
     // Kill-switch of the hidden-future sampler fix (OocHiddenFuture.cpp), folded 2026-11-30: its =0 arm is gone.
     if (std::getenv("STS_HIDDEN_LAYOUT_FIX")) {
         std::cerr << "error: STS_HIDDEN_LAYOUT_FIX was removed 2026-11-30 (fix is unconditional); unset it\n";

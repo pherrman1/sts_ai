@@ -1,5 +1,6 @@
 #include "live_silver_importer.h"
 #include "live_silver_importer_detail.h"
+#include "live_removed_fix_flags.h"
 
 #include <algorithm>
 #include <cmath>
@@ -498,7 +499,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
     if (stasis.size() > wire.stasisCards.size()) return unsupported("silver_unmapped_stasis");
     // Stasis returns still queued behind a source card (STASIS_RETURN).
     std::array<bool, 2> stasisReturnPending {}, stasisReturnFolded {};
-    if (stasisReturnQueue() && combat.contains("pendingActionQueue") && combat.at("pendingActionQueue").is_array())
+    if (combat.contains("pendingActionQueue") && combat.at("pendingActionQueue").is_array())
         for (const auto &entry : combat.at("pendingActionQueue")) {
             if (!entry.is_object() || entry.value("kind", std::string()) != "STASIS_RETURN") continue;
             const auto slot = entry.find("slot");
@@ -714,7 +715,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
     p.devaFormEnergyPerTurn = static_cast<std::int16_t>(combat.value("devaFormEnergyPerTurn", 0));
     p.echoFormCardsDoubled = static_cast<std::int8_t>(combat.value("echoFormCardsDoubled", 0));
     p.panacheCounter = static_cast<std::int8_t>(combat.value("panacheCounter", 0));
-    if (orangePelletsFix() && combat.contains("orangePelletsCardTypesPlayed"))
+    if (combat.contains("orangePelletsCardTypesPlayed"))
         p.orangePelletsCardTypesPlayed = static_cast<std::uint8_t>(combat.value("orangePelletsCardTypesPlayed", 0));
     if (combat.contains("statusBits0")) p.statusBits0 = combat.value("statusBits0", 0ULL);
     if (combat.contains("statusBits1")) p.statusBits1 = combat.value("statusBits1", 0U);
@@ -810,7 +811,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         if (id == sts::RelicId::NECRONOMICON
             && (!relic.contains(necronomiconField) || !relic.at(necronomiconField).is_boolean()))
             return unsupported("silver_unmapped_relic_state");
-        if (id == sts::RelicId::CENTENNIAL_PUZZLE && centennialUsedFix()) {
+        if (id == sts::RelicId::CENTENNIAL_PUZZLE) {
             if (!relic.contains("usedThisCombat") || !relic.at("usedThisCombat").is_boolean())
                 return unsupported("silver_unmapped_relic_state");
             if (relic.at("usedThisCombat").get<bool>()) continue;
@@ -819,7 +820,6 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         const int rid = static_cast<int>(id);
         if (rid < 64) p.relicBits0 |= 1ULL << rid;
         else if (rid < 128) p.relicBits1 |= 1ULL << (rid - 64);
-        else if (!highRelicFix()) p.relicBits1 |= 1ULL << (rid - 128);
         const auto counter = static_cast<std::int8_t>(relic.at("counter").get<int>());
         const std::array<sts::RelicId, 7> counterRelics = {sts::RelicId::HAPPY_FLOWER, sts::RelicId::INCENSE_BURNER,
             sts::RelicId::INK_BOTTLE, sts::RelicId::INSERTER, sts::RelicId::NUNCHAKU, sts::RelicId::PEN_NIB, sts::RelicId::SUNDIAL};
@@ -837,7 +837,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         }
         if (id == sts::RelicId::NECRONOMICON) {
             const bool activated = relic.at(necronomiconField).get<bool>();
-            p.haveUsedNecronomiconThisTurn = necronomiconReadyFix() ? !activated : activated;
+            p.haveUsedNecronomiconThisTurn = !activated;
         }
     }
 
@@ -881,7 +881,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         // Java's "escaping" is AbstractMonster.escaped, set only when the
         // escape animation ends; "dead" is isDeadOrEscaped(), which already
         // includes isEscaping. A fleeing monster with HP left is untargetable.
-        if (escapingMonsterFix() && !m.isEscapingB && !m.halfDead && m.curHp > 0
+        if (!m.isEscapingB && !m.halfDead && m.curHp > 0
             && item.value("dead", false))
             m.isEscapingB = true;
         m.escapeNext = item.value("escapeNext", false);
@@ -908,8 +908,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 m.statusBits |= 1ULL << static_cast<int>(sts::MonsterStatus::MINION_LEADER);
         }
         if ((*id == sts::MonsterId::GREMLIN_LEADER || *id == sts::MonsterId::REPTOMANCER
-                || *id == sts::MonsterId::THE_COLLECTOR || *id == sts::MonsterId::BRONZE_AUTOMATON)
-            && minionLeaderFix())
+                || *id == sts::MonsterId::THE_COLLECTOR || *id == sts::MonsterId::BRONZE_AUTOMATON))
             m.statusBits |= 1ULL << static_cast<int>(sts::MonsterStatus::MINION_LEADER);
         if (runicDome) {
             for(const char *hidden:{"nextMove","moveHistory","previousMove","intent","intentDamage","uniquePower0","uniquePower1"})
@@ -945,8 +944,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         // Java Lagavulin has no sleep power: its sleep is the private isOut
         // flag, public only as the IDLE intent (5) that it rolls exactly
         // while asleep. Waking sets OPEN (4, stun) or ATTACK (3).
-        if (*id == sts::MonsterId::LAGAVULIN && item.contains("nextMove") && nextMove == 5
-                && lagavulinSleepFix())
+        if (*id == sts::MonsterId::LAGAVULIN && item.contains("nextMove") && nextMove == 5)
             m.statusBits |= 1ULL << static_cast<int>(sts::MonsterStatus::ASLEEP);
         }
         if (item.contains("powers")) {
@@ -964,10 +962,10 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                         return unsupported("silver_unmapped_monster_power");
                     continue;
                 }
-                if (powerId == "BackAttack" && backAttackFix()) {
+                if (powerId == "BackAttack") {
                     // A marker without hooks; native derives it from facing.
                     // A dead monster never attacks; Java leaves its marker.
-                    if ((m.curHp <= 0 || item.value("dead", false)) && spireDeathQueue()
+                    if ((m.curHp <= 0 || item.value("dead", false))
                         && (*id == sts::MonsterId::SPIRE_SHIELD || *id == sts::MonsterId::SPIRE_SPEAR)
                         && power.value("amount", 0) == -1)
                         continue;
@@ -1012,16 +1010,16 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
             }
         }
         if (m.curHp > 0 && !m.isEscapingB && !m.halfDead && !item.value("dead", false)) ++wire.monstersAlive;
-        if ((*id == sts::MonsterId::LOOTER || *id == sts::MonsterId::MUGGER) && m.miscInfo > 0 && thiefGoldFix())
+        if ((*id == sts::MonsterId::LOOTER || *id == sts::MonsterId::MUGGER) && m.miscInfo > 0)
             wire.miscBits |= 1U;
     }
     // A pending Spire death removes Surrounded (folded below), so facing no
     // longer affects damage.
     bool spireDeathPending = false;
-    if (spireDeathQueue() && combat.contains("pendingActionQueue") && combat.at("pendingActionQueue").is_array())
+    if (combat.contains("pendingActionQueue") && combat.at("pendingActionQueue").is_array())
         for (const auto &entry : combat.at("pendingActionQueue"))
             if (entry.is_object() && entry.value("kind", std::string()) == "PLAYER_REMOVE_SURROUNDED") spireDeathPending = true;
-    if (backAttackFix() && !spireDeathPending) {
+    if (!spireDeathPending) {
         // Java applyBackAttack: with Surrounded, the monster behind the player
         // deals 1.5x. Native's equivalent is "not lastTargetedMonster", so
         // the player faces the alive Spire monster without the marker. The
@@ -1276,7 +1274,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 || (sourceOrigin=="CARD_REWARD" && wire.cardSelect.task==static_cast<int>(sts::CardSelectTask::DISCOVERY)
                     && wire.cardSelect.data0==1 && wire.cardSelect.setCostToZero && !wire.cardSelect.canPickZero)))
             return unsupported("silver_selection_pending_actions");
-        const bool rewardPublic=cardSelect && sourceOrigin=="CARD_REWARD" && cardRewardPublicActions()
+        const bool rewardPublic=cardSelect && sourceOrigin=="CARD_REWARD"
             && wire.cardSelect.task==static_cast<int>(sts::CardSelectTask::DISCOVERY);
         if (!cardSelect || (continuation=="public_actions" && !rewardPublic
                     && wire.cardSelect.task!=static_cast<int>(sts::CardSelectTask::GAMBLE)
@@ -1341,7 +1339,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 // hit); native's onHpLost also writes it as the previous move,
                 // which the queued SetMoveAction does in Java.
                 int slot=-1;
-                if(!sourceCard || !slimeSplitQueue() || !requiredInt(entry,"slot",slot)
+                if(!sourceCard || !requiredInt(entry,"slot",slot)
                         || slot<0 || slot>=wire.monsterCount)
                     return unsupported("silver_selection_pending_actions");
                 auto &monster=wire.monsters[slot];
@@ -1367,7 +1365,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 // AwakenedOne.damage at the first-form death likewise sets
                 // Rebirth and queues the same SetMoveAction(3) (problem 90).
                 if(move==3) {
-                    if(!awakenedRebirthQueue() || monster.idx!=slot || monster.id!=static_cast<std::int16_t>(sts::MonsterId::AWAKENED_ONE)
+                    if(monster.idx!=slot || monster.id!=static_cast<std::int16_t>(sts::MonsterId::AWAKENED_ONE)
                             || !monster.halfDead || monster.curHp>0 || monster.miscInfo!=0
                             // Under Runic Dome the history import below derives
                             // Rebirth and requires this item for its row.
@@ -1378,12 +1376,12 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                     wire.pendingActionQueue.push_back(action);
                     continue;
                 }
-                if(!halfDeadSetMoveQueue() || move!=4)
+                if(move!=4)
                     return unsupported("silver_selection_pending_actions");
                 // Under Runic Dome the history import below derives Regrow
                 // and requires this item for its row (problem 104).
                 if(monster.idx!=slot || monster.id!=static_cast<std::int16_t>(sts::MonsterId::DARKLING) || !monster.halfDead
-                        || (!(runicDome && darklingDomeRegrowQueue())
+                        || (!runicDome
                             && monster.moveHistory[0]!=static_cast<std::int16_t>(sts::MonsterMoveId::DARKLING_REGROW)))
                     return unsupported("silver_selection_pending_actions");
                 silver_bridge::PendingActionWire action;action.kind=K::MONSTER_SET_MOVE;
@@ -1398,7 +1396,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 if(!sourceCard || !requiredInt(entry,"slot",slot) || slot<0 || slot>=wire.monsterCount)
                     return unsupported("silver_selection_pending_actions");
                 auto &monster=wire.monsters[slot];
-                const bool lethalReduce=monster.curHp<=0 && lethalReactionQueue()
+                const bool lethalReduce=monster.curHp<=0
                     && (kindName=="MONSTER_REDUCE_FLIGHT" || kindName=="MONSTER_REDUCE_PLATED_ARMOR");
                 if(monster.idx!=slot || (monster.curHp<=0 && !lethalReduce) || monster.isEscapingB || monster.halfDead)
                     return unsupported("silver_selection_pending_actions");
@@ -1444,7 +1442,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                     // already set OPEN, so only the reduction is pending.
                     // ReducePowerAction removes the power when 8 or less.
                     auto &metallicize=monster.smallPowers[6];
-                    if(!lagavulinOpenQueue() || slot!=0 || monster.id!=static_cast<std::int16_t>(sts::MonsterId::LAGAVULIN)
+                    if(slot!=0 || monster.id!=static_cast<std::int16_t>(sts::MonsterId::LAGAVULIN)
                             || has(sts::MonsterStatus::ASLEEP) || !has(sts::MonsterStatus::METALLICIZE)
                             || monster.moveHistory[0]!=static_cast<std::int16_t>(sts::MonsterMoveId::LAGAVULIN_SLEEP)
                             || amount<1 || amount!=metallicize)
@@ -1470,7 +1468,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                     auto &flight=monster.uniquePower0;
                     if(amount!=1 || monster.id!=static_cast<std::int16_t>(sts::MonsterId::BYRD)
                             || !has(sts::MonsterStatus::FLIGHT) || flight<1
-                            || (flight==1 && !lethalReduce && (monster.curHp<=0 || !byrdGroundingQueue())))
+                            || (flight==1 && !lethalReduce && monster.curHp<=0))
                         return unsupported("silver_selection_pending_actions");
                     if(flight==1) {
                         // Under Runic Dome the history import below rebuilds
@@ -1486,7 +1484,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 }
                 if(kindName=="MONSTER_REDUCE_PLATED_ARMOR") {
                     auto &plated=monster.smallPowers[7];
-                    const bool removal=plated==1 && platedArmorRemovalQueue()
+                    const bool removal=plated==1
                         && monster.id!=static_cast<std::int16_t>(sts::MonsterId::SHELLED_PARASITE);
                     if(amount!=1 || !has(sts::MonsterStatus::PLATED_ARMOR) || (plated<=1 && !removal))
                         return unsupported("silver_selection_pending_actions");
@@ -1523,7 +1521,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 // Java loses the energy only after the earlier tail items; the
                 // fold is exact while none of them can gain energy.
                 int amount=0;
-                if(!voidEnergyQueue() || !requiredInt(entry,"amount",amount) || amount!=1
+                if(!requiredInt(entry,"amount",amount) || amount!=1
                         || std::any_of(wire.pendingActionQueue.begin(),wire.pendingActionQueue.end(),
                             [](const auto &item){return item.kind==K::GAIN_ENERGY;}))
                     return unsupported("silver_selection_pending_actions");
@@ -1533,8 +1531,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
             const auto kind=kinds.find(kindName);
             silver_bridge::PendingActionWire action;
             if(kind==kinds.end()) {
-                if(kindName!="HEAL_PLAYER" || !selectionToyHealFix()
-                        || !requiredInt(entry,"amount",action.amount) || action.amount!=5)
+                if(kindName!="HEAL_PLAYER" || !requiredInt(entry,"amount",action.amount) || action.amount!=5)
                     return unsupported("silver_selection_pending_actions");
                 action.kind=K::HEAL_PLAYER;wire.pendingActionQueue.push_back(action);continue;
             }
@@ -1571,7 +1568,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
             if(action.kind==K::SHUFFLE_WOUNDS && action.amount!=2)return unsupported("silver_selection_pending_actions");
             // Native Hex is a flag that always makes one Dazed.
             constexpr int hex=static_cast<int>(PlayerStatus::HEX);
-            if(action.kind==K::SHUFFLE_DAZED && (!hexDazedQueue() || action.amount!=1
+            if(action.kind==K::SHUFFLE_DAZED && (action.amount!=1
                     || !(hex<64 ? (wire.player.statusBits0>>hex)&1ULL : (wire.player.statusBits1>>(hex-64))&1U)))
                 return unsupported("silver_selection_pending_actions");
             if(action.kind==K::DEBUFF_ALL_ENEMY) {
@@ -1599,7 +1596,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         constexpr int penNib=static_cast<int>(PlayerStatus::PEN_NIB);
         const bool penNibPower=combat.contains("playerPowers") && std::any_of(combat.at("playerPowers").begin(),
             combat.at("playerPowers").end(),[](const auto &power){return power.value("id",std::string())=="Pen Nib";});
-        if(penNibPendingFix() && !penNibPower && std::any_of(wire.pendingActionQueue.begin(),wire.pendingActionQueue.end(),
+        if(!penNibPower && std::any_of(wire.pendingActionQueue.begin(),wire.pendingActionQueue.end(),
                 [&](const auto &action){return action.kind==K::BUFF_PLAYER && action.status==penNib;}))
             wire.player.statusBits0&=~(1ULL<<penNib);
     }
@@ -1621,7 +1618,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
         const bool codex = continuation == "codex_end_turn" && wire.cardSelect.task == static_cast<std::int16_t>(sts::CardSelectTask::CODEX);
         if ((!codex && wire.cardSelect.task != static_cast<std::int16_t>(sts::CardSelectTask::DISCOVERY))
             || (!codex && continuation != "none" && continuation != "discovery_card" && continuation != "toolbox_draw" && continuation != "toolbox_actions" && continuation != "source_card_actions"
-                && !(continuation == "public_actions" && cardRewardPublicActions() && wire.pendingActionQueueObserved))
+                && !(continuation == "public_actions" && wire.pendingActionQueueObserved))
             || wire.endTurnQueued || wire.turnHasEnded || (!codex && continuation!="source_card_actions" && !wire.pendingCardQueue.empty()))
             return unsupported("silver_card_reward_pending_actions");
         if (codex) {
@@ -1718,6 +1715,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
 
 SilverRootImportResult importSilverRoot(const json &observation,
                                         SilverImportContext &context) {
+    requireNoRemovedLiveFixFlag();
     const auto &root = observation.value("silverRoot", json::object());
     if (root.value("schemaVersion", 0) == 4)
         return importSilverRootGeneric(observation, context);
@@ -1725,7 +1723,6 @@ SilverRootImportResult importSilverRoot(const json &observation,
 }
 
 int minionLeaderEscapeChoice(const json &observation) {
-    if (!leaderEscapePassThrough()) return 0;
     // Every field is read type-checked: outside this one grid the mod sends
     // cardSelect as false, and any other shape must fall through to the
     // ordinary import (live problem 77).

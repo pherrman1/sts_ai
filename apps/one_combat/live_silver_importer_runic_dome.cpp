@@ -49,7 +49,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
     json rows=multi?found->value("monsters",json()):json::array({*found});
     if(!validInteger(*found,"epoch",1,9007199254740991LL) || !rows.is_array()
             || rows.size()!=static_cast<std::size_t>(wire.monsterCount)) return "silver_runic_dome_history_schema";
-    const bool act4Fight=wire.act==4 && domeAct4Fix() && ((wire.encounter==static_cast<int>(sts::MonsterEncounter::THE_HEART) && wire.monsterCount==1)
+    const bool act4Fight=wire.act==4 && ((wire.encounter==static_cast<int>(sts::MonsterEncounter::THE_HEART) && wire.monsterCount==1)
             || (wire.encounter==static_cast<int>(sts::MonsterEncounter::SHIELD_AND_SPEAR) && wire.monsterCount==2));
     if((!act4Fight && (wire.act<1 || wire.act>3)) || wire.monsterCount<1 || wire.monsterCount>5) return "silver_runic_dome_encounter_domain";
     for(int slot=0;slot<wire.monsterCount;++slot) {
@@ -69,8 +69,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
             birthTurn=k.at("birthGlobalTurn");rollTurn=k.at("rollGlobalTurn");lastExecution=k.at("lastExecutionGlobalTurn");
             const auto kind=k.at("birthKind").get<std::string>();
             // The first roll of an initial occupant that has not executed yet is its combat-start roll.
-            unexecutedInitial=kind=="initial" && lastExecution==-1 && k.contains("completedTurns") && k.at("completedTurns")==0
-                && domeWireFix();
+            unexecutedInitial=kind=="initial" && lastExecution==-1 && k.contains("completedTurns") && k.at("completedTurns")==0;
             if(unexecutedInitial && (k.at("historySchemaVersion")==1 || (k.contains("totalRolls") && k.at("totalRolls")==1))) {
                 rollTurn=0;k["rollGlobalTurn"]=0;
             }
@@ -78,7 +77,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
             if((kind=="initial"?(birthTurn!=0 || k.at("occupantGeneration")!=1 || k.at("birthParentSlot")!=-1 || k.at("birthParentGeneration")!=0)
                     :((kind!="split" && kind!="summon") || birthTurn<1 || k.at("birthParentSlot")==-1 || k.at("birthParentGeneration")==0))
                     || rollTurn<birthTurn || (lastExecution!=-1 && lastExecution<birthTurn))return "silver_runic_dome_occupant_schema";
-            newbornRoll=kind!="initial" && rollTurn==birthTurn && domeNewbornAliveFix();
+            newbornRoll=kind!="initial" && rollTurn==birthTurn;
             wire.monsters[slot].occupantGeneration=k.at("occupantGeneration").get<std::uint32_t>();
             k["schemaVersion"]=k.at("historySchemaVersion");
         }
@@ -151,10 +150,9 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
         if((dead || knownNext || direct)?pending!=0:(reactive?pending<1:pending!=1)) return "silver_runic_dome_history_gap";
         if(act4 && !dead && knownNext!=(domeAct4Cycle(monsterId,completed,moves.empty() || !moves.back().is_number_integer()?-1:moves.back().get<int>())!=0))
             return "silver_runic_dome_history_gap";
-        if(domeWireFix()) {
-            if((deterministic || dynamic) && !k.contains("knownNextMove")) k["knownNextMove"]=nullptr;
-            if(dynamic && !k.contains("knownRollPredecessor")) k["knownRollPredecessor"]=nullptr;
-        }
+        // Gson omits null members: a missing knownNextMove/knownRollPredecessor is null.
+        if((deterministic || dynamic) && !k.contains("knownNextMove")) k["knownNextMove"]=nullptr;
+        if(dynamic && !k.contains("knownRollPredecessor")) k["knownRollPredecessor"]=nullptr;
         if(deterministic || dynamic) {
             if(!k.contains("knownNextMove")) return "silver_runic_dome_known_next_schema";
             const auto &proof=k.at("knownNextMove");
@@ -171,7 +169,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
         // A burning elite's combat-start roll saw the max HP from before the
         // Emerald Key buff (problem 112); later rolls see the buffed one.
         const int preBuffMaxHp=k.at("rollMaxHp").get<int>();
-        const bool buffedInitialRoll=burningElite && domeBurningEliteHpFix() && unexecutedInitial && completed==0
+        const bool buffedInitialRoll=burningElite && unexecutedInitial && completed==0
             && (k.contains("totalRolls")?k.at("totalRolls")==1:generation==1)
             && m.maxHp==preBuffMaxHp+static_cast<int>(std::round(static_cast<float>(preBuffMaxHp)*0.25f));
         const bool generationValid=dynamic
@@ -249,7 +247,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
             // Under a source card's grid the duplicate Rebirth setter is still
             // queued (problem 90): one known transition, with the pending item.
             const auto queue=combat.find("pendingActionQueue");
-            const bool rebirthWindow=m.halfDead && queue!=combat.end() && queue->is_array() && awakenedRebirthQueue()
+            const bool rebirthWindow=m.halfDead && queue!=combat.end() && queue->is_array()
                 && std::any_of(queue->begin(),queue->end(),[&](const json &item) {
                     return item.is_object() && item.value("kind","")=="MONSTER_SET_MOVE"
                         && item.value("move",-1)==3 && item.value("slot",-1)==slot;});
@@ -277,14 +275,13 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
                     return item.is_object() && item.value("kind","")=="MONSTER_SET_MOVE"
                         && item.value("move",-1)==4 && item.value("slot",-1)==slot;});
             const bool window=k.at("knownTransitions").get<int>()%2==1;
-            if(window && (!darklingDomeRegrowQueue() || !regrowQueued || !knownNext))return "silver_runic_dome_history_gap";
+            if(window && (!regrowQueued || !knownNext))return "silver_runic_dome_history_gap";
             if(regrowQueued && !window)return "silver_runic_dome_history_gap";
         }
         if(darkling && ((knownNext && (!m.halfDead || m.curHp!=0))
                 || (!knownNext && m.halfDead && (moves.empty() || moves.back()!=4 || k.at("rollHp")!=0))))return "silver_runic_dome_history_gap";
         if(split && knownNext && k.at("knownNextMove").at("move")==3 && m.curHp*2>m.maxHp)return "silver_runic_dome_history_gap";
-        const bool rebirthRoll=awakened && misc==1 && !m.halfDead && pending==1 && !moves.empty() && moves.back()==3
-                && domeRebirthRollFix();
+        const bool rebirthRoll=awakened && misc==1 && !m.halfDead && pending==1 && !moves.empty() && moves.back()==3;
         if(k.at("rollHp")==0 && !(darkling && m.halfDead) && !rebirthRoll)return "silver_runic_dome_history_gap";
         if(hex && (completed==0?misc!=0:misc<1 || misc>834)) return "silver_runic_dome_history_gap";
         if(guardian && (misc<(wire.ascension>=19?40:wire.ascension>=9?35:30)
@@ -410,7 +407,7 @@ std::string importBoundedRunicDome(const json &combat, silver_bridge::BattleStat
                 ^ ((1ULL<<static_cast<int>(sts::MonsterStatus::ANGRY))-1);
         // Generic import maps Compulsive to 0; a nonzero count can only be the
         // folded REACTIVE_ROLL_MOVE of the pending queue.
-        const bool queuedReroll=reactive && domeReactiveFix() && m.uniquePower1>0
+        const bool queuedReroll=reactive && m.uniquePower1>0
             && std::any_of(wire.pendingActionQueue.begin(),wire.pendingActionQueue.end(),[](const auto &action) {
                 return action.kind==silver_bridge::PendingActionKind::REACTIVE_ROLL_MOVE;});
         if((m.statusBits & ~allowed) || (!guardian && !heart && !queuedReroll && m.uniquePower1) || (!(m.statusBits & uniqueMask) && m.uniquePower0))

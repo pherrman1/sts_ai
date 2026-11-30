@@ -154,22 +154,6 @@ void runHeadbuttGridChecks() {
             throw std::runtime_error("monster-reaction fixture did not open Headbutt's selection");
         CombatKnowledgeState knowledge; knowledge.initializeFromLiveBattle(live);
         auto expected=makeSilverBattleStateWire(live,knowledge,makeSilverRunContext(game),0x71519u);
-        if(darkling) {
-            setenv("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE","0",1);
-            const auto legacy=makeSilverBattleStateWire(live,knowledge,makeSilverRunContext(game),0x71519u);
-            unsetenv("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE");
-            if(legacy.pendingActionQueueObserved)
-                throw std::runtime_error("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE=0 did not restore the legacy tail");
-        }
-        if(mass) {
-            // STS_SILVER_MONSTER_REACTION_QUEUE=0 restores the unobserved
-            // (card-replay) tail for native conversions.
-            setenv("STS_SILVER_MONSTER_REACTION_QUEUE","0",1);
-            const auto legacy=makeSilverBattleStateWire(live,knowledge,makeSilverRunContext(game),0x71519u);
-            unsetenv("STS_SILVER_MONSTER_REACTION_QUEUE");
-            if(legacy.pendingActionQueueObserved || !legacy.pendingActionQueue.empty())
-                throw std::runtime_error("STS_SILVER_MONSTER_REACTION_QUEUE=0 did not restore the legacy tail");
-        }
         const auto nativeQueue=expected.pendingActionQueue;
         const std::size_t wantQueue=mass||darkling?3:guardian||shift||louse?2:1;
         if(!expected.pendingActionQueueObserved || nativeQueue.size()!=wantQueue
@@ -251,29 +235,14 @@ void runHeadbuttGridChecks() {
         else if(!guardian) pending.push_back(json{{"kind","MONSTER_REDUCE_PLATED_ARMOR"},{"amount",1},{"slot",0}});
         combat["pendingActionQueue"]=pending;
         if(plateRemoved) {
-            setenv("STS_SILVER_PLATED_ARMOR_REMOVAL_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_PLATED_ARMOR_REMOVAL_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_PLATED_ARMOR_REMOVAL_QUEUE=0 accepted Plated Armor removal");
         }
         if(lethal) {
             if(target.curHp!=0 || !target.isDeadOrEscaped())
                 throw std::runtime_error("lethal Byrd fixture did not kill the Byrd");
-            setenv("STS_SILVER_LETHAL_REACTION_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_LETHAL_REACTION_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_LETHAL_REACTION_QUEUE=0 accepted the dead Byrd's Flight reduction");
         }
         if(grounded) {
             if(target.curHp<=0 || target.hasStatus<MonsterStatus::FLIGHT>() || target.moveHistory[0]!=MonsterMoveId::BYRD_STUNNED)
                 throw std::runtime_error("living Byrd fixture was not grounded at the hit");
-            setenv("STS_SILVER_BYRD_GROUNDING_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_BYRD_GROUNDING_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_BYRD_GROUNDING_QUEUE=0 accepted the living Byrd's grounding");
         }
         const auto imported=one_combat::advisor::importSilverRoot(observation);
         if(!imported.ok) throw std::runtime_error("Headbutt monster-reaction import: "+imported.reason);
@@ -356,11 +325,6 @@ void runHeadbuttGridChecks() {
                     || domeMass.pendingRollInputHistory[1].curHp!=domeMass.curHp || domeMass.block!=nativeQueue[1].amount)
                 throw std::runtime_error("Runic Dome reactive reroll was not deferred after the selection");
             domeMass.materializePendingMove(domeRoot);
-            setenv("STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX","0",1);
-            const auto legacyDome=one_combat::advisor::importSilverRoot(dome);
-            unsetenv("STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX");
-            if(legacyDome.reason!="silver_runic_dome_monster_power_domain")
-                throw std::runtime_error("STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX=0 did not restore the refusal: "+legacyDome.reason);
         }
         // Fail closed: a removal (stun) or a reroll for a monster other
         // than Writhing Mass is not representable.
@@ -380,16 +344,11 @@ void runHeadbuttGridChecks() {
         if(one_combat::advisor::importSilverRoot(broken).ok)
             throw std::runtime_error("unrepresentable Headbutt monster reaction was accepted");
         if(darkling) {
-            // A living Darkling has no queued Regrow; the flag's legacy refusal.
+            // A living Darkling has no queued Regrow.
             auto alive=observation;
             alive["silverRoot"]["combat"]["pendingActionQueue"][2]["slot"]=1;
             if(one_combat::advisor::importSilverRoot(alive).ok)
                 throw std::runtime_error("SetMoveAction for a living Darkling was accepted");
-            setenv("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE=0 did not restore the refusal");
             // Problem 104 (live seed 111200641): the same grid under Runic
             // Dome. The tracker's row from before the duplicate setter has
             // Regrow known and one known transition; the history import
@@ -437,11 +396,6 @@ void runHeadbuttGridChecks() {
             claimedRow["knownTransitions"]=2;claimedRow["generation"]=3;
             if(one_combat::advisor::importSilverRoot(claimed).ok)
                 throw std::runtime_error("Runic Dome Regrow window with a claimed duplicate was accepted");
-            setenv("STS_SILVER_DARKLING_DOME_REGROW_QUEUE","0",1);
-            const auto domeLegacy=one_combat::advisor::importSilverRoot(dome);
-            unsetenv("STS_SILVER_DARKLING_DOME_REGROW_QUEUE");
-            if(domeLegacy.ok || domeLegacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_DARKLING_DOME_REGROW_QUEUE=0 did not restore the refusal: "+domeLegacy.reason);
         }
     }
     {
@@ -486,11 +440,6 @@ void runHeadbuttGridChecks() {
         // Java order: UseCardAction, then the ShoutAction + SetMoveAction pair.
         combat["pendingActionQueue"]=json::array({producerCleanupJson(combat["curCardQueueItem"]),
             json{{"kind","MONSTER_SET_MOVE"},{"move",3},{"slot",2}}});
-        setenv("STS_SILVER_AWAKENED_REBIRTH_QUEUE","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_SILVER_AWAKENED_REBIRTH_QUEUE");
-        if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-            throw std::runtime_error("STS_SILVER_AWAKENED_REBIRTH_QUEUE=0 did not restore the refusal: "+legacy.reason);
         const auto imported=one_combat::advisor::importSilverRoot(observation);
         if(!imported.ok) throw std::runtime_error("Awakened One Headbutt import: "+imported.reason);
         if(json(imported.wire.pendingActionQueue)!=json(expected.pendingActionQueue))
@@ -568,10 +517,6 @@ void runHeadbuttGridChecks() {
         auto unqueued=dome;unqueued["silverRoot"]["combat"]["pendingActionQueue"].erase(1);
         if(one_combat::advisor::importSilverRoot(unqueued).ok)
             throw std::runtime_error("Runic Dome Rebirth window without the queued setter was accepted");
-        setenv("STS_SILVER_AWAKENED_REBIRTH_QUEUE","0",1);
-        const auto domeLegacy=one_combat::advisor::importSilverRoot(dome);
-        unsetenv("STS_SILVER_AWAKENED_REBIRTH_QUEUE");
-        if(domeLegacy.ok) throw std::runtime_error("STS_SILVER_AWAKENED_REBIRTH_QUEUE=0 accepted the Dome window");
     }
     {
         // Problem 88 (live seed 111200539): Headbutt kills a Bronze Orb that
@@ -649,11 +594,6 @@ void runHeadbuttGridChecks() {
             combat["stasis"]=json::array({javaCard});
             combat["pendingActionQueue"]=json::array({producerCleanupJson(combat["curCardQueueItem"]),
                 json{{"kind","STASIS_RETURN"},{"slot",0}}});
-            setenv("STS_SILVER_STASIS_RETURN_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_STASIS_RETURN_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_unmapped_stasis")
-                throw std::runtime_error("STS_SILVER_STASIS_RETURN_QUEUE=0 did not restore the refusal: "+legacy.reason);
             const auto imported=one_combat::advisor::importSilverRoot(observation);
             if(!imported.ok) throw std::runtime_error("Stasis Headbutt import: "+imported.reason);
             if(json(imported.wire.pendingActionQueue)!=json(expected.pendingActionQueue))
@@ -787,7 +727,7 @@ void runHeadbuttGridChecks() {
             if(actual.inputState!=InputState::PLAYER_NORMAL || !actual.equalForSearch(reference))
                 throw std::runtime_error("Lagavulin Headbutt continuation parity failed");
             // Fail closed: an amount that is not the observed Metallicize,
-            // a Lagavulin still asleep, and the flag's legacy refusal.
+            // and a Lagavulin still asleep.
             auto broken=observation;
             broken["silverRoot"]["combat"]["pendingActionQueue"][1]["amount"]=metal+1;
             if(one_combat::advisor::importSilverRoot(broken).ok)
@@ -796,11 +736,6 @@ void runHeadbuttGridChecks() {
             sleeping["silverRoot"]["combat"]["monsters"][0]["nextMove"]=5;
             if(one_combat::advisor::importSilverRoot(sleeping).ok)
                 throw std::runtime_error("Lagavulin OPEN on a sleeping Lagavulin was accepted");
-            setenv("STS_SILVER_LAGAVULIN_OPEN_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_LAGAVULIN_OPEN_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_LAGAVULIN_OPEN_QUEUE=0 did not restore the refusal");
         }
     }
     {
@@ -888,8 +823,8 @@ void runHeadbuttGridChecks() {
             pick.execute(actual); pick.execute(reference);
             if(actual.inputState!=InputState::PLAYER_NORMAL || !actual.equalForSearch(reference))
                 throw std::runtime_error("slime split Headbutt continuation parity failed");
-            // Fail closed: a split above half HP, a split naming an
-            // empty slot, and the flag's legacy refusal.
+            // Fail closed: a split above half HP and a split naming an
+            // empty slot.
             auto healthy=observation;
             healthy["silverRoot"]["combat"]["monsters"][0]["hp"]=slime.maxHp/2+1;
             if(one_combat::advisor::importSilverRoot(healthy).ok)
@@ -900,11 +835,6 @@ void runHeadbuttGridChecks() {
                 if(one_combat::advisor::importSilverRoot(other).ok)
                     throw std::runtime_error("slime split for an empty slot was accepted");
             }
-            setenv("STS_SILVER_SLIME_SPLIT_QUEUE","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_SILVER_SLIME_SPLIT_QUEUE");
-            if(legacy.ok || legacy.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_SLIME_SPLIT_QUEUE=0 did not restore the refusal");
         }
     }
     {
@@ -990,7 +920,7 @@ void runHeadbuttGridChecks() {
         if(!withSpear.ok || battleContextFromWire(withSpear.wire).player.hasStatus<PlayerStatus::SURROUNDED>())
             throw std::runtime_error("Spire Shield Headbutt with the Spear's BackAttack removal: "+withSpear.reason);
         // Fail closed: a removal naming the dead Shield, a removal without
-        // Surrounded, both Spire monsters alive, and the flag's legacy refusal.
+        // Surrounded, and both Spire monsters alive.
         auto wrongSlot=spearMarked;
         wrongSlot["silverRoot"]["combat"]["pendingActionQueue"].back()["slot"]=0;
         if(one_combat::advisor::importSilverRoot(wrongSlot).ok)
@@ -1004,11 +934,6 @@ void runHeadbuttGridChecks() {
         alive["silverRoot"]["combat"]["monsters"][0]["dead"]=false;
         if(one_combat::advisor::importSilverRoot(alive).ok)
             throw std::runtime_error("Surrounded removal with both Spire monsters alive was accepted");
-        setenv("STS_SILVER_SPIRE_DEATH_QUEUE","0",1);
-        const auto legacy=one_combat::advisor::importSilverRoot(observation);
-        unsetenv("STS_SILVER_SPIRE_DEATH_QUEUE");
-        if(legacy.ok || (legacy.reason!="silver_selection_pending_actions" && legacy.reason!="silver_back_attack_facing"))
-            throw std::runtime_error("STS_SILVER_SPIRE_DEATH_QUEUE=0 did not restore the refusal: "+legacy.reason);
     }
     {
         // Problem 72 (overnight live play 2026-10-21, seed 111200472): Headbutt
@@ -1089,9 +1014,5 @@ void runHeadbuttGridChecks() {
                 &pendingFalse,&pendingItemFalse,&slotsNull,&monstersFalse,&hpText,&combatFalse,&rootFalse,&notObject})
             if(one_combat::advisor::minionLeaderEscapeChoice(*broken)!=0)
                 throw std::runtime_error("unqualified Gremlin Leader death grid was passed through");
-        setenv("STS_SILVER_LEADER_ESCAPE_PASS_THROUGH","0",1);
-        const int legacy=one_combat::advisor::minionLeaderEscapeChoice(observation);
-        unsetenv("STS_SILVER_LEADER_ESCAPE_PASS_THROUGH");
-        if(legacy!=0) throw std::runtime_error("STS_SILVER_LEADER_ESCAPE_PASS_THROUGH=0 did not restore the refusal");
     }
 }

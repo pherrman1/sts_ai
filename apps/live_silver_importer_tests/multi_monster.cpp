@@ -178,15 +178,13 @@ void runMultiMonsterChecks(const std::vector<Fixture> &fixtures) {
         fleeingCombat["monsters"][0]["dead"] = true;
         fleeingCombat["monsters"][0]["escaping"] = false;
         fleeingCombat["monstersAlive"] = 2;
-        for (const char *flag : {"1", "0"}) {
-            setenv("STS_IMPORTER_ESCAPING_MONSTER_FIX", flag, 1);
-            const bool fixed = std::string(flag) == "1";
+        {
             one_combat::advisor::SilverImportContext context;
             const auto imported = one_combat::advisor::importSilverRoot(fleeing, context);
             if (!imported.ok || imported.wire.monstersAlive != 2
-                || imported.wire.monsters[0].isEscapingB != fixed
+                || !imported.wire.monsters[0].isEscapingB
                 || imported.wire.monsters[0].curHp <= 0)
-                throw std::runtime_error(std::string("fleeing monster import, flag=") + flag);
+                throw std::runtime_error("fleeing monster import");
             SilverSearchSession session;
             const auto decision = session.decide(imported.wire, 200);
             if (!decision.accepted) throw std::runtime_error("fleeing monster search: " + decision.failureReason);
@@ -198,10 +196,9 @@ void runMultiMonsterChecks(const std::vector<Fixture> &fixtures) {
                 if (!live.is_null() && action.target > 0 && live.value("targetIndex", -1) != action.target)
                     throw std::runtime_error("fleeing monster shifted the live target index");
             }
-            if (fixed ? (targetedFleeing || unlowered) : !(targetedFleeing && unlowered))
-                throw std::runtime_error(std::string("fleeing monster targeting, flag=") + flag);
+            if (targetedFleeing || unlowered)
+                throw std::runtime_error("fleeing monster targeting");
         }
-        unsetenv("STS_IMPORTER_ESCAPING_MONSTER_FIX");
     }
     const auto multiHit = multiHitFixture();
     auto multiHitImported = one_combat::advisor::importSilverRoot(

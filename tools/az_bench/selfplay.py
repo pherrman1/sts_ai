@@ -91,7 +91,6 @@ usage: selfplay.py --module-dir BUILD_DIR --out-dir DIR --seed-base N [--hours 2
 
 import argparse
 import collections
-import contextlib
 import copy
 import gzip
 import importlib.util
@@ -1167,59 +1166,10 @@ def decisions_window(pw):
             "end_energy_card_best_q_pct": r(t["end_turns_energy_card_best_q"], t["end_turns_energy_card"])}
 
 
-def parse_cpu_list(text):
-    """A CPU list as taskset / sysfs write it ("5,11", "0-3", "0-1,6") -> set of ints."""
-    cpus = set()
-    for part in text.strip().split(","):
-        part = part.strip()
-        if not part:
-            continue
-        lo, _, hi = part.partition("-")
-        cpus.update(range(int(lo), int(hi or lo) + 1))
-    return cpus
-
-
-def pin_inference_cpus(spec, allowed):
-    """--pin-inference: the inference thread's logical CPUs. spec is a CPU list or "auto" (the SMT siblings of the
-    highest-numbered allowed CPU: one physical core). They must be allowed CPUs and leave at least one for the other
-    threads."""
-    allowed = set(allowed)
-    if spec == "auto":
-        top = max(allowed)
-        try:
-            with open(f"/sys/devices/system/cpu/cpu{top}/topology/thread_siblings_list") as fh:
-                cpus = parse_cpu_list(fh.read()) & allowed
-        except (OSError, ValueError):
-            cpus = {top}
-    else:
-        cpus = parse_cpu_list(spec)
-    if not cpus:
-        raise ValueError("no CPU given")
-    if not cpus <= allowed:
-        raise ValueError(f"CPUs {sorted(cpus - allowed)} are not in this process's affinity {sorted(allowed)}")
-    if not allowed - cpus:
-        raise ValueError("no CPU left for the other threads")
-    return cpus
-
-
 def batch_done(ev):
     """--early-finish: whether a launched inference batch is finished (ev: the CUDA event recorded after its last
     output copy; None without a stream, where the forward has already returned)."""
     return ev is None or ev.query()
-
-
-def pin_threads(infer_tid, infer_cpus, other_cpus):
-    """Sets the CPU affinity of every thread of this process: thread infer_tid (native id) to infer_cpus, all others
-    to other_cpus. Threads that end meanwhile are skipped. Returns the number of other threads set."""
-    n = 0
-    for name in os.listdir("/proc/self/task"):
-        tid = int(name)
-        try:
-            os.sched_setaffinity(tid, infer_cpus if tid == infer_tid else other_cpus)
-            n += tid != infer_tid
-        except OSError:
-            pass
-    return n
 
 
 def lap(box, key, t):
@@ -1250,163 +1200,6 @@ def rss_gb():
     except OSError:
         pass
     return None
-
-
-def enemy_gate_check(train_net, infer, replay, args, dev, hp_floors):
-    """--check-enemy-gate: see its help. Returns the result dict."""
-    if not args.enemy_tokens or len(replay) == 0:
-        raise SystemExit("--check-enemy-gate needs --enemy-tokens and a loaded window (--replay-load)")
-    cuda = dev.type == "cuda"
-    d, layers = train_net.type_emb.weight.shape[1], len(train_net.trunk.layers)
-    base = amber_net.AmberNet(d=d, layers=layers, hp_floors=hp_floors, soft_policy=train_net.pol_soft is not None,
-                              aux_slots=AUX_SLOTS if train_net.aux_fight is not None else 0).to(dev)
-    base.load_state_dict(train_net.state_dict(), strip_optional=True)   # the gate-free reference
-    base.sdpa = True
-    base.run_log_slots = train_net.run_log_slots
-    base_inf = copy.deepcopy(base).eval()
-    base_inf.sdpa = True
-    for k in ("varlen_attn", "fused_layer", "row_mean", "packed_heads"):
-        setattr(base_inf, k, getattr(infer, k))
-    if cuda:
-        base_inf = base_inf.half()
-    rng = np.random.default_rng(12345)
-    names = ("policy", "outcome", "hp", "hp_floor")
-    # max |difference| per head: train / infer = gated net on the states vs the net without encounter parts on the
-    # stripped states, split by rows with and without encounter tokens; infer_noise = the inference net vs the fp32
-    # training net, both without encounter parts on the stripped states (fp16 noise floor of the comparison)
-    tags = ("train_enc_rows", "train_other_rows", "infer_enc_rows", "infer_other_rows", "infer_noise",
-            "infer_compiled",   # infer_compiled: torch.compile(infer) vs infer, both gated (only with --compile)
-            "train_kernel", "train_kernel_bf16")   # --enemy-train-kernel: the training net with its kernels vs the
-    # padded SDPA path, in training mode, fp32 (kernel dots in full fp32, AZ_TRAIN_ATTN_IEEE) and under bf16 autocast
-    # (as the trainer runs; both paths round to bf16, so about one bf16 step of each head's output scale)
-    run_c = torch.compile(copy.deepcopy(infer)) if args.compile else None
-    diff = {t: {k: 0.0 for k in names} for t in tags}
-    nonfinite = {"train": 0, "infer": 0}   # non-finite outputs of the gated nets
-    rows = enc_rows = 0
-
-    def cmp(tag, a, b_, mask_a, sel=None):
-        for k, x, y in zip(names, a, b_):
-            x, y = x.float(), y.float()
-            if sel is not None:
-                x, y = x[sel], y[sel]
-            if k == "policy":
-                m = mask_a if sel is None else mask_a[sel]
-                x, y = x[m], y[m]
-            diff[tag][k] = max(diff[tag][k], float((x - y).abs().max()) if x.numel() else 0.0)
-
-    def packed(bt):   # forward_packed's inputs on the flat batch (as the inference thread packs them)
-        pk, inv = amber_net.pack_index(bt["mask"], 16, inverse=True)
-        return dict(bt, pack_idx=pk, unpack_idx=inv, seq_off=amber_net.seq_offsets(bt["mask"]),
-                    act_idx=torch.nonzero(bt["a_mask"].reshape(-1)).squeeze(1))
-
-    train_net.eval()
-    with torch.no_grad():
-        for _ in range(args.check_enemy_gate):
-            bt = to_torch(replay.sample(rng, args.train_batch), dev)
-            st = amber_net.strip_encounters(bt)
-            rows += int(bt["mask"].shape[0])
-            has = bt["mask"].sum(1) != st["mask"].sum(1)
-            enc_rows += int(has.sum())
-            a_, b_ = train_net(bt), base(st)
-            nonfinite["train"] += sum(int((~torch.isfinite(o.float())).sum()) for o in a_[1:4])
-            cmp("train_enc_rows", a_, b_, bt["a_mask"], has)
-            cmp("train_other_rows", a_, b_, bt["a_mask"], ~has)
-            hb = {k: (v.half() if cuda and v.is_floating_point() else v) for k, v in bt.items()}
-            hs = {k: (v.half() if cuda and v.is_floating_point() else v) for k, v in st.items()}
-            ai, bi = infer(packed(hb)), base_inf(packed(hs))
-            nonfinite["infer"] += sum(int((~torch.isfinite(o.float())).sum()) for o in ai[1:4])
-            cmp("infer_enc_rows", ai, bi, bt["a_mask"], has)
-            cmp("infer_other_rows", ai, bi, bt["a_mask"], ~has)
-            cmp("infer_noise", bi, b_, bt["a_mask"])
-            if run_c is not None:
-                xc = packed(hb)
-                for k in ("act_idx", "pack_idx"):
-                    torch._dynamo.mark_dynamic(xc[k], 0)
-                ci = run_c(xc)
-                nonfinite["infer"] += sum(int((~torch.isfinite(o.float())).sum()) for o in ci[1:4])
-                cmp("infer_compiled", ci, ai, bt["a_mask"])
-    train_net.train()
-    grad_rel = {}   # --enemy-train-kernel: per parameter max |grad kernel - grad SDPA| / max |grad SDPA| (fp32)
-    if train_net.train_attn is not None and args.train_packed:
-        ta = train_net.train_attn
-        # the fp32 comparison runs the kernels' dots in full fp32 (their TF32 default sits at the fp16 noise level,
-        # infer_noise); bf16 inputs are unaffected
-        ieee_env = os.environ.get("AZ_TRAIN_ATTN_IEEE")
-        os.environ["AZ_TRAIN_ATTN_IEEE"] = "1"
-        for i in range(min(3, args.check_enemy_gate)):
-            bt = to_torch(replay.sample(rng, args.train_batch), dev)
-            bt = dict(bt, pack_idx=amber_net.pack_index(bt["mask"], 16))
-            res = []
-            for use in (ta, None):
-                train_net.train_attn = use
-                train_net.zero_grad()
-                o = train_net(bt)
-                loss = (o[0].float().masked_fill(~bt["a_mask"], 0).sum() + o[1].float().logsumexp(-1).sum()
-                        + o[2].float().logsumexp(-1).sum() + o[3].float().sum())
-                loss.backward()
-                res.append(([x.detach() for x in o],
-                            {n_: p_.grad.detach().clone() for n_, p_ in train_net.named_parameters()
-                             if p_.grad is not None}))
-                if cuda:
-                    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
-                        res[-1] = res[-1] + ([x.detach() for x in train_net(bt)],)
-            cmp("train_kernel", res[0][0], res[1][0], bt["a_mask"])
-            if cuda:
-                cmp("train_kernel_bf16", res[0][2], res[1][2], bt["a_mask"])
-            for n_, gs in res[1][1].items():
-                gk = res[0][1].get(n_)
-                if gk is None:
-                    grad_rel[n_] = float("inf")
-                    continue
-                rel = float((gk - gs).abs().max()) / max(float(gs.abs().max()), 1e-12)
-                grad_rel[n_] = max(grad_rel.get(n_, 0.0), rel)
-        train_net.train_attn = ta
-        train_net.zero_grad()
-        if ieee_env is None:
-            os.environ.pop("AZ_TRAIN_ATTN_IEEE", None)
-        else:
-            os.environ["AZ_TRAIN_ATTN_IEEE"] = ieee_env
-
-    def step_ms(net, strip):
-        net.train()
-        amp = torch.autocast(dev.type, dtype=torch.bfloat16, enabled=cuda)
-        times = []
-        for i in range(13):
-            bt = to_torch(replay.sample(rng, args.train_batch), dev)
-            if strip:
-                bt = amber_net.strip_encounters(bt)
-            if args.train_packed:
-                bt = dict(bt, pack_idx=amber_net.pack_index(bt["mask"], 16))
-            if cuda:
-                torch.cuda.synchronize()
-            t0 = time.perf_counter()
-            with amp:
-                o = net(bt)
-                loss = o[0].float().masked_fill(~bt["a_mask"], 0).sum() + o[1].float().logsumexp(-1).sum()
-            loss.backward()
-            if cuda:
-                torch.cuda.synchronize()
-            if i >= 3:
-                times.append(1000 * (time.perf_counter() - t0))
-            net.zero_grad(set_to_none=True)
-        return round(float(np.median(times)), 2)
-
-    res = {"batches": args.check_enemy_gate, "rows": rows, "rows_with_encounter_tokens": enc_rows,
-           "gates": [round(float(x), 4) for x in train_net.enemy_gate.detach().float().cpu()],
-           "max_abs_diff": diff, "nonfinite_outputs": nonfinite,
-           "train_step_ms": {"without_encounter_parts": step_ms(base, True), "with": step_ms(train_net, False)}}
-    if grad_rel:   # --enemy-train-kernel: worst parameters first
-        top = sorted(grad_rel.items(), key=lambda kv: -kv[1])
-        res["train_kernel_grad_rel_max"] = round(top[0][1], 6)
-        res["train_kernel_grad_rel_top"] = {n_: round(v, 6) for n_, v in top[:8]}
-    if train_net.enemy_bias is not None:   # the same with the gates only (no class bias)
-        tab, train_net.enemy_bias = train_net.enemy_bias, None
-        try:
-            res["train_step_ms"]["with_gates_only"] = step_ms(train_net, False)
-        finally:
-            train_net.enemy_bias = tab
-    train_net.zero_grad(set_to_none=True)
-    return res
 
 
 def net_like_ckpt(d, layers, hp_floors, soft_policy, ck_args):
@@ -1480,15 +1273,6 @@ def lr_anneal_factor(step, anneal):
     t = min(1.0, (step - start) / steps)
     return final + (1.0 - final) * 0.5 * (1.0 + math.cos(math.pi * t))
 
-
-def weight_ema_update(ema, params, decay, n):
-    """--weight-ema: one update of the averaged weights after optimizer step n (0, 1, ...): ema <- d * ema +
-    (1 - d) * params with d = min(decay, (1 + n) / (10 + n)) (the warm-up keeps a fresh average from holding on to
-    the first weights). Returns d."""
-    d = min(decay, (1.0 + n) / (10.0 + n))
-    with torch.no_grad():
-        torch._foreach_lerp_(ema, [p.detach() for p in params], 1.0 - d)
-    return d
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1628,11 +1412,6 @@ def main(argv=None):
     ap.add_argument("--sim-help", action="store_true",
                     help="Amber Eye's simulator help: reward gold taken automatically, forced positions skipped also "
                          "inside the search, buying Prismatic Shard banned")
-    ap.add_argument("--widening-c", type=float, default=None,
-                    help="search (2026-11-25, default unset = 3.7028, Silver's constant): chance-node progressive "
-                         "widening; a chance edge with n visits samples a new outcome while it has fewer than "
-                         "ceil(C * (n + 1)^alpha) (az_run_driver.h wideningC). With the default a chance edge "
-                         "resamples until ~17 visits, so 64-sim searches rarely go deeper than one draw / END_TURN")
     ap.add_argument("--max-backup", type=int, default=0, metavar="M",
                     help="search (2026-11-25, default 0 = off, mean backup as in Amber Eye / mctx): max backup. An "
                          "edge's Q is its child's backed value (chance edges: visit-weighted mean over outcomes) and a "
@@ -1644,8 +1423,6 @@ def main(argv=None):
                          "outcome / HP search targets and the scalar search value come from the max-backed tree "
                          "(decision nodes: the max-Q edge's result, chance edges: visit-weighted mixture) instead of "
                          "the mean leaves; --root-target tree = the root's max-Q edge (RunConfig::maxTargets)")
-    ap.add_argument("--widening-alpha", type=float, default=None,
-                    help="search (2026-11-25, default unset = 0.52389): the exponent alpha of --widening-c")
     ap.add_argument("--stall-log", action="store_true",
                     help="diagnostic (2026-11-21, default off; play and training unchanged): append one JSON record per "
                          "run ended by a stall guard (a loss: fight past --max-fight-moves decisions, run past 50,000 "
@@ -1729,8 +1506,7 @@ def main(argv=None):
                     help="encounter tokens (not from Amber Eye; default off): out-of-combat states also get one MONSTER "
                          "token per fight the act can hold (boss, 3 elites, the strong hallway pool), "
                          "az_run_driver.h enemyTokens; the net gets gates that start at 0 (AmberNet(enemy_gate=True)), "
-                         "so a resumed net computes what it did without the tokens until the gates train; not with "
-                         "--fused-net")
+                         "so a resumed net computes what it did without the tokens until the gates train")
     ap.add_argument("--consequences", action="store_true",
                     help="consequence features (default off; Amber Eye's 'attack is lethal' action feature plus, by "
                          "Philipp's choice, AlphaDefect's engine-computed previews: intent damage per monster, each hand "
@@ -1764,7 +1540,7 @@ def main(argv=None):
                          "(amber_net.mask_bits_from_raw: the same function up to float rounding). Own optimizer group")
     ap.add_argument("--enemy-map-bias", action="store_true",
                     help="learned attention bias between encounter tokens and the map's boss / elite / hallway nodes "
-                         "(not from Amber Eye; default off; needs --enemy-tokens, not with --fused-net): "
+                         "(not from Amber Eye; default off; needs --enemy-tokens): "
                          "amber_net.AmberNet(enemy_bias=True), zero at the start")
     ap.add_argument("--enemy-gate-key", action="store_true",
                     help="--enemy-tokens: key gate instead of the mix of two attentions: one softmax with log g added "
@@ -1779,13 +1555,6 @@ def main(argv=None):
                     help="--enemy-tokens / --enemy-map-bias: learning rate of the gates and the bias table as a share "
                          "of --lr (their own optimizer group). Adam moves each by about lr per step whatever the "
                          "gradient's size, so at --lr the gates opened to 0.31 in 5 minutes of the second live test")
-    ap.add_argument("--check-enemy-gate", type=int, default=0, metavar="BATCHES",
-                    help="offline check of --enemy-tokens instead of a run (needs --enemy-tokens and --replay-load of a "
-                         "window with encounter tokens): on BATCHES training batches, the net with the gates at their "
-                         "checkpoint values vs the same weights without the encounter parts on the states without the "
-                         "tokens (training net fp32, and the inference net), and the training step time of both; with "
-                         "--compile also torch.compile of the inference net vs the eager one (infer_compiled); "
-                         "writes enemy_gate_check.json to --out-dir and exits")
     ap.add_argument("--batch", type=int, default=2048)
     ap.add_argument("--row-buckets", default="2048", help="batch rows padded to these (one size keeps compiled shapes few)")
     ap.add_argument("--tok-buckets", default="32,40,48,56,64,80,96,128,212")
@@ -1797,7 +1566,7 @@ def main(argv=None):
                     help="inference on a GPU with --packed-h2d: the heads run on the packed tokens and on the live "
                          "actions only (amber_net.py _heads_packed) instead of the padded [rows, tokens] / [rows, "
                          "actions] layout, and the padding rows of the row bucket get length 0 for the attention "
-                         "kernel. Same math per row and action up to float rounding; not with --fused-net")
+                         "kernel. Same math per row and action up to float rounding")
     ap.add_argument("--act-pack-step", type=int, default=1024,
                     help="--packed-heads: the list of live actions is padded to a multiple of this")
     ap.add_argument("--compile", action="store_true", help="inference: torch.compile")
@@ -1805,9 +1574,6 @@ def main(argv=None):
                     help="inference on a GPU: the varlen attention kernel ends each row's key loop at the row's own "
                          "length and skips query blocks past it, instead of running every row to the batch's token "
                          "bucket (varlen_attn.py ROW_BOUNDS; same output values)")
-    ap.add_argument("--fused-net", action="store_true",
-                    help="inference: the whole net as one Triton kernel per batch (tools/az_bench/fused_net.py; same "
-                         "math, fp32 residual stream); needs --packed-h2d, not with --compile")
     ap.add_argument("--gpu-timing", action="store_true",
                     help="log GPU time per second of the inference forward and of the training steps (CUDA events on "
                          "each thread's stream; the two streams run concurrently, so each figure is the busy time of "
@@ -1815,9 +1581,6 @@ def main(argv=None):
     ap.add_argument("--packed-h2d", action="store_true",
                     help="inference: the driver packs only the live tokens (tok_type / ids / f [N], pack_idx, seq_off "
                          "from C++), so the host-to-GPU copy has no dead slots (needs --pack-step; same outputs)")
-    ap.add_argument("--copy-stream", action="store_true",
-                    help="inference: host-to-GPU copies on their own CUDA stream, overlapping the previous batch's "
-                         "forward (same outputs)")
     ap.add_argument("--early-finish", action="store_true",
                     help="inference loop: while it waits for the next batch's rows, and again right after packing "
                          "them, hand the previous batch's results to the workers if the GPU has them (default: only "
@@ -1828,11 +1591,6 @@ def main(argv=None):
                          "losses (RunConfig::parallelNodes; Amber Eye self-play: 4). Default 0: one evaluation in "
                          "flight per run. Same simulations per move, far fewer round trips; each run then keeps up "
                          "to P x candidates encoded inputs (~60 KB each), so fewer games per worker are needed")
-    ap.add_argument("--pin-inference", default="", metavar="CPUS",
-                    help="CPU affinity (default off; Linux): the inference thread runs on these logical CPUs (a list "
-                         "such as 5,11, or 'auto' = the SMT siblings of the highest-numbered allowed CPU, one "
-                         "physical core; the pack threads it starts inherit them) and every other thread of the "
-                         "process on the remaining CPUs. Play and training are unchanged")
     ap.add_argument("--window", type=int, default=500000, help="replay window (samples)")
     ap.add_argument("--min-replay", type=int, default=20000, help="samples before training starts")
     ap.add_argument("--train-batch", type=int, default=1024)
@@ -1844,13 +1602,6 @@ def main(argv=None):
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--warmup-steps", type=int, default=500)
-    ap.add_argument("--weight-ema", type=float, default=0.0,
-                    help="decay of an exponential moving average of the training net's weights (Polyak averaging; "
-                         "e.g. 0.999 = about the last 1,000 optimizer steps), updated after every optimizer step; "
-                         "self-play then plays with the averaged weights (published every --sync-steps), training "
-                         "goes on with the raw weights. Saved in the checkpoint ('ema'); a resume from a checkpoint "
-                         "without it starts the average from the resumed weights. 0 = off (default; not from the "
-                         "Amber Eye page, an idea from the STS2 Discord)")
     ap.add_argument("--lr-anneal-start", type=int, default=-1,
                     help="training step at which the learning rate starts a cosine decay to --lr-anneal-final x "
                          "--lr over --lr-anneal-steps steps (-1 = off, default; a resume keeps an anneal in progress "
@@ -1912,12 +1663,6 @@ def main(argv=None):
         ap.error("--enemy-train-kernel needs --enemy-tokens and --train-packed")
     if args.enemy_gate_key and not args.enemy_tokens:
         ap.error("--enemy-gate-key needs --enemy-tokens")
-    if args.enemy_tokens and args.fused_net:
-        ap.error("--enemy-tokens excludes --fused-net")
-    if args.run_log_loopcount and args.fused_net:
-        ap.error("--run-log-loopcount excludes --fused-net (its kernel reads the raw floats)")
-    if (args.intent_emb or args.select_many_bits) and args.fused_net:
-        ap.error("--intent-emb / --select-many-bits exclude --fused-net (its kernel has no such inputs)")
     if args.init_counters and not args.init_net:
         ap.error("--init-counters needs --init-net")
     if args.kickstart_mix and not args.teacher_ckpt:
@@ -1941,16 +1686,6 @@ def main(argv=None):
     hp_floors = 56 if amber else 1
     if not 0.0 <= args.heart_log <= 1.0:
         ap.error("--heart-log: RATE in [0, 1]")
-    pin_cpus = other_cpus = cpus_before = None
-    if args.pin_inference:
-        if not hasattr(os, "sched_setaffinity"):
-            ap.error("--pin-inference needs os.sched_setaffinity (Linux)")
-        cpus_before = os.sched_getaffinity(0)
-        try:
-            pin_cpus = pin_inference_cpus(args.pin_inference, cpus_before)
-        except ValueError as e:
-            ap.error(f"--pin-inference: {e}")
-        other_cpus = cpus_before - pin_cpus
     heart_arms = [[float(x) for x in a.split(":")] for a in args.heart_arms.split(",") if a]
     if any(len(a) != 5 for a in heart_arms):
         ap.error("--heart-arms: FULL:FAST:PROB:MFULL:MFAST per arm")
@@ -1965,9 +1700,6 @@ def main(argv=None):
     import az_bench_native  # noqa: E402
 
     os.makedirs(args.out_dir, exist_ok=True)
-    if pin_cpus:
-        # This thread first: the threads it starts from here on (workers, trainer, torch pools) inherit its CPUs.
-        os.sched_setaffinity(0, other_cpus)
     dev = torch.device(args.device)
     cuda = dev.type == "cuda"
     torch.manual_seed(args.seed)
@@ -2020,7 +1752,6 @@ def main(argv=None):
     # --intent-emb / --select-many-bits: a checkpoint trained with one needs the flag (its weights would not train
     # and load_state_dict would have attached them to the net outside the optimizer); a net trained without
     # --select-many-bits starts its mask weights from the raw mask's (the same function up to rounding).
-    mask_from_raw = False   # --select-many-bits on a net trained without it (the EMA's w_mask follows below)
     if args.resume or args.init_net:
         src_sd = ck["net"] if args.resume else src
         for flag_, key_ in (("intent_emb", "intent_emb.weight"), ("select_many_bits", "w_mask.weight")):
@@ -2028,7 +1759,6 @@ def main(argv=None):
                 raise SystemExit(f"the source checkpoint was trained with --{flag_.replace('_', '-')}: pass the flag "
                                  "(dropping its weights would change the net)")
         if args.select_many_bits and "w_mask.weight" not in src_sd:
-            mask_from_raw = True
             amber_net.mask_bits_from_raw(train_net)
             print("# select-many-bits: mask weights from the raw mask column (w_f[:, 1] x 2^i)", flush=True)
         if args.intent_emb and "intent_emb.weight" not in src_sd:
@@ -2045,10 +1775,8 @@ def main(argv=None):
     if not args.consequences and conseq_src.get("consequences"):
         print("warning: the source checkpoint was trained with --consequences; without the flag its consequence "
               "inputs get 0 (an input shift)", file=sys.stderr, flush=True)
-    conseq_zeroed = False
     if args.consequences and (args.resume or args.init_net) and not conseq_src.get("consequences"):
         n_zero = amber_net.zero_consequence_inputs(train_net)
-        conseq_zeroed = True
         print(f"# consequences: {n_zero} input weights of the consequence slots set to 0 (source trained without "
               f"them)", flush=True)
     warm0 = 0
@@ -2057,37 +1785,6 @@ def main(argv=None):
         warm0 = counters["step"]
         print(f"# init-counters {args.init_counters}: step {counters['step']} seeds_used {counters['seeds_used']} "
               f"runs_done {counters['runs_done']}", flush=True)
-    # --weight-ema: the averaged weights (fp32, the training net's parameter order), from the checkpoint if it has
-    # them for this net, otherwise from the weights as they are now (after --resume / --init-net).
-    ema_params = None
-    if args.weight_ema > 0:
-        if not args.weight_ema < 1:
-            ap.error("--weight-ema: decay in (0, 1)")
-        ema_params = [p_.detach().clone().float() for p_ in train_net.parameters()]
-        saved_ema = ck.get("ema") if args.resume else None
-        names_ = [n_ for n_, _ in train_net.named_parameters()]
-        if saved_ema is not None and len(saved_ema) < len(ema_params) \
-                and all(n_ in amber_net.INPUT_FIX_PARAMS for n_ in names_[len(saved_ema):]):
-            saved_ema = list(saved_ema) + ema_params[len(saved_ema):]   # new input-fix weights: their current values
-        if saved_ema is not None and len(saved_ema) == len(ema_params) \
-                and all(a.shape == b.shape for a, b in zip(saved_ema, ema_params)):
-            for a, b in zip(ema_params, saved_ema):
-                a.copy_(b.to(dev))
-            if conseq_zeroed:
-                amber_net.zero_consequence_inputs(dict(zip([n_ for n_, _ in train_net.named_parameters()],
-                                                           ema_params)))
-            if mask_from_raw:   # the averaged net's mask weights from its own raw mask column (review F2)
-                ema_ = dict(zip(names_, ema_params))
-                with torch.no_grad():
-                    col_ = ema_["w_f.weight"][:, amber_net.MASK_SLOT:amber_net.MASK_SLOT + 1]
-                    ema_["w_mask.weight"].copy_(col_ * 2.0 ** torch.arange(amber_net.MASK_BITS, device=col_.device,
-                                                                           dtype=col_.dtype)[None, :])
-            print(f"# weight-ema: averaged weights from {args.resume} ({counters.get('ema_updates', 0)} updates)",
-                  flush=True)
-        else:
-            counters["ema_updates"] = 0
-            print(f"# weight-ema: decay {args.weight_ema}, average starts from the current weights", flush=True)
-        counters.setdefault("ema_updates", 0)
     if args.lr_anneal_start >= 0:
         if args.lr_anneal_steps <= 0:
             ap.error("--lr-anneal-start needs --lr-anneal-steps > 0")
@@ -2131,29 +1828,19 @@ def main(argv=None):
 
     # Inference copy: fp16 weights, packed forward with the stage 0 kernels.
     infer = copy.deepcopy(train_net).eval()
-    if ema_params is not None:   # self-play plays with the averaged weights from the start
-        with torch.no_grad():
-            for p_i, p_e in zip(infer.parameters(), ema_params):
-                p_i.copy_(p_e)
     infer.sdpa = True
     if cuda:
         infer.varlen_attn = amber_net.load_kernel("varlen_attn")
         sys.modules["az_bench_varlen_attn"].ROW_BOUNDS = bool(args.attn_row_bounds)
         if args.packed_heads:
-            if not (args.packed_h2d and args.pack_step) or args.fused_net:
-                ap.error("--packed-heads needs --packed-h2d and --pack-step, and excludes --fused-net")
+            if not (args.packed_h2d and args.pack_step):
+                ap.error("--packed-heads needs --packed-h2d and --pack-step")
             infer.row_mean = amber_net.load_kernel("row_mean")
             infer.packed_heads = True
         if args.fused_layer:
             infer.fused_layer = amber_net.load_fused_layer()
         infer = infer.half()
     infer_dtype = torch.float16 if cuda else torch.float32
-    fused = None
-    if args.fused_net:
-        if not args.packed_h2d or args.compile:
-            ap.error("--fused-net needs --packed-h2d and excludes --compile")
-        fused = amber_net.load_kernel("fused_net")(infer)
-        fused_mod = sys.modules["az_bench_fused_net"]
     if args.compile:
         # Static shapes except the packed-token count N (pack_idx), marked dynamic per batch: otherwise every
         # (rows, tokens, actions, N) combination is its own graph and the cache limit is hit within minutes.
@@ -2230,8 +1917,6 @@ def main(argv=None):
         **({"heart_log_rate": args.heart_log} if args.heart_log > 0 else {}),
         **({"stall_log": True} if args.stall_log else {}),
         **({"death_log": True} if args.death_log else {}),
-        **({"widening_c": args.widening_c} if args.widening_c is not None else {}),
-        **({"widening_alpha": args.widening_alpha} if args.widening_alpha is not None else {}),
         **({"root_target": {"policy": 1, "pick": 2}[args.root_target]} if args.root_target != "tree" else {}),
         **({"max_backup": args.max_backup} if args.max_backup else {}),
         **({"max_targets": True} if args.max_targets else {}),
@@ -2362,7 +2047,7 @@ def main(argv=None):
         try:
             with open(os.path.join(args.replay_load, "state.json")) as fh:
                 saved = json.load(fh)["extra"]
-            if saved.get("step") != counters["step"] and not args.check_enemy_gate:
+            if saved.get("step") != counters["step"]:
                 raise ValueError(f"saved at step {saved.get('step')}, the resumed checkpoint is at {counters['step']}")
             replay.check_layout(args.replay_load)   # before any array is touched: the window stays empty and usable
             replay.load(args.replay_load)
@@ -2388,12 +2073,6 @@ def main(argv=None):
                             hp_bytes_per_sample=args.replay_hp_bytes, aux_slots=AUX_SLOTS if args.aux_fights else 0)
     elif args.replay_load:
         print(f"# replay-load {args.replay_load}: no saved window there; the window starts empty", flush=True)
-    if args.check_enemy_gate:
-        res = enemy_gate_check(train_net, infer, replay, args, dev, hp_floors)
-        with open(os.path.join(args.out_dir, "enemy_gate_check.json"), "w") as fh:
-            json.dump(res, fh, indent=1)
-        print(json.dumps(res), flush=True)
-        return 0
     ema_stats = {"samples": 0, "real_weight": 0.0, "bad": 0}   # mean weight of the final outcome in the EMA targets
     # --aux-fights: rows labelled, samples with rows, label time, sums of the targets per slot (and their counts)
     aux_stats = {"rows": 0, "samples": 0, "secs": 0.0, "n": np.zeros(AUX_SLOTS), "pd": np.zeros(AUX_SLOTS),
@@ -2427,7 +2106,6 @@ def main(argv=None):
     infer_s = {k: 0.0 for k in ("wait_pack", "weights", "h2d", "forward", "out", "sync", "submit")}
     train_s = {k: 0.0 for k in ("take_add", "idle", "sample", "h2d", "fwd_bwd", "sync", "opt", "loss_read",
                                 "publish")}
-    infer_tid = [0]   # native id of the inference thread (--pin-inference)
 
     row_b = [int(v) for v in args.row_buckets.split(",") if int(v) <= args.batch] or [args.batch]
     if row_b[-1] < args.batch:
@@ -2452,11 +2130,7 @@ def main(argv=None):
 
     # ---- inference: two-deep pipeline as stage 0's flat_pipe_loop ----
     def inference_loop():
-        infer_tid[0] = threading.get_native_id()
-        if pin_cpus:
-            os.sched_setaffinity(0, pin_cpus)   # this thread; the pack threads it starts inherit them
         stream = torch.cuda.Stream(dev) if cuda else None
-        copy_stream = torch.cuda.Stream(dev) if cuda and args.copy_stream else None
         R, T, A = row_b[-1], tok_b[-1], act_b[-1]
 
         def buffers():
@@ -2559,8 +2233,6 @@ def main(argv=None):
                             if stream is not None:   # p_s came from the trainer's stream: keep it alive for this copy
                                 p_s.record_stream(stream)
                         infer_stats["syncs"] += 1
-                        if fused is not None:
-                            fused.refresh()   # the kernel's stacked weight copy, on this stream after the copy
                         # Evaluation cache: results of the old weights are not reused from now on.
                         drv.set_weights_version(infer_stats["syncs"])
                     t_ph = lap(infer_s, "weights", t_ph)
@@ -2588,11 +2260,8 @@ def main(argv=None):
                             so = views["seq_off"]
                             so[0] = 0
                             np.cumsum(views["mask"][:M].reshape(Rp, Tp).sum(1), out=so[1:Rp + 1])
-                    if args.pack_step and (infer.varlen_attn is not None or fused is not None):
+                    if args.pack_step and infer.varlen_attn is not None:
                         shapes["seq_off"] = (Rp + 1,)
-                    if fused is not None:   # the kernel tiles rows by seq_off; it reads neither mask nor pack_idx
-                        shapes.pop("mask")
-                        shapes.pop("pack_idx", None)
                     if infer.packed_heads:
                         # The live actions of the live rows (the driver gives a padding row one live action; it is
                         # not listed), padded with the trash slot Rp * Ap; and the padding rows get length 0, so
@@ -2604,17 +2273,10 @@ def main(argv=None):
                         views["act_idx"][la.size:na] = Rp * Ap
                         shapes["act_idx"] = (na,)
                         views["seq_off"][rows + 1:Rp + 1] = views["seq_off"][rows]
-                    # Host-to-GPU copies (on copy_stream when --copy-stream: the forward waits for them).
+                    # Host-to-GPU copies.
                     raw = {}
-                    with (torch.cuda.stream(copy_stream) if copy_stream is not None else contextlib.nullcontext()):
-                        for k, shp in shapes.items():
-                            raw[k] = host[k][:int(np.prod(shp))].to(dev, non_blocking=True).view(shp)
-                    if copy_stream is not None:
-                        ev_c = torch.cuda.Event()
-                        ev_c.record(copy_stream)
-                        stream.wait_event(ev_c)
-                        for t in raw.values():
-                            t.record_stream(stream)
+                    for k, shp in shapes.items():
+                        raw[k] = host[k][:int(np.prod(shp))].to(dev, non_blocking=True).view(shp)
                     ev0 = None
                     if args.gpu_timing and stream is not None:
                         ev0 = torch.cuda.Event(enable_timing=True)
@@ -2622,9 +2284,6 @@ def main(argv=None):
                     t_ph = lap(infer_s, "h2d", t_ph)
                     x = {}
                     for k, t in raw.items():
-                        if fused is not None:
-                            x[k] = t   # the kernel reads the driver's int8 / int16 / fp16 arrays as they are
-                            continue
                         if k in ("tok_type", "ids", "a_type", "a_src", "a_tgt", "pack_idx", "act_idx"):
                             t = t.long()
                         elif t.dtype == torch.float16:
@@ -2637,10 +2296,7 @@ def main(argv=None):
                         if args.packed_h2d:
                             for k in ("tok_type", "ids", "f"):
                                 torch._dynamo.mark_dynamic(x[k], 0)
-                    if fused is not None:
-                        lg, outcome, hp, hpf = fused(x, fused_mod.make_tiles(views["seq_off"], rows), rows)
-                    else:
-                        lg, outcome, hp, hpf = run(x)
+                    lg, outcome, hp, hpf = run(x)
                     t_ph = lap(infer_s, "forward", t_ph)
                     if nonfinite_guard:
                         # A row with a NaN / inf output (rare fp16 overflow in the inference net) would poison the
@@ -2799,9 +2455,6 @@ def main(argv=None):
                         continue
                     nonfinite_run[0] = 0
                 opt.step()
-                if ema_params is not None:
-                    weight_ema_update(ema_params, train_net.parameters(), args.weight_ema, counters["ema_updates"])
-                    counters["ema_updates"] += 1
                 if gnorm is not None:
                     with lossbox_lock:
                         gradbox["n"] += 1
@@ -2821,8 +2474,7 @@ def main(argv=None):
                 t_ph = lap(train_s, "loss_read", t_ph)
                 if counters["step"] % args.sync_steps == 0:
                     with torch.no_grad():
-                        src = ema_params if ema_params is not None else train_net.parameters()
-                        state = [p.detach().to(infer_dtype).clone() for p in src]
+                        state = [p.detach().to(infer_dtype).clone() for p in train_net.parameters()]
                     ev = None
                     if stream is not None:
                         ev = torch.cuda.Event()
@@ -2840,7 +2492,6 @@ def main(argv=None):
             path = os.path.join(args.out_dir, f"ckpt_{tag}_r{c['runs_done']}.pt")   # never overwrite the resume source
         tmp = path + ".tmp"
         torch.save({"net": train_net.state_dict(), "opt": opt.state_dict(), "counters": c,
-                    **({"ema": [t.detach().clone() for t in ema_params]} if ema_params is not None else {}),
                     "args": vars(args), "net_size": [d, layers],
                     **({"explore_state": drv.explore_state()} if explore_on else {})}, tmp)
         os.replace(tmp, path)
@@ -2851,16 +2502,6 @@ def main(argv=None):
     for t in threads:
         t.start()
     drv.start()
-    pin_others = 0
-    if pin_cpus:
-        # Threads that existed before the main thread's affinity was set (BLAS pools, ...) and helper threads the
-        # inference thread started so far (they inherited its CPUs) go to the other CPUs. Repeated at every report.
-        t_wait = time.time()
-        while not infer_tid[0] and time.time() - t_wait < 10:
-            time.sleep(0.01)
-        pin_others = pin_threads(infer_tid[0], pin_cpus, other_cpus)
-        print(f"# pin-inference: thread {infer_tid[0]} on CPUs {sorted(pin_cpus)}, {pin_others} other threads on "
-              f"{sorted(other_cpus)}", flush=True)
     t_start = time.time()
     wall0 = counters["wall"]
     last_s, last_t = drv.stats(), time.time()
@@ -2993,7 +2634,6 @@ def main(argv=None):
                    if replay.soft_q else {}), "train_steps": counters["step"],
                 "trained_samples": counters["trained"], "loss": lavg, "grad_norm": gavg,
                 "lr": args.lr * lr_anneal_factor(counters["step"], counters.get("lr_anneal")),
-                **({"weight_ema_updates": counters["ema_updates"]} if ema_params is not None else {}),
                 **({"kickstart_lambda": kick["lam"]} if teacher is not None else {}),
                 "nonfinite_skips": counters["nonfinite_skips"], "syncs": infer_stats["syncs"],
                 "infer_nonfinite_rows": infer_stats["nonfinite_rows"], "ema_bad_targets": ema_stats["bad"],
@@ -3022,8 +2662,6 @@ def main(argv=None):
                 # driver memory gauges (current values): node-pool slots and the states they hold, buffer capacities
                 **({"mem": dict(s["mem"])} if "mem" in s else {}),
             }
-            if fused is not None:   # rows above the big tile that went through forward_packed (cumulative)
-                row["fused_long_rows"] = fused.long_rows
             if args.gpu_timing:
                 # ms of GPU time per s of wall clock (1000 = that stream busy all the time)
                 row["gpu_ms_per_s"] = {k: round((v - last_gpu[k]) / dt, 1) for k, v in gpu_ms.items()}
@@ -3054,10 +2692,6 @@ def main(argv=None):
                                          for k in ("search", "step", "encode")}
             row["pack_s_per_s"] = round((s["pack_s"] - last_s["pack_s"]) / dt, 4)
             last_infer, last_infer_s, last_train_s = dict(infer_stats), dict(infer_s), dict(train_s)
-            if pin_cpus:   # threads started since the last report too (they inherit their creator's CPUs)
-                pin_others = pin_threads(infer_tid[0], pin_cpus, other_cpus)
-                row["pin_inference"] = {"cpus": sorted(pin_cpus), "other_cpus": sorted(other_cpus),
-                                        "other_threads": pin_others}
             if args.savescum:   # state for new runs; runs started with it; checks of the search's child vs the real next state
                 row["savescum"] = {"active": drv.savescum(), "runs": s["savescum_runs"],
                                    "checks": s["savescum_checks"], "mismatches": s["savescum_mismatches"]}
@@ -3167,8 +2801,6 @@ def main(argv=None):
             print(f"# replay-save {args.replay_save}: {len(replay):,} samples in {time.time() - t_save:.0f} s",
                   flush=True)
         metrics.close()
-        if pin_cpus:   # in-process callers get their threads' CPUs back
-            pin_threads(0, cpus_before, cpus_before)
     return 1 if errors else 0
 
 
