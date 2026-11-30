@@ -29980,6 +29980,31 @@ Live check (12:36-12:46, against 12:05-12:25 at 256/32): 8,470 vs 2,750 moves/s,
 - No other live changes during the gates; afterwards one variable per change, ≥ 2 benches (12 h) between changes.
 - Stop target: 55 % rolling A20 self-play (our measure; the page does not state its conditions).
 
+**Gate amendment (Philipp, 2026-11-30 09:42 CET, card "Beide Regeln übernehmen"; text from AGREED-3 items 3-4, branch
+`claude/project-thread-3xo47j` @ 7db45c9).** Adopts rules only; every start still needs his typed go.
+- **(b) unchanged:** benches Mon 11-30 15:00 and 21:00 CET, pooled, paired per seed against the 34.9 % run, bar 31.9 %.
+- **P16 replaces the literal (d) and completes (c)** (`[AMBER-SILENT]`: the page gives no kickstart weight or end).
+  - Trigger: parity as in (c); or three consecutive pooled bench pairs without +2 pp **and** rolling self-play win
+    rate up by less than 2 pp over the same 36 h.
+  - Change: `KICKSTART_LAMBDA` 0.5 → 0 in one step, nothing else. No rollback built in.
+  - Read at 48 h: (i) pooled bench pair at 36-48 h minus the pooled pair before, paired per seed, 95 % interval;
+    (ii) mean rolling self-play win rate over hours 36-48 minus the mean over the 12 h before the change.
+    Rise = (i) above 0, or (ii) ≥ +3 pp with (i) not negative: continue, re-read every 72 h. Fall = (i) below 0, or
+    (ii) ≤ −3 pp with (i) not positive: the student route ends, P17. Neither: one more pair (60-72 h) against the
+    pair before, (ii) over hours 60-72; still neither = no measurable anchor effect, P17, Philipp decides.
+  - Why not the literal (d): it would mix a weaker net's predictions into a stronger net's labels.
+- **P17 = the (e) resume configuration** (also used if the student route ends).
+  - `ckpt_1828683` with optimizer state, 64/16 (the 1.2M ran 64/32 before, so no result reads as "LR alone"),
+    LR 1e-4 constant (`[AMBER-SILENT]`), no kickstart, `--root-target policy` kept (`tree` becomes the second
+    single-variable test, only if the stall persists).
+  - Fresh replay ring with `--min-replay 2000000` (the teacher's 11-27 window is overwritten; ~40 min of self-play).
+  - Gates against the 34.9 % run: 24 h bench < 31.9 % = stop and ask. 72 h: two pooled benches plus the W5 script on
+    1,500 whole unseen runs (72 h ckpt vs `ckpt_1828683`). Continue = bench +3.0 pp with interval above 0, or
+    unseen outcome cross-entropy better (paired run-bootstrap interval below 0) with AUC not lower and bench pair
+    ≥ 36.9 %. Stalled = cross-entropy not better and bench pair < 37.9 %: `--root-target tree` plus a sample/label
+    audit against the page before more volume. Otherwise one more pair at 96 h.
+  - Needs his typed go and a new seed range (200,000,000-209,999,999 runs out about 12-02).
+
 **Benches so far:**
 
 | bench (CET) | ckpt | h after 12:31 | win % | floor | gate |
