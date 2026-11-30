@@ -59,7 +59,8 @@ class CanonicalTests(unittest.TestCase):
         self.assertEqual(tests["az_leaf_rollout"][-3:], ["--amber-search", "--leaf-rollout", "0.5"])
 
     def test_cmake_lists_name_all_eval_cache_tests(self):
-        tests = bi.parse_add_tests((ROOT / "CMakeLists.txt").read_text(encoding="utf-8"), "az-eval-cache-test")
+        files = [ROOT / "CMakeLists.txt", *sorted((ROOT / "cmake").glob("*.cmake"))]
+        tests = bi.parse_add_tests("\n".join(f.read_text(encoding="utf-8") for f in files), "az-eval-cache-test")
         self.assertGreaterEqual(len(tests), 21)
 
     def test_bestbench_rows_align_by_seed_without_sec(self):
@@ -136,6 +137,7 @@ class MatrixTests(unittest.TestCase):
     def test_c_applies_only_to_engine_paths(self):
         self.assertTrue(bi.diff_paths_touch_c(["src/sim/x.cpp"]))
         self.assertTrue(bi.diff_paths_touch_c(["CMakeLists.txt"]))
+        self.assertTrue(bi.diff_paths_touch_c(["cmake/targets_one_combat.cmake"]))
         self.assertTrue(bi.diff_paths_touch_c(["apps/one_combat/foo.cpp"]))
         self.assertTrue(bi.diff_paths_touch_c(["pybind11"]))
         self.assertFalse(bi.diff_paths_touch_c(["tools/az_bench/selfplay.py", "apps/az_bench/az_run_driver.cpp"]))

@@ -17,7 +17,7 @@ Tiers (design: refactor plan A6 sections 3.1-3.4):
            need the checkpoint / replay compat fixture tests/fixtures/amber_compat_v1/ (package H2); without it they
            are SKIPPED, never passed
   C        one_combat bestbench at A0 and A20 (only when the diff touches src/, include/, apps/one_combat*,
-           CMakeLists.txt or a submodule, or when --tiers names it)
+           CMakeLists.txt, cmake/ or a submodule, or when --tiers names it)
 
 The seed blocks are fixed constants (approved by Philipp 2026-11-30): Gen-2 runs 171,000,000 + k, bestbench seed
 offset 995000 with 4 seeds per ascension. No option changes them.
@@ -130,7 +130,9 @@ def artifact_name(target: str) -> str:
 
 
 def cmake_text(sha: str) -> str:
-    return git("show", f"{sha}:CMakeLists.txt")
+    """The root CMakeLists.txt plus the cmake/*.cmake files it includes (targets and tests live there)."""
+    included = [p for p in git("ls-tree", "--name-only", sha, "cmake/").splitlines() if p.endswith(".cmake")]
+    return "\n".join(git("show", f"{sha}:{p}") for p in ["CMakeLists.txt", *sorted(included)])
 
 
 def has_target(sha: str, target: str) -> bool:
@@ -344,7 +346,8 @@ def digest(lines: list[str]) -> str:
 
 
 def diff_paths_touch_c(paths: list[str]) -> bool:
-    return any(p in ("CMakeLists.txt", "json", "pybind11") or p.startswith(("src/", "include/", "apps/one_combat"))
+    return any(p in ("CMakeLists.txt", "json", "pybind11")
+               or p.startswith(("src/", "include/", "apps/one_combat", "cmake/"))
                for p in paths)
 
 
@@ -759,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
             elif tier == "C" and not args.self_check and args.tiers is None and base != head and \
                     not diff_paths_touch_c(git("diff", "--name-only", base, head).splitlines()):
                 report["tiers"][tier] = {"status": "SKIPPED", "reason": "not applicable: the diff touches no "
-                                         "src/, include/, apps/one_combat*, CMakeLists.txt or submodule"}
+                                         "src/, include/, apps/one_combat*, CMakeLists.txt, cmake/ or submodule"}
             else:
                 run_tiers.append(tier)
 
