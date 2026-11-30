@@ -1,7 +1,6 @@
 # Training and inference
 
-Last verified: 2026-10-11 for generator policy parity (§431); 2026-09-25 for the vendored-Silver removal (ADR-0022); 2026-09-24 for the Searcher2/3 removals; 2026-09-14 for potion-generation support; 2026-09-13 for relic legality, nested potion decoders, frozen composition, attention precision and padding; 2026-09-10 for
-the semantic-branch trainer adapter and root trainer audit.
+Last verified: 2026-11-30 for removed-code pointers (ADR-0020); 2026-10-11 for generator policy parity (§431). Older scopes: git history.
 
 ## Purpose
 
@@ -205,9 +204,10 @@ Representative model families:
   trainers read synchronously;
 - paired/action OOC: `train_rest_cf.py`, `train_card_cf.py`,
   `train_path_cf.py`, `train_ooc_next_action.py`, `train_ooc_checkpoint.py`;
-  future-fight card collection uses
-  `STS_FUTURE_FIGHT_BIN=<fresh one_combat binary> bash selfplay/run_future_fight_collection.sh N_RUNS SEED_OFFSET [TAG]`;
-  the script's legacy binary default is `./one_combat.elf`, and older card-CF
+  future-fight card collection used
+  `STS_FUTURE_FIGHT_BIN=<fresh one_combat binary> bash selfplay/run_future_fight_collection.sh N_RUNS SEED_OFFSET [TAG]`
+  (script removed with the self-play collection scripts by ADR-0020);
+  its legacy binary default was `./one_combat.elf`, and older card-CF
   CSVs predate the probe-column schema. Unseen combat/boss targets are censored
   when `branchFutureComplete=0`; an unseen elite is unsupervised rather than a
   failure;
@@ -586,5 +586,4 @@ The `STS_VNET_QUERY_LOG` producer was removed with Searcher2 (ADR-0020).
 - `train_strategic.py`; `export_strategic.py`; `apps/ooc_strategic_net.h`
 - `train_strategic_tok.py`; `strategic_tok_net.py`; `export_strategic_tok.py`; `apps/ooc_strategic_tok_net.h`
 - `v_server.py::H.handle`, `RAW`
-- `selfplay/loop.sh`
 - `parity_test.py`; `apps/parity_test.cpp`

@@ -57,7 +57,7 @@ The deployed model uses the §148 tuned parameters:
 
 - [leaf-evaluation.md](../combat-search/leaf-evaluation.md) — VNet is the primary leaf evaluator
 - [pvnet-and-alternatives.md](pvnet-and-alternatives.md) — PVNet value head as alternative leaf
-- [searcher3.md](../combat-search/searcher3.md) — VNet loads by default in the fair-S3 path
+- [searcher3.md](../historical/searcher3.md) — VNet loads by default in the fair-S3 path
 
 ## Current implementation
 

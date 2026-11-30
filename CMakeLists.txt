@@ -1312,17 +1312,11 @@ set_tests_properties(ooc_particle_planner PROPERTIES LABELS "core")
 # subcommands (apps/test.cpp is a manual command dispatcher; its subcommands
 # receive CTest entries separately). bash -n only parses, never executes.
 add_test(NAME silver_useless_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/tests/test_silver_useless.py)
-add_test(NAME run_profile_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/tests/test_run_profile.py)
 add_test(NAME paired_analysis_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/paired_analysis.py --self-test)
 add_test(NAME sprt_gate_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/sprt_gate.py --self-test)
 add_test(NAME silver_tree_profile_analysis COMMAND python3
     ${CMAKE_SOURCE_DIR}/tools/tests/test_silver_tree_profile.py)
 add_test(NAME py_compile_parity_test COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/parity_test.py)
-add_test(NAME semantic_confirmation_analysis COMMAND python3 -m unittest
-    tests.test_ooc_semantic_confirmation tests.test_semantic_confirmation_runner
-    tools.test_semantic_combat_coverage -q)
-set_tests_properties(semantic_confirmation_analysis PROPERTIES
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" LABELS "research-repro;tooling")
 add_test(NAME py_compile_analyze_ooc_factor COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/tools/analyze_ooc_factor.py)
 add_test(NAME py_compile_silver_az_mlp COMMAND python3 -m py_compile ${CMAKE_SOURCE_DIR}/tools/silver_az_mlp.py)
 add_test(NAME check_replay_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/verify/check_replay.py --self-test)
@@ -1379,12 +1373,6 @@ add_test(NAME ooc_semantic COMMAND $<TARGET_FILE:unit-test> ooc_semantic)
 add_test(NAME ironclad_card_coverage COMMAND $<TARGET_FILE:unit-test> ironclad_card_coverage)
 add_test(NAME ooc_semantic_pipeline COMMAND $<TARGET_FILE:unit-test> ooc_semantic_pipeline)
 add_test(NAME ooc_semantic_producer COMMAND $<TARGET_FILE:one_combat> oocsemanticselftest)
-add_test(NAME combat_evaluator_semantic_branch_contract
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_evaluator_semantic_branch.py)
-set_tests_properties(combat_evaluator_semantic_branch_contract PROPERTIES LABELS "core;integration")
-add_test(NAME battle_start_runout_contract
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_battle_start_runout_contract.py)
-set_tests_properties(battle_start_runout_contract PROPERTIES LABELS "core;research-repro")
 add_test(NAME vwin_refresh_policy_export
     COMMAND $<TARGET_FILE:one_combat> vwinrefreshpolicyspec ${CMAKE_CURRENT_BINARY_DIR}/vwin_policy_export.json)
 set_tests_properties(vwin_refresh_policy_export PROPERTIES
@@ -1610,18 +1598,6 @@ add_test(NAME teacher_schema_compat COMMAND $<TARGET_FILE:one_combat> teacher_sc
 set_tests_properties(teacher_schema_compat PROPERTIES
     LABELS "core;research-repro"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_runner COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_a20_teacher_runner.py)
-set_tests_properties(a20_teacher_runner PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_analyze_a20_teachers.py)
-set_tests_properties(a20_teacher_analysis PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME a20_teacher_large_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_analyze_a20_teachers_large.py)
-set_tests_properties(a20_teacher_large_analysis PROPERTIES
-    LABELS "core;research-repro"
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME learned_stop_teacher_contract COMMAND $<TARGET_FILE:one_combat> learnedstopteacherselftest)
 set_tests_properties(learned_stop_teacher_contract PROPERTIES
     LABELS "core;research-repro"
@@ -1794,22 +1770,10 @@ set_tests_properties(strategic_tok_state_cache_order_selftest PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME combat_transition_model_experiment_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_model_experiment.py)
-add_test(NAME ctm_corpus_adapter_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ctm_corpus_adapter.py)
 add_test(NAME ctm_pins_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ctm_pins.py)
-add_test(NAME ctm_near_full_inputs_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ctm_near_full_inputs.py)
-add_test(NAME ctm_retrain_pins_selftest COMMAND python3 -m unittest tools.test_ctm_retrain_pins)
-set_tests_properties(ctm_retrain_pins_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME export_combat_transition_near_full_override_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_export_combat_transition_near_full.py)
 add_test(NAME ctm_exposure_cohorts_selftest COMMAND python3 -m unittest tools.test_ctm_exposure_cohorts)
 set_tests_properties(ctm_exposure_cohorts_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME ctm_support_census_check_selftest COMMAND python3 -m unittest tools.test_ctm_support_census_check)
-set_tests_properties(ctm_support_census_check_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME ctm_qualify_fixtures_selftest COMMAND python3 -m unittest tools.test_ctm_qualify_fixtures)
-set_tests_properties(ctm_qualify_fixtures_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME ctm_input_encoding_selftest COMMAND python3 -m unittest tools.test_ctm_input_encoding)
 set_tests_properties(ctm_input_encoding_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME ctm_hp_domain_selftest COMMAND python3 -m unittest tools.test_ctm_hp_domain)
@@ -1820,10 +1784,6 @@ add_test(NAME ctm_capabilities_selftest COMMAND python3 -m unittest tools.test_c
 set_tests_properties(ctm_capabilities_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME ctm_lizard_selftest COMMAND python3 -m unittest tools.test_ctm_lizard)
 set_tests_properties(ctm_lizard_selftest PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME combat_transition_attention_hpo_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_attention_hpo.py)
-add_test(NAME combat_transition_attention_hpo_promote_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_attention_hpo_promote.py)
 add_test(NAME combat_transition_rng_audit_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_rng_audit.py)
 add_test(NAME combat_transition_surrogate_selftest
@@ -1844,16 +1804,6 @@ add_test(NAME combat_transition_relic_trajectory_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_relic_trajectory.py)
 add_test(NAME combat_transition_composed_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_composed.py)
-add_test(NAME ooc_mcts_parameter_search_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_ooc_mcts_parameter_search.py)
-add_test(NAME ooc_mcts_gameplay_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_analyze_ooc_mcts_gameplay.py)
-add_test(NAME ooc_root_checkpoint_analysis_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_analyze_ooc_root_checkpoints.py)
-add_test(NAME combat_transition_expanded_support_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_expanded_support.py)
-add_test(NAME combat_transition_remaining_census_selftest
-    COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_remaining_census.py)
 add_test(NAME combat_transition_gold_selftest
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_combat_transition_gold.py)
 add_test(NAME combat_transition_sparse_events_selftest
@@ -1866,9 +1816,7 @@ add_test(NAME combat_transition_near_full_downstream_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_near_full_downstream)
 add_test(NAME combat_transition_near_full_sampler_selftest
     COMMAND python3 -m unittest tools.test_combat_transition_near_full_sampler)
-add_test(NAME combat_transition_near_full_relic_ancestral_selftest
-    COMMAND python3 -m unittest tools.test_combat_transition_near_full_relic_ancestral)
-set_tests_properties(combat_transition_sparse_events_selftest combat_transition_brew_selftest combat_transition_potion_trajectory_selftest combat_transition_near_full_downstream_selftest combat_transition_near_full_sampler_selftest combat_transition_near_full_relic_ancestral_selftest
+set_tests_properties(combat_transition_sparse_events_selftest combat_transition_brew_selftest combat_transition_potion_trajectory_selftest combat_transition_near_full_downstream_selftest combat_transition_near_full_sampler_selftest
     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "research-repro")
 add_test(NAME combat_transition_native_fixture
     COMMAND $<TARGET_FILE:one_combat> combattransitionselftest
@@ -1878,10 +1826,6 @@ add_test(NAME combat_transition_active_lizard_fixture
     COMMAND $<TARGET_FILE:one_combat> combattransitionlizardselftest)
 set_tests_properties(combat_transition_active_lizard_fixture PROPERTIES
     ENVIRONMENT "STS_NATIVE_OOC=0")
-add_test(NAME collect_lizard_stage_c_shards_selftest
-    COMMAND python3 -m unittest tools.test_collect_lizard_stage_c_shards)
-set_tests_properties(collect_lizard_stage_c_shards_selftest PROPERTIES
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "research-repro")
 add_test(NAME combat_transition_fixture_contract
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/combat_transition_contract.py
         ${CMAKE_CURRENT_BINARY_DIR}/combat_transition_fixture.manifest.json)
@@ -2046,31 +1990,22 @@ set_tests_properties(generator_policy_parity PROPERTIES
 
 add_test(NAME ooc_selective_silver_sampler COMMAND $<TARGET_FILE:one_combat> oocselectivesilverselftest)
 set_tests_properties(ooc_selective_silver_sampler PROPERTIES LABELS "core;research-repro" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-add_test(NAME ooc_selective_silver_analysis COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_ooc_selective_silver.py)
-set_tests_properties(ooc_selective_silver_analysis PROPERTIES LABELS "core;research-repro" WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME ooc_selective_seed_guard_rejects_zero COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh $<TARGET_FILE:one_combat> oocselectivesilvergen 0 97151001 /tmp/audit-unused-plan /tmp/audit-unused-output)
 set_tests_properties(ooc_selective_seed_guard_rejects_zero PROPERTIES WILL_FAIL TRUE LABELS "core;research-repro")
 
 # Tests that import torch, xgboost, scipy or sklearn. Cloud containers lack these packages, so run
 # `ctest -LE needs-ml-python` there; a failure in the rest is then a real failure.
 set(STS_ML_PYTHON_TESTS
-    semantic_confirmation_analysis
     analyze_postcombat_raw_terminal_selftest
     export_win_model_selftest
-    ctm_near_full_inputs_selftest
-    ctm_retrain_pins_selftest
-    export_combat_transition_near_full_override_selftest
     ctm_exposure_cohorts_selftest
-    ctm_qualify_fixtures_selftest
     ctm_hp_domain_selftest
     ctm_escape_selftest
-    combat_transition_attention_hpo_promote_selftest
     combat_transition_attention_ablation_selftest
     combat_transition_shared_encoder_distill_selftest
     combat_transition_potion_trajectory_selftest
     combat_transition_near_full_downstream_selftest
     combat_transition_near_full_sampler_selftest
-    combat_transition_near_full_relic_ancestral_selftest
     ctm_research_candidate_loader
     ctm_escape_runtime
     ctm_writhing_ritual_runtime
