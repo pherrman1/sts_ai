@@ -9,6 +9,16 @@ manual checks, model-load diagnostics, and tracing boundaries.
 
 ## Current implementation
 
+The root `CMakeLists.txt` holds `project()`, the global compiler and link flags
+and the `json` submodule, then `include()`s the rest in order:
+`cmake/targets_*.cmake` (library and executable definitions by subsystem),
+`cmake/tests_*.cmake` (CTest registrations, in their registration order) and
+last `cmake/test_labels.cmake` (batched labels, `needs-ml-python`, the tier
+label lists and `az-fast`; it must stay after every test definition). Being
+`include()`d rather than `add_subdirectory()`d, these files share the root
+directory scope: `CMAKE_CURRENT_SOURCE_DIR` and `CMAKE_CURRENT_BINARY_DIR` are
+the root ones.
+
 `CMakeLists.txt` requires CMake 3.19 and C++20. All configurations retain
 `-Wno-shift-count-overflow` and `-fopenmp`; Release adds `-O3 -flto`, while
 Debug uses its normal assertion-enabled flags without forced optimization or
