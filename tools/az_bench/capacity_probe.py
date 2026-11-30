@@ -347,7 +347,7 @@ def main(argv=None):
     if args.init_ckpt:
         net, shape = make_net("0.44M", dev, soft)
         ck = torch.load(args.init_ckpt, map_location=dev, weights_only=False)   # our own checkpoint
-        net.load_state_dict(ck["net"])
+        net.load_state_dict(ck["net"], strip_optional=True)   # the plain 0.44M (unchanged behaviour)
         amber_net.input_options_from_ckpt(net, ck)
         params = sum(p.numel() for p in net.parameters())
         curve, skipped, wall = train_one("0.44M@ckpt", net, rv, train_pos, held_batches, args, dev, log)

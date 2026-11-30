@@ -1,0 +1,113 @@
+# skip live_automaton_stasis_headbutt_return.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_ctm_spent_neow.json: live import SCHEMA_MISMATCH: [json.exception.out_of_range.403] key 'boundary' not found
+# skip live_guardian_a20_phases.json: live import SCHEMA_MISMATCH: [json.exception.out_of_range.403] key 'boundary' not found
+# skip live_mushrooms_ambush.json: live import UNSUPPORTED: EVENT_PHASE_UNREPRESENTABLE:Mushrooms:2
+# skip live_runic_dome_byrd_headbutt_grounded.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_runic_dome_three_byrds_turn1.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_runic_dome_two_thieves_turn1.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_runic_dome_writhing_mass_headbutt_turn2.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_shield_spear_back_attack_turn1.json: live import SCHEMA_MISMATCH: OOC boundary required
+# skip live_slime_boss_split.json: live import SCHEMA_MISMATCH: OOC boundary required
+heart_key_rules sapphire=2 ruby=2 ruby_min_hp=0.600 emerald=1
+# neow: 256 states in 124 s
+heart_key_rules sapphire=2 ruby=2 ruby_min_hp=0.600 emerald=1
+# live: 5 states in 2 s
+{
+ "ckpt": "ckpt_1805354.pt",
+ "sims": 64,
+ "seeds": "160100000:256",
+ "old_flags": {
+  "enemy_tokens": false,
+  "consequences": false,
+  "full_candidates": 8,
+  "fast_candidates": 4
+ },
+ "new_flags": {
+  "enemy_tokens": true,
+  "consequences": true,
+  "full_candidates": 8,
+  "fast_candidates": 8
+ },
+ "all": {
+  "n": 259,
+  "policy_ce_after_vs_before": 0.5506,
+  "entropy_after": 0.5447,
+  "kl_after_before": 0.0059,
+  "prior_argmax_disagree": 0.0,
+  "search_pick_disagree": 0.4826,
+  "search_pick_disagree_control": 0.0,
+  "pick_disagree_net_only_vs_before": 0.0,
+  "pick_disagree_after_vs_driver_flags_off": 0.4826,
+  "pick_disagree_after_vs_fast_cand4": 0.0,
+  "tv_prior": 0.0248,
+  "tv_improved_policy": 0.4842,
+  "tv_improved_policy_control": 0.0,
+  "mean_abs_dpwin_net": 0.0207,
+  "mean_dpwin_net": 0.0199,
+  "mean_abs_dpwin_search": 0.0154,
+  "mean_abs_dpwin_search_control": 0.0,
+  "mean_abs_dehp_search": 0.257
+ },
+ "by_group": {
+  "live": {
+   "n": 3,
+   "policy_ce_after_vs_before": 0.3238,
+   "entropy_after": 0.3224,
+   "kl_after_before": 0.0013,
+   "prior_argmax_disagree": 0.0,
+   "search_pick_disagree": 0.0,
+   "search_pick_disagree_control": 0.0,
+   "pick_disagree_net_only_vs_before": 0.0,
+   "pick_disagree_after_vs_driver_flags_off": 0.0,
+   "pick_disagree_after_vs_fast_cand4": 0.0,
+   "tv_prior": 0.0097,
+   "tv_improved_policy": 0.1044,
+   "tv_improved_policy_control": 0.0,
+   "mean_abs_dpwin_net": 0.0366,
+   "mean_dpwin_net": -0.0316,
+   "mean_abs_dpwin_search": 0.0122,
+   "mean_abs_dpwin_search_control": 0.0,
+   "mean_abs_dehp_search": 0.073
+  },
+  "neow": {
+   "n": 256,
+   "policy_ce_after_vs_before": 0.5532,
+   "entropy_after": 0.5473,
+   "kl_after_before": 0.0059,
+   "prior_argmax_disagree": 0.0,
+   "search_pick_disagree": 0.4883,
+   "search_pick_disagree_control": 0.0,
+   "pick_disagree_net_only_vs_before": 0.0,
+   "pick_disagree_after_vs_driver_flags_off": 0.4883,
+   "pick_disagree_after_vs_fast_cand4": 0.0,
+   "tv_prior": 0.025,
+   "tv_improved_policy": 0.4886,
+   "tv_improved_policy_control": 0.0,
+   "mean_abs_dpwin_net": 0.0205,
+   "mean_dpwin_net": 0.0205,
+   "mean_abs_dpwin_search": 0.0154,
+   "mean_abs_dpwin_search_control": 0.0,
+   "mean_abs_dehp_search": 0.259
+  }
+ },
+ "multi_action": {
+  "n": 259,
+  "policy_ce_after_vs_before": 0.5506,
+  "entropy_after": 0.5447,
+  "kl_after_before": 0.0059,
+  "prior_argmax_disagree": 0.0,
+  "search_pick_disagree": 0.4826,
+  "search_pick_disagree_control": 0.0,
+  "pick_disagree_net_only_vs_before": 0.0,
+  "pick_disagree_after_vs_driver_flags_off": 0.4826,
+  "pick_disagree_after_vs_fast_cand4": 0.0,
+  "tv_prior": 0.0248,
+  "tv_improved_policy": 0.4842,
+  "tv_improved_policy_control": 0.0,
+  "mean_abs_dpwin_net": 0.0207,
+  "mean_dpwin_net": 0.0199,
+  "mean_abs_dpwin_search": 0.0154,
+  "mean_abs_dpwin_search_control": 0.0,
+  "mean_abs_dehp_search": 0.257
+ }
+}
