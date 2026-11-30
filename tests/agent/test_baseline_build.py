@@ -153,6 +153,17 @@ class RunTests(unittest.TestCase):
                     self.baseline(temporary, name).read_text(encoding="utf-8"), name
                 )
 
+    def test_jobs_bound_the_build_before_the_targets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            _, status, commands = self.invoke([
+                "main", "--target", "az-eval-cache-test", "--target", "one_combat", "--jobs", "2",
+            ], temporary)
+            self.assertEqual(status, 0)
+            self.assertEqual(commands[1], [
+                "cmake", "--build", "--preset", "linux-gcc-build", "--parallel", "2",
+                "--target", "az-eval-cache-test", "one_combat",
+            ])
+
     def test_artifact_names_pair_with_targets_in_order(self):
         with tempfile.TemporaryDirectory() as temporary:
             out = Path(temporary) / "out"
