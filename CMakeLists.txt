@@ -1657,9 +1657,8 @@ add_test(NAME silver_rollout_limit COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_g
     $<TARGET_FILE:unit-test> silver_rollout_limit)
 add_test(NAME silver_wire_state COMMAND $<TARGET_FILE:unit-test> silver_wire_state)
 add_test(NAME silver_semantic_action COMMAND $<TARGET_FILE:unit-test> silver_semantic_action)
-# tests/agent is owned by the separate pre-build unittest discovery step in CI.
-# Do not register its modules or separate compile-only checks here as well:
-# importing those tools during unittest discovery already parses them.
+# tests/agent modules are run by tools/agent/verify_changed.py when their tool changes (CI does not run
+# them); only tests/agent/test_baseline_build.py is registered here (az_py_baseline_build, label az-fast).
 add_test(NAME runic_dome_lifecycle COMMAND $<TARGET_FILE:runic-dome-lifecycle-test>)
 add_test(NAME check_benchmark_canary_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/agent/check_benchmark_canary.py --self-test)
 add_test(NAME export_win_model_selftest COMMAND python3 ${CMAKE_SOURCE_DIR}/tools/test_export_win_model_selftest.py)
@@ -1904,9 +1903,41 @@ set_tests_properties(ooc_selective_silver_sampler PROPERTIES LABELS "core;resear
 add_test(NAME ooc_selective_seed_guard_rejects_zero COMMAND bash ${CMAKE_SOURCE_DIR}/tools/seed_guard.sh $<TARGET_FILE:one_combat> oocselectivesilvergen 0 97151001 /tmp/audit-unused-plan /tmp/audit-unused-output)
 set_tests_properties(ooc_selective_seed_guard_rejects_zero PROPERTIES WILL_FAIL TRUE LABELS "core;research-repro")
 
+# Gen-2 (Amber self-play) Python tests that play no real self-play: fast trainer units, the dashboard, the
+# native RunDriver on a fake net, the profile expander and the baseline builder. Label az-fast (see the end of
+# this file). A missing prerequisite exits 77, which CTest reports as skipped (SKIP_RETURN_CODE), not passed:
+# without torch these modules error or skip every test.
+set(STS_AZ_TORCH_PY_TESTS
+    az_py_selfplay_replay:test_selfplay_replay
+    az_py_selfplay_targets:test_selfplay_targets
+    az_py_selfplay_report:test_selfplay_report
+    az_py_selfplay_dashboard:test_selfplay_dashboard)
+foreach(entry IN LISTS STS_AZ_TORCH_PY_TESTS)
+    string(REPLACE ":" ";" parts "${entry}")
+    list(GET parts 0 name)
+    list(GET parts 1 module)
+    add_test(NAME ${name} COMMAND bash -c
+        "python3 -c 'import torch' 2>/dev/null || { echo 'SKIP: torch missing'; exit 77; }; exec python3 ${CMAKE_SOURCE_DIR}/tests/${module}.py")
+    set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        SKIP_RETURN_CODE 77 LABELS "integration")
+endforeach()
+# The tests glob build/*/az_bench_native*.so (an optimized module first; tests/selfplay_testlib.py).
+add_test(NAME az_py_run_driver COMMAND bash -c
+    "ls build/*/az_bench_native*.so >/dev/null 2>&1 || { echo 'SKIP: az_bench_native not built'; exit 77; }; exec python3 ${CMAKE_SOURCE_DIR}/tests/test_az_run_driver_py.py")
+set_tests_properties(az_py_run_driver PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    SKIP_RETURN_CODE 77 LABELS "integration")
+add_test(NAME az_py_sp_profile COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/test_sp_profile.py)
+add_test(NAME az_py_baseline_build COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/agent/test_baseline_build.py)
+set_tests_properties(az_py_sp_profile az_py_baseline_build PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+    LABELS "tooling")
+
 # Tests that import torch, xgboost, scipy or sklearn. Cloud containers lack these packages, so run
 # `ctest -LE needs-ml-python` there; a failure in the rest is then a real failure.
 set(STS_ML_PYTHON_TESTS
+    az_py_selfplay_replay
+    az_py_selfplay_targets
+    az_py_selfplay_report
+    az_py_selfplay_dashboard
     export_win_model_selftest
     ctm_exposure_cohorts_selftest
     ctm_hp_domain_selftest
@@ -1923,6 +1954,57 @@ set(STS_ML_PYTHON_TESTS
 foreach(t IN LISTS STS_ML_PYTHON_TESTS)
     if(TEST ${t})
         set_property(TEST ${t} APPEND PROPERTY LABELS needs-ml-python)
+    endif()
+endforeach()
+
+# Tier labels for entries registered above without one (outside core|smoke on purpose: the CI gate stays as is).
+set(STS_INTEGRATION_LABEL_TESTS
+    forced_boss_relic forced_decision a4_perturb live_silver_importer one_combat_tree_parity
+    one_combat_feature_regression ironclad_card_coverage persistent_latent_damage silver_rollout_limit
+    silver_learned_stop_rejects_small_boss_max silver_learned_stop_rejects_unknown_model
+    silver_learned_stop_no_default_below_a20 silver_learned_stop_a20_zero_keeps_flat
+    silver_learned_stop_rejects_boss_fallback_without_learned_stop silver_gold_weight_rejects_negative
+    combat_transition_oracle combat_predictor_input combat_transition_native_fixture
+    combat_transition_active_lizard_fixture combat_transition_fixture_contract)
+set(STS_TOOLING_LABEL_TESTS
+    py_compile_silver_az_mlp silver_param_screen_400_seed_guard_rejects_zero
+    silver_stop_replay_seed_guard_rejects_zero vwin_refresh_seed_guard_accepts_positive
+    vwin_refresh_seed_guard_rejects_zero)
+set(STS_RESEARCH_REPRO_LABEL_TESTS
+    screen_leaf_snapshot screen_leaf_gbm_features heart_leaf_features screen_leaf_continuations
+    vwin_refresh_policy_export silver_param_screen_400_rejects_non_exact_budget
+    silver_stop_replay_rejects_non_exact_budget vwin_refresh_rejects_negative_seed_start
+    combat_predictor_input_contract combat_transition_contract strategic_tok_state_cache_order_selftest
+    combat_transition_model_experiment_selftest ctm_pins_selftest ctm_input_encoding_selftest
+    ctm_capabilities_selftest ctm_lizard_selftest ctm_exposure_cohorts_selftest ctm_hp_domain_selftest
+    ctm_escape_selftest combat_transition_rng_audit_selftest combat_transition_surrogate_selftest
+    combat_transition_attention_ablation_selftest combat_transition_frozen_composition_selftest
+    combat_transition_potion_decoder_selftest combat_transition_stochastic_hp_selftest
+    combat_transition_shared_encoder_distill_selftest combat_transition_relic_trajectory_selftest
+    combat_transition_composed_selftest combat_transition_gold_selftest
+    combat_transition_final_support_selftest)
+foreach(label IN ITEMS integration tooling research-repro)
+    string(TOUPPER "${label}" var)
+    string(REPLACE "-" "_" var "${var}")
+    foreach(t IN LISTS STS_${var}_LABEL_TESTS)
+        if(TEST ${t})
+            set_property(TEST ${t} APPEND PROPERTY LABELS ${label})
+        endif()
+    endforeach()
+endforeach()
+
+# az-fast: the Gen-2 (Amber self-play) stack without real self-play, i.e. every az_* / amber_* entry (C++ driver
+# and encoder tests on fake nets, az_py_* above). `ctest -L az-fast`. Real self-play (tests/test_selfplay.py,
+# test_selfplay_search.py, test_selfplay_ops.py) is not registered in CTest.
+# Every entry must carry a tier label (core, smoke, integration, tooling or research-repro).
+get_property(sts_all_tests DIRECTORY PROPERTY TESTS)
+foreach(t IN LISTS sts_all_tests)
+    if(t MATCHES "^(az|amber)_")
+        set_property(TEST ${t} APPEND PROPERTY LABELS az-fast)
+    endif()
+    get_property(labels TEST ${t} PROPERTY LABELS)
+    if(NOT labels MATCHES "(^|;)(core|smoke|integration|tooling|research-repro)(;|$)")
+        message(WARNING "CTest entry ${t} has no tier label (core, smoke, integration, tooling, research-repro)")
     endif()
 endforeach()
 
