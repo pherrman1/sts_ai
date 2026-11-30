@@ -1,13 +1,20 @@
 # Issues
 
-Last verified: 2026-08-11 against the current working tree.
+Last verified: 2026-11-30 against `b78188e` (status of #59, #60 and #62
+checked in code; the other statuses are as recorded in the issue files).
 
-This directory collects known issues extracted from the knowledge-base pages,
-sorted by importance. Each entry records the symptom, evidence, why it matters,
-and a candidate fix direction; nothing here is a decision or a completed
-diagnosis. Entries are closed by a fixing commit or test, not by editing
-history. Experiments invalidated by a fix are tracked in the
+This directory is the August 2026 knowledge-base issue register. It is
+**closed to new entries**: new issues are filed as GitHub issues (for example
+[#359](https://github.com/pherrman1/sts_ai/issues/359), cited by
+[ADR-0024](../../../decisions/0024-local-research-execution.md)). Experiments
+invalidated by a fix are tracked in the
 [rerun ledger](../evaluation/rerun-ledger.md).
+
+Only open issues and issues that other pages link to keep their own file.
+Every other issue is recorded in the [resolved index](#resolved-index) below
+with a one-line resolution; its full file (symptom, evidence, fix directions)
+was deleted on 2026-11-30 and is available in Git at `b78188e`
+(`git show b78188e:docs/knowledge-base/issues/<file>`).
 
 ## Importance tiers
 
@@ -18,105 +25,122 @@ history. Experiments invalidated by a fix are tracked in the
 
 ## Open issues
 
-This table is the current work queue. The complete historical index follows.
+| ID | Tier | Title | State |
+| --- | --- | --- | --- |
+| [62](2026-08-10-issue-62-reliccontainer-replace-id.md) | Medium | `RelicContainer::replaceRelic` compares the wrong id | **OPEN — real engine bug.** `src/game/Game.cpp:33` compares `relic.id == r` instead of `o`. Latent: the function has no caller at `b78188e`. A fix is an engine change and needs independent review |
+| [16](2026-08-02-issue-16-pvnet-sweep-provenance.md) | High | Historical PVNet sweep provenance is unverified | open, deferred (rerun only if PVNet becomes a default candidate) |
+| [45](2026-08-05-issue-45-eval-train-hygiene-batch.md) | Low | Evaluation/training hygiene batch | open (one sub-item resolved as not-a-bug) |
+| [26](2026-08-02-issue-26-one-combat-centralization.md) | Low | `one_combat.cpp` centralizes policy and experiments | open, deferred refactor |
+| [29](2026-08-02-issue-29-python-combat-bindings.md) | Low | Python lacks card-by-card combat bindings | open, deliberate boundary pending a design decision |
 
-| ID | Tier | Title |
-| --- | --- | --- |
-| [16](2026-08-02-issue-16-pvnet-sweep-provenance.md) | High | Historical PVNet sweep provenance is unverified |
-| [49](2026-08-05-issue-49-term-win-mt-crash.md) | Medium | `STS_TERM_WIN=1` multi-thread crash |
-| [45](2026-08-05-issue-45-eval-train-hygiene-batch.md) | Low | Evaluation/training hygiene batch |
-| [26](2026-08-02-issue-26-one-combat-centralization.md) | Low | `one_combat.cpp` centralizes policy and experiments |
-| [27](2026-08-02-issue-27-python-deps-unpinned.md) | Low | Python dependencies are not locked |
-| [29](2026-08-02-issue-29-python-combat-bindings.md) | Low | Python lacks card-by-card combat bindings |
-| [87](2026-08-11-issue-87-gamble-empty-hand-silent-loss.md) | High | Gambler's Brew at an empty hand ends the run as an invisible loss (hpEnd > 0, deathEnc = -1) |
+## Closed issues that keep their file
 
-## Historical index
+These files stay because other pages link to them or cite them as a
+validation case.
 
-Closed records remain here as provenance. Status in this table is historical;
-the open queue above is the routing source.
-
-| ID | Tier | Title | Status | Source pages |
+| ID | Tier | Title | Status | Kept because |
 | --- | --- | --- | --- | --- |
-| [01](2026-08-02-issue-01-meta-arm-bypass.md) | Critical | Self-play meta arm bypasses its candidate models | closed | [selfplay-loop](../operations/selfplay-loop.md) |
-| [02](2026-08-02-issue-02-no-current-benchmark.md) | Critical | No fresh benchmark on the current checkout | closed | [current-baselines](../evaluation/current-baselines.md) |
-| [03](2026-08-02-issue-03-searcher3-composite-seeding.md) | Critical | Searcher3 composite seeding uses unassigned values | closed | [combat-search](../architecture/combat-search.md), [determinism-and-rng](../behavior/determinism-and-rng.md) |
-| [04](2026-08-02-issue-04-belief-conditioning-noop.md) | Critical | Searcher3 belief conditioning is a no-op | closed | [combat-search](../architecture/combat-search.md), [determinism-and-rng](../behavior/determinism-and-rng.md) |
-| [05](2026-08-02-issue-05-drawpile-order-ignored.md) | Critical | `HiddenBattleState::drawPileOrder` is never applied | closed | [combat-search](../architecture/combat-search.md), [determinism-and-rng](../behavior/determinism-and-rng.md) |
-| [06](2026-08-02-issue-06-pvnet-only-priors-zero.md) | Critical | PVNet-only multi-edge priors are zero | closed | [combat-search](../architecture/combat-search.md), [current-baselines](../evaluation/current-baselines.md) |
-| [07](2026-08-02-issue-07-observation-identity-mismatch.md) | Critical | `CombatObservation` equality and hash disagree | closed | [combat-search](../architecture/combat-search.md), [determinism-and-rng](../behavior/determinism-and-rng.md) |
-| [08](2026-08-02-issue-08-ooc-checkpoint-truncated-load.md) | Critical | `OocCheckpointNet::load` reports success on truncated payloads | closed | [out-of-combat](../architecture/out-of-combat.md), [invariants](../behavior/invariants.md) |
-| [09](2026-08-02-issue-09-paired-analysis-column-drift.md) | Critical | `paired_analysis.py` reads the wrong HP/time columns | closed | [benchmark-protocol](../evaluation/benchmark-protocol.md), [invariants](../behavior/invariants.md) |
-| [10](2026-08-02-issue-10-fair-replay-nondeterminism.md) | Critical | Fair multi-thread replay is not bit-identical; no test | closed | [determinism-and-rng](../behavior/determinism-and-rng.md), [benchmark-protocol](../evaluation/benchmark-protocol.md) |
-| [31](2026-08-05-issue-31-probe-cpsi-normalization.md) | Critical | `probe_cpsi.py` feeds C_psi raw scalars + sigmoided quantiles | closed | [ooc-strategic-v4](../architecture/ooc-strategic-v4.md), [ooc-continuation-contracts](../architecture/ooc-continuation-contracts.md) |
-| [32](2026-08-05-issue-32-pvnet-untrained-heads.md) | Critical | PVNet `turns`/`potion` heads untrained but exported | closed | [combat-search](../architecture/combat-search.md), [training-and-inference](../architecture/training-and-inference.md) |
-| [33](2026-08-05-issue-33-vwin-calibration-split-leak.md) | Critical | `fit_vwin_calibration.py` isotonic fit leaks the validation split | closed | [ooc-qwin-continuation](../architecture/ooc-qwin-continuation.md) |
-| [34](2026-08-05-issue-34-searcher3-encode-buffer-overflow.md) | Critical | Searcher3 `computeEdgePriors` heap overflow for `entityDim` != 128 | closed | [combat-search](../architecture/combat-search.md) |
-| [47](2026-08-05-issue-47-cardselect-enumeration-gaps.md) | Critical | CARD_SELECT legal-action enumeration gaps in S2/S3/canonical | closed | [combat-search](../architecture/combat-search.md) |
-| [11](2026-08-02-issue-11-selfplay-snapshot-nonrunnable.md) | High | Checked-in self-play snapshot cannot run | closed | [selfplay-loop](../operations/selfplay-loop.md) |
-| [12](2026-08-02-issue-12-clean-clone-configure-fails.md) | High | Clean clone cannot configure (json/pybind11 absent) | closed | [build-and-debugging](../operations/build-and-debugging.md) |
-| [13](2026-08-02-issue-13-baseline-cache-provenance.md) | High | Baseline cache key omits fixed native trees | closed | [selfplay-loop](../operations/selfplay-loop.md), [determinism-and-rng](../behavior/determinism-and-rng.md) |
-| [14](2026-08-02-issue-14-value-margin-misapplied.md) | High | `VALUE_MARGIN=-0.5` applies to every value candidate | closed | [selfplay-loop](../operations/selfplay-loop.md), [invariants](../behavior/invariants.md) |
-| [15](2026-08-02-issue-15-gate-multiplicity.md) | High | Repeated gate looks are not multiplicity-adjusted | closed | [selfplay-loop](../operations/selfplay-loop.md), [benchmark-protocol](../evaluation/benchmark-protocol.md) |
-| [16](2026-08-02-issue-16-pvnet-sweep-provenance.md) | High | PVNet sweep provenance is unverified | open | [current-baselines](../evaluation/current-baselines.md) |
-| [17](2026-08-02-issue-17-guaranteed-death-pruning-unproven.md) | High | Aggressive guaranteed-death pruning is unproven | closed | [combat-search](../architecture/combat-search.md) |
-| [35](2026-08-05-issue-35-state-bin-byte-size-reuse.md) | High | `_state.bin` reuse keyed on byte size only | closed | [ooc-strategic-v4](../architecture/ooc-strategic-v4.md), [training-and-inference](../architecture/training-and-inference.md) |
-| [36](2026-08-05-issue-36-tok-glob-stats-columns.md) | High | Token-state glob 44–49 stats from wrong CSV columns | closed | [ooc-strategic-v4](../architecture/ooc-strategic-v4.md) |
-| [37](2026-08-05-issue-37-pvnet-token-layout-mismatch.md) | High | PVNet dead-monster token layout differs train vs inference | closed | [combat-search](../architecture/combat-search.md), [training-and-inference](../architecture/training-and-inference.md) |
-| [38](2026-08-05-issue-38-tok-exporter-config-flags.md) | High | `export_strategic_tok` ignores non-default config flags | closed | [ooc-strategic-v4](../architecture/ooc-strategic-v4.md) |
-| [39](2026-08-05-issue-39-dist-val-split-unused.md) | High | `train_combat_dist` validation split never used | closed | [training-and-inference](../architecture/training-and-inference.md) |
-| [40](2026-08-05-issue-40-checker-map-encoder.md) | High | `check_vwin_calibration` has no map-encoder support | closed | [ooc-map-route-contracts](../architecture/ooc-map-route-contracts.md) |
-| [41](2026-08-05-issue-41-s3live-ablation-noop.md) | High | `g_s3Live=0` ablation arm measured nothing | closed | [combat-search](../architecture/combat-search.md) |
-| [42](2026-08-05-issue-42-crn-rewarm-tree-reuse.md) | High | CRN warm start destructively re-warms the tree-reuse path | closed | [combat-search](../architecture/combat-search.md) |
-| [48](2026-08-05-issue-48-multiselect-subset-regression.md) | High | Multi-select full-subset enumeration "regresses" win rate at fixed budgets — actually a **control S3 battle-skip exploit** (§113); no multi-select regression; fixed enumerator + `exitBattle` UNDECIDED guard deployed | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-05-cardselect-parity-fix.md` |
-| [49](2026-08-05-issue-49-term-win-mt-crash.md) | Medium | `STS_TERM_WIN=1` terminal-leaf bonus segfaults ~2/6 at 12 threads (0 output lines; 1-thread and ASAN clean; repro on Phase-1 too — pre-existing). Opt-in only; TERM_WIN stays off; needs a debugger session | open | [combat-search](../architecture/combat-search.md), decision-log `2026-08-05-phase3-terminal-value-stage2.md` |
-| [50](2026-08-09-issue-actionqueue-overflow.md) | High | ActionQueue capacity-50 overflow crashes long-running datagen/benchmarks under fair-S3+vnet | closed | [combat-search](../architecture/combat-search.md) |
-| [51](2026-08-09-issue-cardqueue-silent-overflow.md) | High | CardQueue capacity-10 overflow silently corrupts under NDEBUG (assert not guarded by `sts_asserts`) | closed | [combat-search](../architecture/combat-search.md) |
-| [85](2026-08-10-issue-85-thorns-retaliation-flips-win.md) | High | Lethal Thorns retaliation after the killing blow flips win to loss (renumbered from legacy duplicate #50) | closed | [invariants](../behavior/invariants.md), decision-log `2026-08-10-thorns-retaliation-and-awakened-one-outcome-fix.md` |
-| [86](2026-08-10-issue-86-awakened-one-premature-victory.md) | High | Awakened One stage 1 death with both Cultists grants premature victory (stage 2 skipped) (renumbered from legacy duplicate #51) | closed | [invariants](../behavior/invariants.md), decision-log `2026-08-10-thorns-retaliation-and-awakened-one-outcome-fix.md` |
-| [53](2026-08-10-issue-53-fairy-bark-revive-wrong-hp.md) | High | Sacred Bark + Fairy in a Bottle revives at 1 HP instead of 60% max HP (ternary precedence) | closed | decision-log `2026-08-10-fix-53-63-64.md` |
-| [63](2026-08-10-issue-63-toke-peace-pipe-noop.md) | Medium | TOKE (Peace Pipe) removes nothing: screen closed before any pick | closed | decision-log `2026-08-10-fix-53-63-64.md` |
-| [64](2026-08-10-issue-64-cf-branch-rng-pollution.md) | Medium | Event-fight `regainControlAction` lambdas consume the original context's RNG when a CF branch inherits them | closed | decision-log `2026-08-10-fix-53-63-64.md` |
-| [55](2026-08-10-issue-55-s3-leaf-cache-stale-obs.md) | High | Searcher3 depth-cap leaf cache serves wrong-world values | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-10-issue-55-58-71-fixes.md` |
-| [58](2026-08-10-issue-58-s3-belief-collapse.md) | Medium | Searcher3 belief collapse admitted "broken" and default ON | closed | [combat-search](../architecture/combat-search.md), [determinism-and-rng](../behavior/determinism-and-rng.md), decision-log `2026-08-10-issue-55-58-71-fixes.md` |
-| [71](2026-08-10-issue-71-s3-puct-pvnet-value-only.md) | Low | Searcher3 PUCT gate missing `!g_pvnetValueOnly` | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-10-issue-55-58-71-fixes.md` |
-| [68](2026-08-10-issue-68-multiselect-stale-validation.md) | Low | Multi-select EXHAUST_MANY/GAMBLE masks validate with a stale task outside CARD_SELECT | closed | decision-log `2026-08-10-issue-68-fix.md` |
-| [54](2026-08-10-issue-54-s2-convroot-hang.md) | High | Searcher2 `searchToTotalRootStable` infinite loop on zero-growth config | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-10-issue-54-70-s2-fixes.md` |
-| [70](2026-08-10-issue-70-s2-stale-outcome-rexpand.md) | Low | Searcher2 stale `outcome` on fair-mode re-expansion breaks `outcome != 0 → edges.empty()` | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-10-issue-54-70-s2-fixes.md` |
-| [76](2026-08-10-issue-76-pvnet-silent-cpu.md) | Low | `train_combat_pvnet.py` silently falls back to CPU with no `device:` line | closed | [training-and-inference](../architecture/training-and-inference.md), decision-log `2026-08-10-issue-76-81-fixes.md` |
-| [81](2026-08-10-issue-81-vserver-unlocked-predict.md) | Low | v_server `decide_nn` calls `WIN_BOOSTER.predict` outside the global `LOCK` | closed | [out-of-combat](../architecture/out-of-combat.md), decision-log `2026-08-10-issue-76-81-fixes.md` |
-| [82](2026-08-10-issue-82-loop-gate-server-dependency.md) | Low | Value/policy gates start v_server even though they are native-OOC (`STS_NATIVE_OOC=1`) | closed | [selfplay-loop](../operations/selfplay-loop.md), decision-log `2026-08-10-issue-82-fix.md` |
-| [65](2026-08-10-issue-65-shopv-event-removal.md) | Medium | Shop-V intercepts event/Neow/relic removals (REMOVE select not shop-scoped) | closed | [out-of-combat](../architecture/out-of-combat.md), decision-log `2026-08-10-issue-65-73-74-75-83-fixes.md` |
-| [73](2026-08-10-issue-73-winnettest-duplicate.md) | Low | Second `winnettest` mode branch unreachable (dead full-run parity check) | closed | decision-log `2026-08-10-issue-65-73-74-75-83-fixes.md` |
-| [74](2026-08-10-issue-74-datagen-fair-override.md) | Low | `datagen` silently overrides `STS_FAIR` with its positional arg | closed | decision-log `2026-08-10-issue-65-73-74-75-83-fixes.md` |
-| [75](2026-08-10-issue-75-sts-win-net-silent-failure.md) | Low | `STS_WIN_NET` load failure silent (return value ignored) | closed | decision-log `2026-08-10-issue-65-73-74-75-83-fixes.md` |
-| [83](2026-08-10-issue-83-datagen-pre-map-share.md) | Low | Datagen `pre` snapshot shares map pointer with live run | closed | decision-log `2026-08-10-issue-65-73-74-75-83-fixes.md` |
-| [67](2026-08-10-issue-67-potion-slots-invalid.md) | Low | Default potion slots INVALID instead of EMPTY | closed | decision-log `2026-08-10-issue-67-72-84-fixes.md` |
-| [72](2026-08-10-issue-72-reuse-always-q-dead.md) | Low | `STS_REUSE_ALWAYS_Q` dead code (counter never incremented) | closed | [combat-search](../architecture/combat-search.md), decision-log `2026-08-10-issue-67-72-84-fixes.md` |
-| [84](2026-08-10-issue-84-anycardbottled-inverted.md) | Low | `Deck::anyCardBottled` logic inverted | closed | decision-log `2026-08-10-issue-67-72-84-fixes.md` |
-| [18](2026-08-02-issue-18-bestbench-banner-stale.md) | Medium | `bestBench` banner/comment describe an older stack | closed | [out-of-combat](../architecture/out-of-combat.md), [benchmark-protocol](../evaluation/benchmark-protocol.md) |
-| [19](2026-08-02-issue-19-parity-test-invalid.md) | Medium | `parity_test.py` cannot run as written | closed | [build-and-debugging](../operations/build-and-debugging.md), [training-and-inference](../architecture/training-and-inference.md) |
-| [20](2026-08-02-issue-20-runtrace-divergence.md) | Medium | `runtrace` is not a mirror of `runFullRunOOC` | closed | [out-of-combat](../architecture/out-of-combat.md), [build-and-debugging](../operations/build-and-debugging.md) |
-| [21](2026-08-02-issue-21-v-server-stale-comments.md) | Medium | `v_server.py` comments describe an old layout | closed | [out-of-combat](../architecture/out-of-combat.md), [training-and-inference](../architecture/training-and-inference.md) |
-| [22](2026-08-02-issue-22-no-automated-invariant-tests.md) | Medium | No automated invariant/test suite exists | closed | [invariants](../behavior/invariants.md), [overview](../architecture/overview.md) |
-| [23](2026-08-02-issue-23-fairgen-name-misleading.md) | Medium | `fairgen` does not enable the fair path itself | closed | [training-and-inference](../architecture/training-and-inference.md) |
-| [24](2026-08-02-issue-24-isbattleover-trap.md) | Medium | `isBattleOver` is never set true | closed | [invariants](../behavior/invariants.md) |
-| [25](2026-08-02-issue-25-blas-hardcoded-path.md) | Medium | Native inference probes a hard-coded OpenBLAS path | closed | [combat-search](../architecture/combat-search.md), [build-and-debugging](../operations/build-and-debugging.md) |
-| [43](2026-08-05-issue-43-pvnet-s3-doc-staleness.md) | Medium | `STS_PVNET`/`STS_S3_*` documentation stale or absent | closed | [combat-search](../architecture/combat-search.md), [AGENTS.md](../../../AGENTS.md) |
-| [44](2026-08-05-issue-44-tok-pipeline-hygiene.md) | Medium | Token-pipeline hygiene: dead gather, GELU mismatch, NaN-loss zeroing | closed | [ooc-strategic-v4](../architecture/ooc-strategic-v4.md) |
-| [45](2026-08-05-issue-45-eval-train-hygiene-batch.md) | Low | Eval/train hygiene batch: stale defaults, import safety, misc | open | [training-and-inference](../architecture/training-and-inference.md) |
-| [46](2026-08-05-issue-46-bestbench-append-dedup.md) | Medium | `bestbench` append/dedup consumer safety | closed | [benchmark-protocol](../evaluation/benchmark-protocol.md) |
-| [26](2026-08-02-issue-26-one-combat-centralization.md) | Low | `one_combat.cpp` centralizes policy and experiments | open | [overview](../architecture/overview.md), [out-of-combat](../architecture/out-of-combat.md) |
-| [27](2026-08-02-issue-27-python-deps-unpinned.md) | Low | No dependency lock for Python packages | closed | [training-and-inference](../architecture/training-and-inference.md), [build-and-debugging](../operations/build-and-debugging.md) |
-| [28](2026-08-02-issue-28-expert-hand-authored-features.md) | Low | Policy input includes hand-authored Expert features | closed | [combat-search](../architecture/combat-search.md) |
-| [29](2026-08-02-issue-29-python-combat-bindings.md) | Low | Python cannot issue card-by-card combat actions | open | [out-of-combat](../architecture/out-of-combat.md), [overview](../architecture/overview.md) |
-| [30](2026-08-02-issue-30-selfplay-bootstrap-policy.md) | Low | Self-play bootstrap policy for stale `state.env` is undefined | closed | [selfplay-loop](../operations/selfplay-loop.md) |
+| [31](2026-08-05-issue-31-probe-cpsi-normalization.md) | Critical | `probe_cpsi.py` feeds C_psi raw scalars + sigmoided quantiles | closed (2026-08-05) | rerun-ledger row |
+| [32](2026-08-05-issue-32-pvnet-untrained-heads.md) | Critical | PVNet `turns`/`potion` heads untrained but exported | closed (2026-08-05) | rerun-ledger row |
+| [33](2026-08-05-issue-33-vwin-calibration-split-leak.md) | Critical | `fit_vwin_calibration.py` isotonic fit leaks the validation split | closed (2026-08-05) | rerun-ledger row |
+| [34](2026-08-05-issue-34-searcher3-encode-buffer-overflow.md) | Critical | Searcher3 `computeEdgePriors` heap overflow for `entityDim` != 128 | closed (2026-08-05) | rerun-ledger row |
+| [35](2026-08-05-issue-35-state-bin-byte-size-reuse.md) | High | `_state.bin` reuse keyed on byte size only | closed (2026-08-05) | rerun-ledger row |
+| [36](2026-08-05-issue-36-tok-glob-stats-columns.md) | High | Token-state glob 44–49 stats from wrong CSV columns | closed (2026-08-05) | rerun-ledger row |
+| [37](2026-08-05-issue-37-pvnet-token-layout-mismatch.md) | High | PVNet dead-monster token layout differs train vs inference | closed (2026-08-05) | rerun-ledger row |
+| [41](2026-08-05-issue-41-s3live-ablation-noop.md) | High | `g_s3Live=0` ablation arm measured nothing | closed (2026-08-05) | rerun-ledger row |
+| [46](2026-08-05-issue-46-bestbench-append-dedup.md) | Medium | `bestbench` append/dedup consumer safety | closed (2026-08-07) | rerun-ledger row |
+| [50](2026-08-09-issue-actionqueue-overflow.md) | High | ActionQueue capacity-50 overflow crashes long datagen/benchmarks | closed (2026-08-09, capacity 50→128) | linked from `docs/experiments/ledger-06.md` |
+| [87](2026-08-11-issue-87-gamble-empty-hand-silent-loss.md) | High | Gambler's Brew at an empty hand ends the run as an invisible loss | closed: legality guard and empty-hand multi-select fix (Phases 10–11); loss accounting fixed 2026-11-02 (CTest `run_driver_loss_accounting`) | validation case in [simulator-health-monitor](../behavior/simulator-health-monitor.md) |
+
+## Resolved index
+
+Status as recorded in each deleted file, except #59 and #60, which were still
+marked open and were found fixed in code on 2026-11-30. "Fix" names the
+fixing commit or PR when the file recorded one; otherwise the fixing change
+was recorded only by date.
+
+| ID | Tier | Title | Status | Fix | Resolution |
+| --- | --- | --- | --- | --- | --- |
+| 01 | Critical | Self-play meta arm bypasses its candidate models | closed (2026-08-02) | — | `selfplay/loop.sh` `META_POLICY_ENV` adds `STS_NATIVE_OOC=0` for meta datagen and gates so candidate models own meta decisions |
+| 02 | Critical | No fresh benchmark on the current checkout | closed | — | Default fair stack measured: 27/128 (21.1%), EXPERIMENTS §68 |
+| 03 | Critical | Searcher3 composite seeding uses unassigned values | closed | — | Explicit `agentSeed`/`decisionIndex` constructor parameters; `reseed()` on tree reuse; test `seed_contract` |
+| 04 | Critical | Searcher3 belief conditioning is a no-op | closed | — | `Belief::update` zero-weights contradicting particles; weighted sampling; test `belief` |
+| 05 | Critical | `HiddenBattleState::drawPileOrder` is never applied | closed | — | `applyParticle` installs the particle draw order; test `drawpile` |
+| 06 | Critical | PVNet-only multi-edge priors are zero | closed | — | `computeEdgePriors` runs with a PVNet policy head; value-only residual became #71 |
+| 07 | Critical | `CombatObservation` equality and hash disagree | closed | — | `operator==` and `visibleHash` share one canonical field set; test `obs_identity` |
+| 08 | Critical | `OocCheckpointNet::load` reports success on truncated payloads | closed | — | Every payload read checked; truncated files fail to load |
+| 09 | Critical | `paired_analysis.py` reads the wrong HP/time columns | closed | — | Parses by header and asserts the `bestbench` schema |
+| 10 | Critical | Fair multi-thread replay is not bit-identical; no test | closed | verified at `63d8b89` | Fair S2/S3 and known-RNG runs replay bit-identically across processes |
+| 11 | High | Checked-in self-play snapshot cannot run | closed | — | `selfplay/loop.sh` defaults `BIN` to `build/one_combat`, preflights it |
+| 12 | High | Clean clone cannot configure (json/pybind11 absent) | closed | gitlinks `2222d386`, `63d627c5` | Submodules restored; pybind11 module guarded on `find_package(Python)` |
+| 13 | High | Baseline cache key omits fixed native trees | closed | — | `baseline_cache_key` hashes binary, models, trees, server and policy envs |
+| 14 | High | `VALUE_MARGIN=-0.5` applies to every value candidate | closed | — | Negative margin honored only with `VALUE_MARGIN_LATENCY=1` |
+| 15 | High | Repeated gate looks are not multiplicity-adjusted | closed | — | Promotion only on the final hard-cap gate look |
+| 17 | High | Aggressive guaranteed-death pruning is unproven | closed | — | `isGuaranteedDead` removed; `canPruneAsDead` only when the player cannot act; test `prune` |
+| 18 | Medium | `bestBench` banner/comment describe an older stack | closed | — | Banner emitted from parsed flags and load messages |
+| 19 | Medium | `parity_test.py` cannot run as written | closed | — | `parity_test` CMake target; script fails loudly without binary/checkpoint |
+| 20 | Medium | `runtrace` is not a mirror of `runFullRunOOC` | closed | — | Server-less draft logging guarded; diagnostic header states it is not a mirror |
+| 21 | Medium | `v_server.py` comments describe an old layout | closed | — | Comments document the 1,017-value `RAW` layout |
+| 22 | Medium | No automated invariant/test suite exists | closed | — | `enable_testing()` and CTest entries added |
+| 23 | Medium | `fairgen` does not enable the fair path itself | closed | — | `fairgen` forces fair play and Searcher3 |
+| 24 | Medium | `isBattleOver` is never set true | closed | — | Now derived as `outcome != UNDECIDED`; test `small-test isbattleover` |
+| 25 | Medium | Native inference probes a hard-coded OpenBLAS path | closed | — | `init_blas()` prints the active backend at load |
+| 27 | Low | No dependency lock for Python packages | closed | — | `pyproject.toml` + `uv.lock`; CI checks the lock |
+| 28 | Low | Policy input includes hand-authored Expert features | closed | — | Documented; no code change needed |
+| 30 | Low | Self-play bootstrap policy for stale `state.env` is undefined | closed | — | Fresh/resume/repair bootstrap state machine in `selfplay/loop.sh` |
+| 38 | High | `export_strategic_tok` ignores non-default config flags | closed (2026-08-05) | — | Trainer saves flags; exporter refuses non-default configs |
+| 39 | High | `train_combat_dist` validation split never used | closed (2026-08-05) | — | Per-epoch validation loss and best-model selection on it |
+| 40 | High | `check_vwin_calibration` has no map-encoder support | closed (2026-08-05) | — | Explicit refusal for map checkpoints |
+| 42 | High | CRN warm start destructively re-warms the tree-reuse path | closed (2026-08-05) | — | `rootCarried`/`crnWarmStarted` gate the warm start |
+| 43 | Medium | `STS_PVNET`/`STS_S3_*` documentation stale or absent | closed (2026-08-05) | — | Docs corrected |
+| 44 | Medium | Token-pipeline hygiene: dead gather, GELU mismatch, NaN-loss zeroing | closed | — | Tanh GELU throughout; non-finite loss raises |
+| 47 | Critical | CARD_SELECT legal-action enumeration gaps in S2/S3/canonical | closed (2026-08-05) | cardselect parity fix | Canonical enumerator covers the full validity contract; S2/S3 delegate to it |
+| 48 | High | Multi-select full-subset "regression" | closed (2026-08-05) | — | Was a control-S3 battle-skip exploit (§113), not a regression; enumerator fixed and `exitBattle` UNDECIDED guard added |
+| 49 | Medium | `STS_TERM_WIN=1` multi-thread crash | resolved (2026-08-06) | — | Fixed for the opt-in arm; TERM_WIN stays off (§116) |
+| 51 | High | CardQueue capacity-10 overflow silently corrupts under NDEBUG | closed (2026-08-09) | — | Capacity asserts guarded by `sts_asserts`, matching ActionQueue |
+| 52 | High | `std::bad_function_call` crash via empty `PoisonLoseHpAction` | fixed (2026-08-10) | — | Empty action stubs in `src/combat/Actions.cpp` now return valid actions |
+| 53 | High | Sacred Bark + Fairy in a Bottle revives at 1 HP | closed (2026-08-10) | — | Ternary precedence fixed in `GameContext::playerOnDie`; regression in `apps/test.cpp` |
+| 54 | High | Searcher2 `searchToTotalRootStable` infinite loop on zero-growth config | closed (2026-08-10) | — | Zero-growth guard forces the full budget; regression `scum_convroot_stale_outcome` |
+| 55 | High | Searcher3 depth-cap leaf cache serves wrong-world values | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 56 | Medium | Liquid Memories zero-cost broken (stale `cardSelectTask`) | closed (2026-08-10) | — | `chooseDiscardToHandCard` uses its `forZeroCost` parameter; test `issue_fixes` |
+| 57 | Medium | Time Eater exhaust flag applied to wrong card | fixed (2026-08-10) | — | Replayed card's own exhaust flag used; test `time_eater_exhaust` |
+| 58 | Medium | Searcher3 belief collapse admitted "broken" and default ON | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 59 | Medium | `Deck::removeSelected` removes in pick order, not index order | **closed (verified in code 2026-11-30)**; file still said open | not identified | `src/game/Deck.cpp:299-309` sorts `removeIdx` and removes in descending index order. **Inference:** fixed; not re-run against the original repro |
+| 60 | Medium | `Deck::removeAllMatching` starts one past the end | **closed (verified in code 2026-11-30)**; file still said open | not identified | `src/game/Deck.cpp:328-334` starts at `cards.size() - 1`; pinned by `tests/vampires_strike_tag_test.cpp:79-84` (CTest `vampires_strike_tag`) |
+| 61 | Medium | `Deck::obtainRaw` double-counts stats on save load | closed | #624 | `obtainRaw` counts each card once |
+| 63 | Medium | TOKE (Peace Pipe) removes nothing | closed (2026-08-10) | — | Eager `regainControl()` removed from the TOKE campfire option |
+| 64 | Medium | Event-fight `regainControlAction` lambdas consume the original context's RNG in a CF branch | closed (2026-08-10) | — | Lambda invoked with the owning context |
+| 65 | Medium | Shop-V intercepts event/Neow/relic removals | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 66 | Low | Omamori counter underflow in `exitBattle` | closed (2026-08-10) | — | Decrement guarded with `> 0`; test `issue_fixes` |
+| 67 | Low | Default potion slots INVALID instead of EMPTY | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 68 | Low | Multi-select EXHAUST_MANY/GAMBLE masks validate with a stale task | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 69 | Low | Smoke Bomb drink was a zero-effect action | closed (2026-08-26) | `e53f994` | Rule corrected; supersedes the 2026-08-10 guard-only closure |
+| 70 | Low | Searcher2 stale `outcome` on fair-mode re-expansion | closed (2026-08-10) | — | `step()` clears the stale outcome; regression `scum_convroot_stale_outcome` |
+| 71 | Low | Searcher3 PUCT gate missing `!g_pvnetValueOnly` | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 72 | Low | `STS_REUSE_ALWAYS_Q` dead code | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 73 | Low | Second `winnettest` mode branch unreachable | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 74 | Low | `datagen` silently overrides `STS_FAIR` | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 75 | Low | `STS_WIN_NET` load failure silent | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 76 | Low | `train_combat_pvnet.py` silently falls back to CPU | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 77 | Medium | Final verification is a no-op in sts-cycle | **obsolete** (file said open) | — | Concerned `.pi/extensions/sts-cycle/`, which is not in the repository at `b78188e` |
+| 78 | Medium | Escalation limit is not a rejection condition | **obsolete** (file said open) | — | Same `.pi/extensions/sts-cycle/` tooling; not in the repository |
+| 79 | Medium | Seed-cap bypasses in verification and safety hooks | **obsolete** (file said open) | — | Concerned `.pi/extensions/` hooks, not in the repository; seed runs now go through `tools/seed_guard.sh` |
+| 80 | Medium | `sts-safety.ts` protection gaps | **obsolete** (file said open) | — | `.pi/extensions/sts-safety.ts` is not in the repository |
+| 81 | Low | v_server `WIN_BOOSTER.predict` unlocked | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 82 | Low | Value/policy gates needlessly depend on server startup | closed (2026-08-10) | — | `selfplay/loop.sh::needs_server`; native-OOC gates no longer start v_server |
+| 83 | Low | Datagen `pre` snapshot shares map with live run | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 84 | Low | `Deck::anyCardBottled` logic inverted | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 85 | High | Lethal Thorns retaliation flips win to loss | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+| 86 | High | Awakened One premature victory (stage 2 skipped) | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
+
+IDs 85 and 86 were renumbered from legacy duplicates of 50 and 51. File names
+for the resolved IDs follow `2026-08-0{2,5}-issue-NN-*.md` or
+`2026-08-10-issue-NN-*.md`; #51 was
+`2026-08-09-issue-cardqueue-silent-overflow.md`.
 
 ## Conventions
 
-- An entry's status changes to `closed` with a note of the fixing commit or
-  test. Do not rewrite the entry's evidence.
-- When a candidate investigation in
-  [`investigations/`](../investigations/README.md) is promoted to a completed
-  diagnosis, link it from the relevant issue entry.
-- New issues found in the knowledge base are appended to the index and get a
-  new entry file dated with the day they were recorded.
+- Do not add new issue files; open a GitHub issue instead.
+- When a kept open issue is fixed, set its status to `closed` with the fixing
+  commit or test. Do not rewrite its evidence. Once nothing links to it, it may
+  be collapsed into the resolved index.
