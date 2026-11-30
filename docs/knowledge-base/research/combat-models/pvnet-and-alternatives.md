@@ -58,7 +58,10 @@ value nets, entity-aware models) were all rejected at gates or closed by evidenc
 - [leaf-evaluation.md](../combat-search/leaf-evaluation.md) — PVNet value leaf at the blend site
 - [searcher3.md](../historical/searcher3.md) — PVNet consumed only by Searcher3 (value leaf) and Searcher2 (policy priors since 2026-08-05)
 
-## Current implementation
+## Former implementation
+
+Removed with Searcher3 and Searcher2 (ADR-0019, ADR-0020): no current code
+reads the flags below.
 
 - `STS_PVNET=<path>` loads jointly for policy priors (S2+S3) and value leaf (S3 only)
 - `STS_PVNET_ALPHA` controls blend weight
