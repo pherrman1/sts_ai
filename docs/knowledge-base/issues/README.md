@@ -99,7 +99,7 @@ was recorded only by date.
 | 49 | Medium | `STS_TERM_WIN=1` multi-thread crash | resolved (2026-08-06) | — | Fixed for the opt-in arm; TERM_WIN stays off (§116) |
 | 51 | High | CardQueue capacity-10 overflow silently corrupts under NDEBUG | closed (2026-08-09) | — | Capacity asserts guarded by `sts_asserts`, matching ActionQueue |
 | 52 | High | `std::bad_function_call` crash via empty `PoisonLoseHpAction` | fixed (2026-08-10) | — | Empty action stubs in `src/combat/Actions.cpp` now return valid actions |
-| 53 | High | Sacred Bark + Fairy in a Bottle revives at 1 HP | closed (2026-08-10) | — | Ternary precedence fixed in `GameContext::playerOnDie`; regression in `apps/test.cpp` |
+| 53 | High | Sacred Bark + Fairy in a Bottle revives at 1 HP | closed (2026-08-10) | — | Ternary precedence fixed in `GameContext::playerOnDie`; regression in `apps/unit_tests/simulator_fidelity_tests.cpp` (`issue_fixes`) |
 | 54 | High | Searcher2 `searchToTotalRootStable` infinite loop on zero-growth config | closed (2026-08-10) | — | Zero-growth guard forces the full budget; regression `scum_convroot_stale_outcome` |
 | 55 | High | Searcher3 depth-cap leaf cache serves wrong-world values | closed (2026-08-10) | — | Recorded as closed; no detail in the file |
 | 56 | Medium | Liquid Memories zero-cost broken (stale `cardSelectTask`) | closed (2026-08-10) | — | `chooseDiscardToHandCard` uses its `forZeroCost` parameter; test `issue_fixes` |

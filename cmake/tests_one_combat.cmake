@@ -113,10 +113,12 @@ add_test(NAME live_ooc_protocol COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/live_o
     ${CMAKE_SOURCE_DIR}/models/v_win_trees.txt)
 set_tests_properties(live_ooc_protocol PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "integration;smoke")
 add_test(NAME live_game_driver COMMAND python3 -m unittest tests.test_live_game_driver)
+add_test(NAME live_game_driver_ooc COMMAND python3 -m unittest tests.test_live_game_driver_ooc)
 add_test(NAME differential_trace COMMAND python3 -m unittest tests.test_differential_trace)
 add_test(NAME native_differential_replay COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/native_differential_replay.py $<TARGET_FILE:one_combat>)
 set_tests_properties(live_game_driver PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "tooling;smoke")
+set_tests_properties(live_game_driver_ooc PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "tooling;smoke")
 set_tests_properties(differential_trace PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "tooling;smoke")
 set_tests_properties(native_differential_replay PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} LABELS "integration;smoke")

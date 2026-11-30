@@ -264,7 +264,8 @@ escape rules out the Heart (ADR-0041), which the reward penalty does not price.
 The live wire carries no keys or map, so the advisor path does not apply it.
 
 Held potions score `potionWeight` = 11 each at a victory leaf. Ledger-06 §510
-measured potion prices at A20 by paired continuation (`potionpriceprobe`: one
+measured potion prices at A20 by paired continuation (`potionpriceprobe`, a
+mode removed 2026-11-30 with `potion_price_probe.cpp`, PR #1232: one
 potion removed vs unchanged, next 3 fights played, then the A20 floor model,
 calibrated by a −12 HP copy). The pooled price is 9.9 HP-eq [7.9, 12.3],
 consistent with 11 (pre-registered). Fairy in a Bottle is also scored by the
@@ -623,7 +624,9 @@ continuations or leaf samples, where every fight of the run searches with the
 (`SilverSearcher::rootPriorBonus`); the tree bonus and the prior-ordered first
 tries at the root stay. The manifest records the model hash, K, the weight,
 the `STS_*` environment and the OOC policy.
-`one_combat silverazfocusgen N SIMS ASC OUT_PREFIX SEED ENCOUNTER REPLICATES
+The two focus modes below, `silverazfocusgen` and `silverfocusevalgen`, were
+removed 2026-11-30 (PR #1232/#1233); the description is kept for reading
+their evidence. `one_combat silverazfocusgen N SIMS ASC OUT_PREFIX SEED ENCOUNTER REPLICATES
 OTHER_SIMS TREE_MIN_VISITS ROOT_BONUS` records one encounter only (data for a
 fight-specific prior): other fights play unrecorded at `OTHER_SIMS` with the
 same prior; the first `ENCOUNTER` fight of the run is recorded as `REPLICATES`
