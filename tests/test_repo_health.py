@@ -58,6 +58,30 @@ class RepoHealthTests(unittest.TestCase):
             self.assertEqual(result["hard_failures"]["broken_current_documentation_references"][0]["target"], "docs/missing.md")
             self.assertIn("new root-level one-off scripts", result["warnings"])
 
+    def test_math_is_not_a_link_but_broken_links_still_fail(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.name", "repo-health-test"], cwd=repo, check=True)
+            subprocess.run(["git", "config", "user.email", "repo-health@example.invalid"], cwd=repo, check=True)
+            (repo / "README.md").write_text("baseline\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-qm", "baseline"], cwd=repo, check=True)
+            baseline = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, text=True, capture_output=True).stdout.strip()
+
+            (repo / "README.md").write_text(
+                "Inline math $a](b)$ and $\\Pr[\\hat a \\ne a_{\\mathrm{ref}}](N)$ are not links.\n"
+                "$$\n[x](display_math_missing.md)\n$$\n"
+                "A real broken link: [gone](docs/does-not-exist.md)\n"
+                "Prices $5 and [also gone](missing-between-dollars.md) $10 are not math.\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "commit", "-qam", "candidate"], cwd=repo, check=True)
+            result = repo_health.report(repo, baseline)
+            self.assertEqual(result["status"], "fail")
+            targets = [item["target"] for item in result["hard_failures"]["broken_current_documentation_references"]]
+            self.assertEqual(targets, ["docs/does-not-exist.md", "missing-between-dollars.md"])
+
 
 if __name__ == "__main__":
     unittest.main()

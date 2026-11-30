@@ -1,5 +1,10 @@
 # Stage 0 throughput bench (Amber-Eye-style self-play loop)
 
+Knowledge-base pages for the whole stack: [Amber stack](../../docs/knowledge-base/architecture/amber-stack.md),
+[self-play run](../../docs/knowledge-base/operations/amber-selfplay-run.md),
+[selfplay.py flags](../../docs/knowledge-base/operations/selfplay-py-flags.md),
+[Amber benchmarks](../../docs/knowledge-base/evaluation/amber-benchmarks.md).
+
 Measures whether a search with a neural-network leaf can reach the positions-per-second rate a from-scratch
 self-play loop needs on one RTX 3060 Ti (8 GB). Decision rule from the 2026-11-16 assessment: at least 300k
 positions/s end to end continues to stage 1 as planned, 100k to 300k continues with a smaller game budget, below
