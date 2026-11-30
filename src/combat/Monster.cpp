@@ -14,11 +14,6 @@
 #include "game/GameContext.h"
 #include "sim/search/CombatKnowledge.h"
 
-bool sts::monsterPowerSaturateFix() {
-    thread_local CachedFixFlag cache;
-    return cachedFixFlag(cache, "STS_MONSTER_POWER_SATURATE_FIX");
-}
-
 using namespace sts;
 
 void Monster::setRandomHp(Random &hpRng, bool higherHp) {
@@ -270,8 +265,8 @@ void Monster::enterGuardianDefensiveMode() {
 void Monster::wakeMetallicize(BattleContext &bc) {
     // Lagavulin.damage queues ChangeStateAction("OPEN"), whose changeState
     // queues ReducePowerAction(Metallicize, 8): the wake subtracts 8, the same
-    // as the natural wake (STS_LAGAVULIN_WAKE_METALLICIZE_FIX).
-    if (lagavulinWakeMetallicizeFix() && getStatus<MS::METALLICIZE>() > 8) {
+    // as the natural wake.
+    if (getStatus<MS::METALLICIZE>() > 8) {
         decrementStatus<MS::METALLICIZE>(8);
     } else { // ReducePowerAction removes the power when the amount runs out
         removeStatus<MS::METALLICIZE>();
@@ -325,9 +320,8 @@ void Monster::addBlock(int amount) {
 }
 
 void Monster::die(BattleContext &bc) {
-    // Mugger.die starts with playDeathSfx, which draws aiRng.random(2)
-    // (STS_MUGGER_DEATH_RNG_FIX=0 restores the legacy engine, which drew nothing).
-    if (id == MonsterId::MUGGER && muggerDeathRngFix()) {
+    // Mugger.die starts with playDeathSfx, which draws aiRng.random(2).
+    if (id == MonsterId::MUGGER) {
         bc.aiRng.random(2);
     }
     --bc.monsters.monstersAlive;
@@ -352,7 +346,7 @@ void Monster::die(BattleContext &bc) {
     }
 
     if ((id == MonsterId::SPIRE_SHIELD || id == MonsterId::SPIRE_SPEAR)
-            && bc.player.hasStatus<PS::SURROUNDED>() && spireSurroundedDeathFix()) {
+            && bc.player.hasStatus<PS::SURROUNDED>()) {
         bc.player.removeStatus<PS::SURROUNDED>();
     }
 
@@ -424,8 +418,8 @@ void Monster::attackedUnblockedHelper(BattleContext &bc, int damage) { // todo, 
 
     } else if (hasStatus<MS::CURL_UP>()) {
         // Java CurlUpPower.onAttacked requires damageAmount < currentHealth:
-        // a lethal hit does not curl (STS_CURL_UP_LETHAL_FIX=0 restores).
-        if (damage < curHp || !curlUpLethalFix()) {
+        // a lethal hit does not curl.
+        if (damage < curHp) {
             bc.addToBot(Actions::MonsterGainBlock(this->idx, getStatus<MS::CURL_UP>()) );
             setHasStatus<MS::CURL_UP>(false);
         }
@@ -439,8 +433,8 @@ void Monster::attackedUnblockedHelper(BattleContext &bc, int damage) { // todo, 
                 idx, static_cast<std::int16_t>(moveHistory[0]), static_cast<std::int16_t>(moveHistory[1]), latentDamageMask ? 0 : miscInfo);
         }
         // Java ReducePowerAction removes Flight at 0 (the Byrd is grounded): no more
-        // halved damage and no start-of-turn reset (STS_BYRD_GROUNDED_FLIGHT_FIX=0 restores).
-        if (flight == 1 && byrdGroundedFlightFix()) {
+        // halved damage and no start-of-turn reset.
+        if (flight == 1) {
             removeStatus<MS::FLIGHT>();
         } else {
             setStatus<MS::FLIGHT>(flight-1);
@@ -505,17 +499,13 @@ void Monster::attacked(BattleContext &bc, int damage) {
 
     // Java AngryPower.onAttacked sees the damage left after decrementBlock.
     const bool angry = hasStatus<MS::ANGRY>();
-    const bool angryAfterBlock = angry && angryUnblockedFix();
-    if (angry && !angryAfterBlock) { // onAttacked
-        buff<MS::STRENGTH>(getStatus<MS::ANGRY>());
-    }
 
     const bool hadBlock = block > 0;
     const int tempDamage = damage;
     damage -= block;
     block = std::max(0, block - tempDamage);
 
-    if (angryAfterBlock && damage > 0) {
+    if (angry && damage > 0) {
         buff<MS::STRENGTH>(getStatus<MS::ANGRY>());
     }
 
@@ -525,11 +515,10 @@ void Monster::attacked(BattleContext &bc, int damage) {
 
     if (damage > 0) { // todo can damage be zero???
         attackedUnblockedHelper(bc, damage);
-    } else if (hasStatus<MS::THORNS>() && thornsBlockedHitFix()) {
+    } else if (hasStatus<MS::THORNS>()) {
         // Java runs every onAttacked hook after decrementBlock whatever the
         // remaining amount, and ThornsPower.onAttacked has no damage guard,
-        // so a fully blocked hit still takes Thorns damage
-        // (STS_THORNS_BLOCKED_HIT_FIX=0 restores the skipped retaliation).
+        // so a fully blocked hit still takes Thorns damage.
         bc.addToTop( Actions::DamagePlayer(getStatus<MS::THORNS>()) );
     }
 }
@@ -599,30 +588,30 @@ void Monster::onHpLost(BattleContext &bc, int amount) {
     const bool atOrBelowHalf = curHp <= maxHp/2;
     switch (id) {
         case MonsterId::ACID_SLIME_L:
-            if (atOrBelowHalf && !(moveHistory[0] == MMID::ACID_SLIME_L_SPLIT && slimeSplitRollOrderFix())) {
+            if (atOrBelowHalf && moveHistory[0] != MMID::ACID_SLIME_L_SPLIT) {
                 cancelPendingMove();
                 moveHistory[0] = MMID::ACID_SLIME_L_SPLIT;
-                if (slimeSplitRngFix()) moveHistory[1] = MMID::ACID_SLIME_L_SPLIT; // setMove, then the queued SetMoveAction
+                moveHistory[1] = MMID::ACID_SLIME_L_SPLIT; // setMove, then the queued SetMoveAction
                 search::emitHiddenMonsterIntentMaterialized(
                     idx, static_cast<std::int16_t>(moveHistory[0]), static_cast<std::int16_t>(moveHistory[1]), latentDamageMask ? 0 : miscInfo);
             }
             break;
 
         case MonsterId::SLIME_BOSS:
-            if (atOrBelowHalf && !(moveHistory[0] == MMID::SLIME_BOSS_SPLIT && slimeSplitRollOrderFix())) {
+            if (atOrBelowHalf && moveHistory[0] != MMID::SLIME_BOSS_SPLIT) {
                 cancelPendingMove();
                 moveHistory[0] = MMID::SLIME_BOSS_SPLIT;
-                if (slimeSplitRngFix()) moveHistory[1] = MMID::SLIME_BOSS_SPLIT; // setMove, then the queued SetMoveAction
+                moveHistory[1] = MMID::SLIME_BOSS_SPLIT; // setMove, then the queued SetMoveAction
                 search::emitHiddenMonsterIntentMaterialized(
                     idx, static_cast<std::int16_t>(moveHistory[0]), static_cast<std::int16_t>(moveHistory[1]), latentDamageMask ? 0 : miscInfo);
             }
             break;
 
         case MonsterId::SPIKE_SLIME_L:
-            if (atOrBelowHalf && !(moveHistory[0] == MMID::SPIKE_SLIME_L_SPLIT && slimeSplitRollOrderFix())) {
+            if (atOrBelowHalf && moveHistory[0] != MMID::SPIKE_SLIME_L_SPLIT) {
                 cancelPendingMove();
                 moveHistory[0] = MMID::SPIKE_SLIME_L_SPLIT;
-                if (slimeSplitRngFix()) moveHistory[1] = MMID::SPIKE_SLIME_L_SPLIT; // setMove, then the queued SetMoveAction
+                moveHistory[1] = MMID::SPIKE_SLIME_L_SPLIT; // setMove, then the queued SetMoveAction
                 search::emitHiddenMonsterIntentMaterialized(
                     idx, static_cast<std::int16_t>(moveHistory[0]), static_cast<std::int16_t>(moveHistory[1]), latentDamageMask ? 0 : miscInfo);
             }
@@ -667,15 +656,13 @@ void Monster::resetAllStatusEffects() {
     block = 0;
     // Java Darkling.damage clears its powers when it goes half-dead. Clearing
     // only the bits left the amounts behind, and a later debuff on the revived
-    // Darkling added to them (STS_HALF_DEAD_POWER_RESET_FIX=0 restores).
-    if (halfDeadPowerResetFix()) {
-        artifact = blockReturn = choked = corpseExplosion = lockOn = 0;
-        mark = 0;
-        metallicize = platedArmor = poison = regen = shackled = 0;
-        vulnerable = weak = 0;
-        uniquePower0 = 0;
-        uniquePower1 = 0;
-    }
+    // Darkling added to them.
+    artifact = blockReturn = choked = corpseExplosion = lockOn = 0;
+    mark = 0;
+    metallicize = platedArmor = poison = regen = shackled = 0;
+    vulnerable = weak = 0;
+    uniquePower0 = 0;
+    uniquePower1 = 0;
 }
 
 // this is calculated at the player when the damage occurs in game, consider testing whether there are any scenarios when it can't be done before
@@ -969,17 +956,9 @@ void Monster::setMove(MMID moveId) {
 
 namespace sts {
 
-    bool shackledOverflowFix() {
-        const char *value = std::getenv("STS_SHACKLED_OVERFLOW_FIX");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_SHACKLED_OVERFLOW_FIX must be 0 or 1");
-    }
-
     std::int16_t shackledAmount(int amount) {
         // GainStrengthPower's constructor and stackPower clamp to [-999, 999].
-        if (shackledOverflowFix()) return static_cast<std::int16_t>(std::clamp(amount, -999, 999));
-        return static_cast<std::int8_t>(amount);
+        return static_cast<std::int16_t>(std::clamp(amount, -999, 999));
     }
 
     std::ostream& printIfHaveStatus(std::ostream &os, const Monster &m, MonsterStatus s, bool &havePrint) {

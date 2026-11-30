@@ -323,18 +323,11 @@ int testSimulatorRelicFidelity() {
             gc.regainControl();
             return gc.screenState == ScreenState::REWARDS ? gc.info.rewardsContainer.relicCount : -1;
         };
-        // The game reads Black Star only in MonsterRoomElite.dropReward, so the
-        // default (STS_ENGINE_FIDELITY_FIX) adds nothing; =0 keeps the legacy relic.
-        unsetenv("STS_ENGINE_FIDELITY_FIX");
+        // The game reads Black Star only in MonsterRoomElite.dropReward, so it
+        // adds nothing here.
         const int withoutStar = adventurerRelics(false);
         if (withoutStar < 0 || adventurerRelics(true) != withoutStar) {
             return fail("Dead Adventurer fight added a Black Star relic");
-        }
-        setenv("STS_ENGINE_FIDELITY_FIX", "0", 1);
-        const int legacyWithStar = adventurerRelics(true);
-        unsetenv("STS_ENGINE_FIDELITY_FIX");
-        if (legacyWithStar != adventurerRelics(false) + 1) {
-            return fail("legacy: Dead Adventurer fight did not add the Black Star relic");
         }
 
         // The Nob fight continues the same-floor streams; other fights reseed.
@@ -529,7 +522,7 @@ int testSimulatorCorrectnessPr9To19() {
 
     // #12: Choker limits ordinary/autoplay queue entries. Purge-on-use replay
     // copies are limited too (Java getNextAction has no purge exception;
-    // STS_PURGE_COPY_CAN_USE_FIX, problem 55); =0 keeps the legacy exception.
+    // problem 55).
     {
         auto bc = simulatorCorrectnessBattle({RelicId::VELVET_CHOKER}, Card(CardId::HAVOC, true), 20);
         simulatorCorrectnessPlay(bc);
@@ -543,9 +536,7 @@ int testSimulatorCorrectnessPr9To19() {
         item.purgeOnUse = true;
         item.autoplay = true;
         replay.playCardQueueItem(item);
-        const char *purgeFlag = std::getenv("STS_PURGE_COPY_CAN_USE_FIX");
-        const bool purgeLegacy = purgeFlag && std::string(purgeFlag) == "0";
-        if (replay.player.cardsPlayedThisTurn != (purgeLegacy ? 7 : 6)) {
+        if (replay.player.cardsPlayedThisTurn != 6) {
             return fail("#12 Choker purge-on-use replay count");
         }
     }
@@ -553,12 +544,9 @@ int testSimulatorCorrectnessPr9To19() {
     // Live problem 101 (seed 111200627): Havoc autoplayed Immolate (cost 2) and
     // Necronomicon replayed it in the game. Java checks only the card
     // (costForTurn >= 2 && !freeToPlayOnce); a Forethought-free card still does
-    // not trigger. STS_NECRONOMICON_AUTOPLAY_FIX=0 restores the legacy skip of
-    // every free-to-play queue item.
-    for (const bool fix : {true, false}) {
+    // not trigger.
+    {
         for (const bool freeCard : {false, true}) {
-            if (fix) unsetenv("STS_NECRONOMICON_AUTOPLAY_FIX");
-            else setenv("STS_NECRONOMICON_AUTOPLAY_FIX", "0", 1);
             auto bc = simulatorCorrectnessBattle({RelicId::NECRONOMICON}, Card(CardId::FLEX), 10);
             while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
                 bc.executeActions();
@@ -571,10 +559,9 @@ int testSimulatorCorrectnessPr9To19() {
             bc.inputState = InputState::EXECUTING_ACTIONS;
             bc.playCardQueueItem(item);
             bc.executeActions();
-            unsetenv("STS_NECRONOMICON_AUTOPLAY_FIX");
-            const int want = (fix && !freeCard) ? 2 : 1;
+            const int want = freeCard ? 1 : 2;
             if (bc.player.attacksPlayedThisTurn != want) {
-                const std::string msg = std::string(fix ? "Necronomicon" : "STS_NECRONOMICON_AUTOPLAY_FIX=0")
+                const std::string msg = std::string("Necronomicon")
                     + (freeCard ? " on a freeToPlayOnce autoplay" : " on a Havoc autoplay") + ": "
                     + std::to_string(bc.player.attacksPlayedThisTurn) + " attacks played, want "
                     + std::to_string(want);
@@ -585,12 +572,9 @@ int testSimulatorCorrectnessPr9To19() {
 
     // Live problem 108 (seed 111200647): Reaper fully blocked by a Gremlin
     // Warrior. Java AngryPower.onAttacked sees the damage left after block, so
-    // a fully blocked hit gives no Strength. STS_ANGRY_UNBLOCKED_FIX=0 restores
-    // the legacy buff on every attack.
-    for (const bool fix : {true, false}) {
+    // a fully blocked hit gives no Strength.
+    {
         for (const int hit : {4, 10, 15}) {
-            if (fix) unsetenv("STS_ANGRY_UNBLOCKED_FIX");
-            else setenv("STS_ANGRY_UNBLOCKED_FIX", "0", 1);
             auto bc = simulatorCorrectnessBattle({}, Card(CardId::FLEX), 10);
             auto &m = bc.monsters.arr[0];
             m.curHp = m.maxHp = 100;
@@ -598,10 +582,9 @@ int testSimulatorCorrectnessPr9To19() {
             m.buff<MonsterStatus::ANGRY>(2);
             const int before = m.strength;
             m.attacked(bc, hit);
-            unsetenv("STS_ANGRY_UNBLOCKED_FIX");
-            const int want = before + ((fix && hit <= 10) ? 0 : 2);
+            const int want = before + (hit <= 10 ? 0 : 2);
             if (m.strength != want) {
-                const std::string msg = std::string(fix ? "Angry" : "STS_ANGRY_UNBLOCKED_FIX=0") + " on a "
+                const std::string msg = "Angry on a "
                     + std::to_string(hit) + "-damage hit into 10 block: strength " + std::to_string(m.strength)
                     + ", want " + std::to_string(want);
                 return fail(msg.c_str());
@@ -611,10 +594,8 @@ int testSimulatorCorrectnessPr9To19() {
 
     // Live problem 106 (seed 111200646): Hand of Greed into Writhing Mass. Java
     // GreedAction hits with a NORMAL DamageInfo, so Malleable grows and queues
-    // its block. STS_HAND_OF_GREED_ATTACK_FIX=0 restores the non-attack path.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_HAND_OF_GREED_ATTACK_FIX");
-        else setenv("STS_HAND_OF_GREED_ATTACK_FIX", "0", 1);
+    // its block.
+    {
         auto bc = simulatorCorrectnessBattle({}, Card(CardId::FLEX), 10);
         while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
             bc.executeActions();
@@ -626,11 +607,10 @@ int testSimulatorCorrectnessPr9To19() {
         bc.inputState = InputState::EXECUTING_ACTIONS;
         bc.addToBot(Actions::HandOfGreedAction(0, 23, false));
         bc.executeActions();
-        unsetenv("STS_HAND_OF_GREED_ATTACK_FIX");
         const auto &hit = bc.monsters.arr[0];
-        const int wantMalleable = fix ? 4 : 3, wantBlock = fix ? 3 : 0;
+        const int wantMalleable = 4, wantBlock = 3;
         if (hit.curHp != 177 || hit.getStatus<MonsterStatus::MALLEABLE>() != wantMalleable || hit.block != wantBlock) {
-            const std::string msg = std::string(fix ? "Hand of Greed" : "STS_HAND_OF_GREED_ATTACK_FIX=0")
+            const std::string msg = std::string("Hand of Greed")
                 + " into Malleable: hp " + std::to_string(hit.curHp) + " malleable "
                 + std::to_string(hit.getStatus<MonsterStatus::MALLEABLE>()) + " block " + std::to_string(hit.block)
                 + ", want hp 177 malleable " + std::to_string(wantMalleable) + " block " + std::to_string(wantBlock);
@@ -639,43 +619,31 @@ int testSimulatorCorrectnessPr9To19() {
     }
 
     // Live problem 109 (seed 111200653): Java TimeEater.getMove sets usedHaste
-    // when it rolls Haste, not when Haste executes. STS_TIME_EATER_HASTE_ROLL_FIX=0
-    // restores the legacy engine, which marked it only on execution.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_TIME_EATER_HASTE_ROLL_FIX");
-        else setenv("STS_TIME_EATER_HASTE_ROLL_FIX", "0", 1);
+    // when it rolls Haste, not when Haste executes.
+    {
         GameContext gc(CharacterClass::IRONCLAD, 91, 20);
         BattleContext bc; bc.init(gc, MonsterEncounter::TIME_EATER);
         auto &m = bc.monsters.arr[0];
         m.curHp = m.maxHp / 2 - 1;
         m.miscInfo = 0;
         m.rollMove(bc);
-        unsetenv("STS_TIME_EATER_HASTE_ROLL_FIX");
         if (m.moveHistory[0] != MonsterMoveId::TIME_EATER_HASTE) {
             return fail("Time Eater under half HP did not roll Haste");
         }
-        if (m.miscInfo != (fix ? 1 : 0)) {
-            return fail(fix ? "Time Eater did not mark usedHaste when rolling Haste"
-                            : "STS_TIME_EATER_HASTE_ROLL_FIX=0 marked usedHaste at roll time");
+        if (m.miscInfo != 1) {
+            return fail("Time Eater did not mark usedHaste when rolling Haste");
         }
     }
 
     // Live problem 110 (seed 111200656): Java Trip costs 0 (upgraded too).
-    // STS_TRIP_COST_FIX=0 restores the legacy engine cost of 1.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_TRIP_COST_FIX");
-        else setenv("STS_TRIP_COST_FIX", "0", 1);
-        refreshEngineFlags();
+    {
         CardInstance trip(CardId::TRIP, false);
         CardInstance tripPlus(CardId::TRIP, true);
         CardInstance upgraded(CardId::TRIP, false);
         upgraded.upgrade();
-        unsetenv("STS_TRIP_COST_FIX");
-        refreshEngineFlags();
-        const int want = fix ? 0 : 1;
         for (const auto *c : {&trip, &tripPlus, &upgraded}) {
-            if (c->cost != want || c->costForTurn != want) {
-                return fail(fix ? "Trip does not cost 0" : "STS_TRIP_COST_FIX=0 did not restore Trip cost 1");
+            if (c->cost != 0 || c->costForTurn != 0) {
+                return fail("Trip does not cost 0");
             }
         }
     }
@@ -968,11 +936,8 @@ int testIssueFixes() {
     }
     // Problem 46: Java DuVuDoll's counter is the master deck's CURSE-type card
     // count (Ascender's Bane included), set by onEquip and onMasterDeckChange;
-    // atBattleStart grants that much Strength. STS_DU_VU_DOLL_COUNT_FIX=0
-    // keeps the legacy data 0.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_DU_VU_DOLL_COUNT_FIX");
-        else setenv("STS_DU_VU_DOLL_COUNT_FIX", "0", 1);
+    // atBattleStart grants that much Strength.
+    {
         GameContext gc(CharacterClass::IRONCLAD, 464646464u, 20);
         gc.obtainRelic(RelicId::DU_VU_DOLL);
         const int equipped = gc.relics.getRelicValueRef(RelicId::DU_VU_DOLL);
@@ -990,12 +955,11 @@ int testIssueFixes() {
         BattleContext bc;
         bc.init(gc, MonsterEncounter::CULTIST);
         const int strength = bc.player.getStatus<PS::STRENGTH>();
-        unsetenv("STS_DU_VU_DOLL_COUNT_FIX");
         const int expected[] = {1, 2, 2, 2};
         const int actual[] = {equipped, withRegret, afterRemove, strength};
         for (int i = 0; i < 4; ++i) {
-            if (actual[i] != (fix ? expected[i] : 0)) {
-                std::cerr << "fix=" << fix << " step " << i << " got " << actual[i] << '\n';
+            if (actual[i] != expected[i]) {
+                std::cerr << "step " << i << " got " << actual[i] << '\n';
                 return fail("Du-Vu Doll counter does not track the master-deck curse count");
             }
         }
@@ -1004,15 +968,21 @@ int testIssueFixes() {
     // granted. A Smoke Bomb escape rolls gold (treasureRng), an elite relic
     // (relicRng, popped from its pool; Black Star adds a second) and a potion
     // (potionRng, potionChance) but no card reward; the reward-less Colosseum
-    // slaver fight rolls a potion whether won or escaped.
-    // STS_REWARDLESS_COMBAT_RNG_FIX=0 skips them (legacy).
+    // slaver fight rolls a potion whether won or escaped. The rolls are
+    // measured against the state the combat exit hands to the room's
+    // continuation (afterBattle or the Colosseum continuation).
     {
         struct RngState {
             int treasure, potion, relic, card, chance; std::size_t pools; ScreenState screen;
         };
-        auto exitCombat = [](bool fix, Room room, MonsterEncounter encounter, bool smoke, bool blackStar) {
-            if (fix) unsetenv("STS_REWARDLESS_COMBAT_RNG_FIX");
-            else setenv("STS_REWARDLESS_COMBAT_RNG_FIX", "0", 1);
+        auto capture = [](const GameContext &gc) {
+            return RngState{gc.treasureRng.counter, gc.potionRng.counter, gc.relicRng.counter,
+                            gc.cardRng.counter, gc.potionChance,
+                            gc.commonRelicPool.size() + gc.uncommonRelicPool.size() + gc.rareRelicPool.size(),
+                            gc.screenState};
+        };
+        auto exitCombat = [&capture](RngState &before, Room room, MonsterEncounter encounter, bool smoke,
+                                     bool blackStar) {
             GameContext gc(CharacterClass::IRONCLAD, 641641641u, 0);
             gc.curRoom = room;
             if (blackStar) gc.relics.add({RelicId::BLACK_STAR, 0});
@@ -1027,6 +997,11 @@ int testIssueFixes() {
                 gc.screenState = ScreenState::BATTLE;
                 gc.regainControlAction = [](GameContext &g) { g.afterBattle(); };
             }
+            const GameContextAction continuation = gc.regainControlAction;
+            gc.regainControlAction = [&before, &capture, continuation](GameContext &g) {
+                before = capture(g);
+                continuation(g);
+            };
             BattleContext bc;
             bc.init(gc, encounter);
             if (smoke) {
@@ -1037,11 +1012,7 @@ int testIssueFixes() {
                 bc.outcome = Outcome::PLAYER_VICTORY;
             }
             bc.exitBattle(gc);
-            unsetenv("STS_REWARDLESS_COMBAT_RNG_FIX");
-            return RngState{gc.treasureRng.counter, gc.potionRng.counter, gc.relicRng.counter,
-                            gc.cardRng.counter, gc.potionChance,
-                            gc.commonRelicPool.size() + gc.uncommonRelicPool.size() + gc.rareRelicPool.size(),
-                            gc.screenState};
+            return capture(gc);
         };
         struct Case { Room room; MonsterEncounter encounter; bool smoke; bool blackStar; const char *name; };
         for (const Case c : {Case{Room::MONSTER, MonsterEncounter::CULTIST, true, false, "hallway escape"},
@@ -1049,41 +1020,38 @@ int testIssueFixes() {
                              Case{Room::ELITE, MonsterEncounter::GREMLIN_NOB, true, true, "elite escape with Black Star"},
                              Case{Room::EVENT, MonsterEncounter::COLOSSEUM_EVENT_SLAVERS, true, false, "slaver escape"},
                              Case{Room::EVENT, MonsterEncounter::COLOSSEUM_EVENT_SLAVERS, false, false, "slaver win"}}) {
-            const RngState legacy = exitCombat(false, c.room, c.encounter, c.smoke, c.blackStar);
-            const RngState fixed = exitCombat(true, c.room, c.encounter, c.smoke, c.blackStar);
+            RngState before{};
+            const RngState after = exitCombat(before, c.room, c.encounter, c.smoke, c.blackStar);
             const bool elite = c.room == Room::ELITE;
-            if (fixed.treasure - legacy.treasure != (c.room == Room::EVENT ? 0 : 1)
-                    || fixed.potion - legacy.potion < 1
-                    || std::abs(fixed.chance - legacy.chance) != 10
-                    || (fixed.relic > legacy.relic) != elite
-                    || fixed.relic - legacy.relic != (elite ? (c.blackStar ? 2 : 1) : 0)
-                    || legacy.pools - fixed.pools != (elite ? (c.blackStar ? 2u : 1u) : 0u)
-                    || fixed.card != legacy.card
-                    || fixed.screen != legacy.screen) {
+            const ScreenState screen = c.room == Room::EVENT ? ScreenState::EVENT_SCREEN : ScreenState::MAP_SCREEN;
+            if (after.treasure - before.treasure != (c.room == Room::EVENT ? 0 : 1)
+                    || after.potion - before.potion < 1
+                    || std::abs(after.chance - before.chance) != 10
+                    || (after.relic > before.relic) != elite
+                    || after.relic - before.relic != (elite ? (c.blackStar ? 2 : 1) : 0)
+                    || before.pools - after.pools != (elite ? (c.blackStar ? 2u : 1u) : 0u)
+                    || after.card != before.card
+                    || after.screen != screen) {
                 std::cerr << c.name << '\n';
                 return fail("reward-less combat end did not make exactly Java's reward RNG rolls");
             }
         }
     }
     // Acquiring Calling Bell rolls and discards one card reward (cardRng)
-    // before its three relics; STS_CALLING_BELL_CARD_RNG_FIX=0 skips it.
+    // before its three relics, which are the plain screenless draws.
     {
-        auto takeBell = [](bool fix) {
-            if (fix) unsetenv("STS_CALLING_BELL_CARD_RNG_FIX");
-            else setenv("STS_CALLING_BELL_CARD_RNG_FIX", "0", 1);
-            GameContext gc(CharacterClass::IRONCLAD, 641641641u, 20);
-            gc.obtainRelic(RelicId::CALLING_BELL);
-            unsetenv("STS_CALLING_BELL_CARD_RNG_FIX");
-            return gc;
-        };
-        const GameContext legacy = takeBell(false);
-        const GameContext fixed = takeBell(true);
-        const auto &lr = legacy.info.rewardsContainer;
+        const GameContext start(CharacterClass::IRONCLAD, 641641641u, 20);
+        GameContext draws = start;
+        const RelicId expected[] = {draws.returnRandomScreenlessRelic(RelicTier::COMMON),
+                                    draws.returnRandomScreenlessRelic(RelicTier::UNCOMMON),
+                                    draws.returnRandomScreenlessRelic(RelicTier::RARE)};
+        GameContext fixed = start;
+        fixed.obtainRelic(RelicId::CALLING_BELL);
         const auto &fr = fixed.info.rewardsContainer;
-        bool sameRelics = lr.relicCount == 3 && fr.relicCount == 3;
-        for (int i = 0; sameRelics && i < 3; ++i) sameRelics = lr.relics[i] == fr.relics[i];
-        if (fixed.cardRng.counter <= legacy.cardRng.counter || !sameRelics
-                || fixed.relicRng.counter != legacy.relicRng.counter
+        bool sameRelics = fr.relicCount == 3;
+        for (int i = 0; sameRelics && i < 3; ++i) sameRelics = fr.relics[i] == expected[i];
+        if (fixed.cardRng.counter <= start.cardRng.counter || !sameRelics
+                || fixed.relicRng.counter != draws.relicRng.counter
                 || fr.cardRewardCount != 0 || fixed.screenState != ScreenState::REWARDS) {
             return fail("Calling Bell did not roll exactly one discarded card reward before its relics");
         }

@@ -1,7 +1,6 @@
-// STS_DYING_ATTACKER_FIX (default on): once Thorns kills a monster mid
-// multi-hit, its remaining queued hits do nothing (Java DamageAction.update
-// cancels when source.isDying). =0 restores the legacy engine, which landed
-// every hit. Overnight live parity 2026-10-19, seed 111194455, Three Byrds.
+// Once Thorns kills a monster mid multi-hit, its remaining queued hits do
+// nothing (Java DamageAction.update cancels when source.isDying). Overnight
+// live parity 2026-10-19, seed 111194455, Three Byrds.
 #include "combat/Actions.h"
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
@@ -20,7 +19,7 @@ static void require(bool value, const std::string &message) {
 // Fixed seed from this fix thread's block; no gameplay is driven.
 static constexpr std::uint64_t SEED = 111200101;
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::THREE_BYRDS);
@@ -40,11 +39,11 @@ static void check(bool fixed) {
     require(!byrd.isAlive(), "Thorns must kill the Byrd on the first hit");
     require(bc.outcome == Outcome::UNDECIDED, "two Byrds remain");
     const int lost = 60 - bc.player.curHp;
-    require(lost == (fixed ? 1 : 5), "HP lost " + std::to_string(lost));
+    require(lost == 1, "HP lost " + std::to_string(lost));
 }
 
 // A half-dead attacker (a Darkling waiting to regrow) is cancelled too.
-static void checkHalfDead(bool fixed) {
+static void checkHalfDead() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::THREE_DARKLINGS);
@@ -65,20 +64,13 @@ static void checkHalfDead(bool fixed) {
     require(darkling.isHalfDead(), "Thorns must leave the Darkling half-dead");
     require(bc.outcome == Outcome::UNDECIDED, "two Darklings remain");
     const int lost = 60 - bc.player.curHp;
-    require(lost == (fixed ? 1 : 2), "half-dead HP lost " + std::to_string(lost));
+    require(lost == 1, "half-dead HP lost " + std::to_string(lost));
 }
 
 int main() {
     try {
-        unsetenv("STS_DYING_ATTACKER_FIX");
-        check(true);
-        checkHalfDead(true);
-        setenv("STS_DYING_ATTACKER_FIX", "1", 1);
-        check(true);
-        checkHalfDead(true);
-        setenv("STS_DYING_ATTACKER_FIX", "0", 1);
-        check(false);
-        checkHalfDead(false);
+        check();
+        checkHalfDead();
         std::cout << "dying_attacker: OK\n";
         return 0;
     } catch (const std::exception &e) {

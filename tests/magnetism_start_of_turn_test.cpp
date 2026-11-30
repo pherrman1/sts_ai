@@ -1,8 +1,6 @@
-// STS_MAGNETISM_FIX (default on): Magnetism adds a random colorless card to
-// the hand at the start of each turn, as in the game (MagnetismPower rolls
-// returnTrulyRandomColorlessCardInCombat on cardRandomRng and queues
-// MakeTempCardInHandAction ahead of the draw). =0 restores the legacy engine,
-// where Magnetism did nothing.
+// Magnetism adds a random colorless card to the hand at the start of each turn,
+// as in the game (MagnetismPower rolls returnTrulyRandomColorlessCardInCombat
+// on cardRandomRng and queues MakeTempCardInHandAction ahead of the draw).
 #include "combat/BattleContext.h"
 #include "game/Game.h"
 #include "game/GameContext.h"
@@ -69,57 +67,46 @@ static int countId(const BattleContext &bc, CardId id) {
     return n;
 }
 
-static void check(bool fixed) {
+static void check() {
     {
         // Magnetism 1: the colorless card is added before the five-card draw
         // (hand 6, problem 39), and is the cardRandomRng roll.
         BattleContext bc;
         Random rolls = startTurn(bc, 1, 0);
-        require(bc.cards.cardsInHand == (fixed ? 6 : 5), "hand size after the turn draw");
-        if (fixed) {
-            const CardId expected = getTrulyRandomColorlessCardInCombat(rolls);
-            require(bc.cards.hand[0].getId() == expected, "first hand card is the Magnetism roll");
-            require(!bc.cards.hand[0].isUpgraded(), "card not upgraded without Master Reality");
-            require(bc.cardRandomRng.counter == rolls.counter, "one cardRandomRng roll");
-            require(countId(bc, CardId::STRIKE_RED) == 5, "five drawn Strikes");
-        }
+        require(bc.cards.cardsInHand == 6, "hand size after the turn draw");
+        const CardId expected = getTrulyRandomColorlessCardInCombat(rolls);
+        require(bc.cards.hand[0].getId() == expected, "first hand card is the Magnetism roll");
+        require(!bc.cards.hand[0].isUpgraded(), "card not upgraded without Master Reality");
+        require(bc.cardRandomRng.counter == rolls.counter, "one cardRandomRng roll");
+        require(countId(bc, CardId::STRIKE_RED) == 5, "five drawn Strikes");
     }
     {
         // Magnetism 2 rolls two cards; Master Reality upgrades them.
         BattleContext bc;
         Random rolls = startTurn(bc, 2, 0, true);
-        require(bc.cards.cardsInHand == (fixed ? 7 : 5), "hand size with Magnetism 2");
-        if (fixed) {
-            const CardId a = getTrulyRandomColorlessCardInCombat(rolls);
-            const CardId b = getTrulyRandomColorlessCardInCombat(rolls);
-            require(bc.cards.hand[0].getId() == a && bc.cards.hand[1].getId() == b, "Magnetism 2 rolls in order");
-            require(bc.cards.hand[0].isUpgraded() && bc.cards.hand[1].isUpgraded(), "Master Reality upgrades");
-        }
+        require(bc.cards.cardsInHand == 7, "hand size with Magnetism 2");
+        const CardId a = getTrulyRandomColorlessCardInCombat(rolls);
+        const CardId b = getTrulyRandomColorlessCardInCombat(rolls);
+        require(bc.cards.hand[0].getId() == a && bc.cards.hand[1].getId() == b, "Magnetism 2 rolls in order");
+        require(bc.cards.hand[0].isUpgraded() && bc.cards.hand[1].isUpgraded(), "Master Reality upgrades");
     }
     {
         // Full hand: the card goes to the discard pile and the RNG still rolls.
         BattleContext bc;
         Random rolls = startTurn(bc, 1, 10);
         require(bc.cards.cardsInHand == 10, "hand stays at ten");
-        if (fixed) {
-            const CardId expected = getTrulyRandomColorlessCardInCombat(rolls);
-            require(bc.cardRandomRng.counter == rolls.counter, "roll with a full hand");
-            // The starter deck holds no colorless card, so this is the roll.
-            int discarded = 0;
-            for (const auto &c : bc.cards.discardPile) discarded += c.getId() == expected;
-            require(discarded == 1, "rolled card discarded");
-        }
+        const CardId expected = getTrulyRandomColorlessCardInCombat(rolls);
+        require(bc.cardRandomRng.counter == rolls.counter, "roll with a full hand");
+        // The starter deck holds no colorless card, so this is the roll.
+        int discarded = 0;
+        for (const auto &c : bc.cards.discardPile) discarded += c.getId() == expected;
+        require(discarded == 1, "rolled card discarded");
     }
 }
 
 int main() {
     try {
-        unsetenv("STS_MAGNETISM_FIX");
-        check(true);
-        setenv("STS_MAGNETISM_FIX", "1", 1);
-        check(true);
-        setenv("STS_MAGNETISM_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "magnetism_start_of_turn: OK\n";
         return 0;
     } catch (const std::exception &e) {

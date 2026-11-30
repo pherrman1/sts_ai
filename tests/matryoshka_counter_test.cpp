@@ -1,7 +1,6 @@
-// STS_MATRYOSHKA_COUNTER_FIX (default on): obtaining Matryoshka sets its
-// counter to 2, so the next two non-boss chests add a second relic drawn from
-// the Matryoshka tier roll; =0 restores the legacy counter 0, which never
-// added a relic. Direct public fixtures: no game seed, map or fight.
+// Obtaining Matryoshka sets its counter to 2, so the next two non-boss chests
+// add a second relic drawn from the Matryoshka tier roll. Direct public
+// fixtures: no game seed, map or fight.
 #include "game/GameContext.h"
 #include "game/Game.h"
 
@@ -15,11 +14,6 @@ using namespace sts;
 
 static void require(bool value, const std::string &message) {
     if (!value) throw std::runtime_error(message);
-}
-
-static void setFlag(const char *value) {
-    if (value) setenv("STS_MATRYOSHKA_COUNTER_FIX", value, 1);
-    else unsetenv("STS_MATRYOSHKA_COUNTER_FIX");
 }
 
 static GameContext fixture() {
@@ -47,14 +41,14 @@ static int poolSize(const GameContext &gc) {
     return int(gc.commonRelicPool.size() + gc.uncommonRelicPool.size() + gc.rareRelicPool.size());
 }
 
-static void check(bool fixed) {
+static void check() {
     auto gc = fixture();
     require(!gc.obtainRelic(RelicId::MATRYOSHKA), "Matryoshka opened a screen");
-    require(gc.relics.getRelicValue(RelicId::MATRYOSHKA) == (fixed ? 2 : 0), "initial counter");
+    require(gc.relics.getRelicValue(RelicId::MATRYOSHKA) == 2, "initial counter");
     require(gc.gold == 123 && gc.curHp == 40 && gc.maxHp == 80, "Matryoshka changed resources");
 
     for (int chest = 1; chest <= 3; ++chest) {
-        const bool extra = fixed && chest <= 2;
+        const bool extra = chest <= 2;
         const int before = poolSize(gc);
         Random expectedRng = gc.relicRng;
         RelicId expectedExtra = RelicId::INVALID;
@@ -72,7 +66,7 @@ static void check(bool fixed) {
         require(rewards.relics[extra ? 1 : 0] != RelicId::INVALID, "chest relic missing");
         require(gc.relicRng == expectedRng, "chest " + std::to_string(chest) + " relicRng consumption");
         require(before - poolSize(gc) == (extra ? 2 : 1), "pool consumption differs from relics granted");
-        require(gc.relics.getRelicValue(RelicId::MATRYOSHKA) == (fixed ? std::max(0, 2 - chest) : 0),
+        require(gc.relics.getRelicValue(RelicId::MATRYOSHKA) == std::max(0, 2 - chest),
                 "counter after chest " + std::to_string(chest));
         require(rewards.goldRewardCount == 0, "no-gold chest added gold");
     }
@@ -80,18 +74,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        setFlag(nullptr);
-        check(true);
-        setFlag("1");
-        check(true);
-        setFlag("0");
-        check(false);
-        setFlag("2");
-        bool rejected = false;
-        try { auto gc = fixture(); gc.obtainRelic(RelicId::MATRYOSHKA); }
-        catch (const std::runtime_error &) { rejected = true; }
-        require(rejected, "malformed flag accepted");
-        setFlag(nullptr);
+        check();
         std::cout << "matryoshka_counter: OK\n";
         return 0;
     } catch (const std::exception &e) {

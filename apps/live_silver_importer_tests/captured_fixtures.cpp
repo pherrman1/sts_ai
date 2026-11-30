@@ -226,15 +226,13 @@ void runCapturedFixtureChecks(int argc, char **argv) {
         if(unmarked.ok || unmarked.reason!="silver_back_attack_facing")
             throw std::runtime_error("captured Shield and Spear: Surrounded without BackAttack must fail closed: "+unmarked.reason);
         // SpireShield/SpireSpear.die() remove Surrounded while the partner lives.
-        for(const char *flag:{"1","0"}) {
-            setenv("STS_SPIRE_SURROUNDED_DEATH_FIX",flag,1);
+        {
             auto killed=battleContextFromWire(imported.wire);
             killed.monsters.arr[1].curHp=0;
             killed.monsters.arr[1].die(killed);
-            if(killed.player.hasStatus<PlayerStatus::SURROUNDED>()!=(flag[0]=='0'))
-                throw std::runtime_error(std::string("Spire Spear death Surrounded removal, flag ")+flag);
+            if(killed.player.hasStatus<PlayerStatus::SURROUNDED>())
+                throw std::runtime_error("Spire Spear death Surrounded removal");
         }
-        unsetenv("STS_SPIRE_SURROUNDED_DEATH_FIX");
         // Runic Dome Act 4: Shield's opener is random, Spear's is Burn Strike; then Bash/Fortify pair and Skewer.
         const auto spire=[&](int turn,const std::vector<int> &shield,int shieldKnown,const std::vector<int> &spear,int spearKnown) {
             auto obs=observation;

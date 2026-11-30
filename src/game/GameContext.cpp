@@ -370,7 +370,7 @@ bool GameContext::relicCanSpawn(RelicId relic, bool shopRoom) const {
             return floorNum <= 48;
 
         case RelicId::ECTOPLASM:
-            return !engineFidelityFix() || act <= 1;
+            return act <= 1;
 
         case RelicId::PRESERVED_INSECT:
             return floorNum <= 52;
@@ -1184,81 +1184,15 @@ void GameContext::relicsOnCombatEnd() {
     }
 }
 
-// STS_REWARDLESS_COMBAT_RNG_FIX: unset or 1 = a combat that grants no reward
-// (Smoke Bomb escape, Colosseum slaver fight) still makes the reward RNG
-// rolls, as Java's AbstractRoom.update runs addGoldToRewards, dropReward and
-// addPotionToRewards before its rewardAllowed/smoked checks (desktop-1.0.jar
-// cfad868a, issue #641); 0 = the legacy engine skips them. Other values are
-// fatal. Read once per such combat end.
-static bool rewardlessCombatRngFix() {
-    const char *value = std::getenv("STS_REWARDLESS_COMBAT_RNG_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_REWARDLESS_COMBAT_RNG_FIX must be 0 or 1");
-}
-
-// STS_CALLING_BELL_CARD_RNG_FIX: unset or 1 = acquiring Calling Bell rolls
-// and discards one card reward (cardRng and the rarity factor), as the game's
-// CallingBell.update opens the reward screen (CombatRewardScreen.open rolls a
-// card RewardItem) before clearing it for the three relics. Inferred from 348
-// replayed expert runs (evidence expert_replay_fidelity_20261026), not from
-// bytecode. 0 = the legacy engine makes no card roll. Other values are fatal.
-// Read once per Calling Bell acquisition.
-static bool callingBellCardRngFix() {
-    const char *value = std::getenv("STS_CALLING_BELL_CARD_RNG_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_CALLING_BELL_CARD_RNG_FIX must be 0 or 1");
-}
-
-// Default-on out-of-combat correctness fixes (2026-11-02 read-only review of
-// this file): unset, empty or 1 = the game's rule, 0 = the legacy simulator
-// rule, other values are fatal. Each is read per use so tests can switch it.
-// The Java rules below were checked with javap against the pinned
-// desktop-1.0.jar (V2.3.4, 2026-11-03; see java-reference-audit.md).
-static bool defaultOnFix(const char *name) {
-    const char *value = std::getenv(name);
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error(std::string(name) + " must be 0 or 1");
-}
-
-// Matryoshka's counter starts at 2 (Java Matryoshka constructor), so the next
-// two non-boss chests add a relic; legacy left it 0 and never added one.
-static bool matryoshkaCounterFix() { return defaultOnFix("STS_MATRYOSHKA_COUNTER_FIX"); }
-// N'loth's Hungry Face's counter starts at 1 (Java NlothsMask constructor).
-// The next non-boss chest still draws its relic from the pool; afterwards
-// NlothsMask.onChestOpenAfter calls AbstractRoom.removeOneRelicFromRewards,
-// which drops the first relic reward (Matryoshka's, when present) and the
-// sapphire key linked to it. Legacy left the counter at 0.
-static bool nlothsFaceCounterFix() { return defaultOnFix("STS_NLOTHS_FACE_COUNTER_FIX"); }
-// Old Coin grants 300 gold on pickup (Java OldCoin.onEquip gainGold); legacy
-// granted nothing.
-static bool oldCoinGoldFix() { return defaultOnFix("STS_OLD_COIN_GOLD_FIX"); }
 // Vampires keeps the legacy rule: Java Vampires removes cards tagged
 // CardTags.STARTER_STRIKE, which isStarterStrike matches.
-// Golden Idol's 25% applies to non-stolen gold reward items outside a
-// TreasureRoom (Java RewardItem.applyGoldBonus skips TreasureRoom): Tiny House
-// (boss chest room) and the event fights; legacy applied it only to ordinary
-// combat rewards. Chest gold gets no bonus in either mode.
-static bool goldRewardIdolFix() { return defaultOnFix("STS_GOLD_REWARD_IDOL_FIX"); }
-// Out-of-combat Entropic Brew (Java EntropicBrew.use outside COMBAT): with
-// Sozu it draws nothing; otherwise it draws potionSlots unlimited potions
-// (returnRandomPotion(false)) and obtains each into the first empty slot.
-// Legacy also ignored Sozu and put each draw into its own slot index.
-static bool oocEntropicBrewFix() { return defaultOnFix("STS_OOC_ENTROPIC_BREW_FIX"); }
-// Toy Ornithopter heals 5 on an out-of-combat drink too: PotionPopUp calls
-// potion.use, then every relic's onUsePotion, and ToyOrnithopter.onUsePotion
-// outside COMBAT calls player.heal(5) at once (javap 2026-11-15, #1055).
-// Legacy healed only in combat.
-static bool oocToyOrnithopterFix() { return defaultOnFix("STS_OOC_TOY_ORNITHOPTER_FIX"); }
-// Astrolabe upgrades a transformed colorless card too (Java transformCard
-// autoUpgrade); legacy returned it unupgraded.
-static bool astrolabeColorlessUpgradeFix() { return defaultOnFix("STS_ASTROLABE_COLORLESS_UPGRADE_FIX"); }
 
-// Gold reward item amount: Golden Idol adds round(25%) to non-stolen gold.
+// Gold reward item amount: Golden Idol adds round(25%) to non-stolen gold
+// reward items outside a TreasureRoom (Java RewardItem.applyGoldBonus skips
+// TreasureRoom), so Tiny House and the event fights get it too; chest gold
+// gets no bonus.
 static int goldRewardAmount(const GameContext &gc, int goldAmt) {
-    if (goldRewardIdolFix() && gc.hasRelic(RelicId::GOLDEN_IDOL)) {
+    if (gc.hasRelic(RelicId::GOLDEN_IDOL)) {
         goldAmt += std::round(static_cast<float>(goldAmt) * 0.25f);
     }
     return goldAmt;
@@ -1293,9 +1227,7 @@ void GameContext::afterBattle() {
     relicsOnCombatEnd();
 
     if (smokeBombUsed) {
-        if (rewardlessCombatRngFix()) {
-            rollEscapedCombatRewardRng();
-        }
+        rollEscapedCombatRewardRng();
         smokeBombUsed = false;
         regainControlAction = returnToMapAction;
         regainControl();
@@ -1533,11 +1465,9 @@ bool GameContext::obtainRelic(RelicId r) {
 
         case RelicId::CALLING_BELL: {
             deck.obtain(*this, CardId::CURSE_OF_THE_BELL);
-            if (callingBellCardRngFix()) {
-                // CallingBell.update opens the combat reward screen before
-                // clearing it, which rolls a card reward that is never shown.
-                createCardReward(Room::EVENT);
-            }
+            // CallingBell.update opens the combat reward screen before
+            // clearing it, which rolls a card reward that is never shown.
+            createCardReward(Room::EVENT);
             Rewards reward;
             reward.addRelic(returnRandomScreenlessRelic(RelicTier::COMMON));
             reward.addRelic(returnRandomScreenlessRelic(RelicTier::UNCOMMON));
@@ -1577,7 +1507,7 @@ bool GameContext::obtainRelic(RelicId r) {
 
         case RelicId::DU_VU_DOLL:
             // Java onEquip sets the counter to the current curse count.
-            if (duVuDollCountFix()) relicData = masterDeckCurseCount();
+            relicData = masterDeckCurseCount();
             break;
 
         case RelicId::NEOWS_LAMENT: {
@@ -1596,17 +1526,17 @@ bool GameContext::obtainRelic(RelicId r) {
         }
 
         case RelicId::MATRYOSHKA:
-            if (matryoshkaCounterFix()) relicData = 2;
+            relicData = 2;
             break;
 
         case RelicId::NLOTHS_HUNGRY_FACE:
-            if (nlothsFaceCounterFix()) relicData = 1;
+            relicData = 1;
             break;
 
         case RelicId::OLD_COIN:
             // Ectoplasm blocks the gain and Bloody Idol heals on it, as for
             // any other gold gain.
-            if (oldCoinGoldFix()) obtainGold(300);
+            obtainGold(300);
             break;
 
         case RelicId::OMAMORI: {
@@ -1916,7 +1846,7 @@ Card GameContext::getTransformedCard(Random &rng, CardId exclude, bool autoUpgra
         return getRandomCurse(rng, exclude);
     } else  if (color == CardColor::COLORLESS) {
         Card transformed(returnTrulyRandomColorlessCardFromAvailable(rng, exclude));
-        if (autoUpgrade && astrolabeColorlessUpgradeFix() && transformed.canUpgrade()) {
+        if (autoUpgrade && transformed.canUpgrade()) {
             transformed.upgrade();
         }
         return transformed;
@@ -2155,12 +2085,12 @@ void GameContext::openTreasureRoomChest() {
     bool sapphireKey = !hasKey(Key::SAPPHIRE_KEY);
     if (hasRelic(RelicId::NLOTHS_HUNGRY_FACE) && relics.getRelicValue(RelicId::NLOTHS_HUNGRY_FACE) > 0) {
         --relics.getRelicValueRef(RelicId::NLOTHS_HUNGRY_FACE);
-        if (nlothsFaceCounterFix() && reward.relicCount > 0) {
+        if (reward.relicCount > 0) {
             // Java removeOneRelicFromRewards drops the first relic reward,
             // here Matryoshka's, and keeps the chest relic and its key.
             reward.removeRelicReward(0);
             reward.addRelic(relic);
-        } else if (nlothsFaceCounterFix()) {
+        } else {
             // The chest relic goes, and the sapphire key linked to it too.
             sapphireKey = false;
         }
@@ -2375,7 +2305,7 @@ void GameContext::damagePlayer(int amount, bool playerOwned) {
 #endif
     // Torii needs a damage owner: most events pass none, but Wing Statue,
     // Shining Light and World of Goop pass the player as owner.
-    if ((playerOwned || !engineFidelityFix()) && amount <= 5 && relics.has(RelicId::TORII)) {
+    if (playerOwned && amount <= 5 && relics.has(RelicId::TORII)) {
         amount = 1;
     }
     playerLoseHp(amount);
@@ -2457,25 +2387,14 @@ void GameContext::drinkPotion(Potion p) {
             break;
 
         case Potion::ENTROPIC_BREW: {
-            if (oocEntropicBrewFix()) {
-                // Java EntropicBrew.use out of combat: Sozu only flashes;
-                // otherwise one unlimited draw per slot, each obtained into
-                // the first empty slot (dropped when full).
-                if (!hasRelic(RelicId::SOZU)) {
-                    for (int i = 0; i < potionCapacity; ++i) {
-                        obtainPotion(returnRandomPotion(potionRng, cc, false));
-                    }
-                }
-                break;
-            }
-            Potion randPotions[5];
-            for (int i = 0 ; i < potionCapacity; ++i) {
-                randPotions[i] = returnRandomPotion(potionRng, cc);
-                if (potions[i] == Potion::EMPTY_POTION_SLOT) {
-                    potions[i] = randPotions[i];
+            // Java EntropicBrew.use out of combat: Sozu only flashes;
+            // otherwise one unlimited draw per slot, each obtained into
+            // the first empty slot (dropped when full).
+            if (!hasRelic(RelicId::SOZU)) {
+                for (int i = 0; i < potionCapacity; ++i) {
+                    obtainPotion(returnRandomPotion(potionRng, cc, false));
                 }
             }
-            potionCount = potionCapacity;
             break;
         }
 
@@ -2502,7 +2421,7 @@ void GameContext::drinkPotionAtIdx(int idx) {
     const Potion p = potions[idx];
     discardPotionAtIdx(idx);
     drinkPotion(p);
-    if (hasRelic(RelicId::TOY_ORNITHOPTER) && oocToyOrnithopterFix()) {
+    if (hasRelic(RelicId::TOY_ORNITHOPTER)) {
         playerHeal(5);
     }
 }
@@ -2517,20 +2436,6 @@ void GameContext::discardPotionAtIdx(int idx) {
     --potionCount;
 }
 
-bool sts::engineFidelityFix() {
-    const char *value = std::getenv("STS_ENGINE_FIDELITY_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_ENGINE_FIDELITY_FIX must be 0 or 1");
-}
-
-bool sts::duVuDollCountFix() {
-    const char *value = std::getenv("STS_DU_VU_DOLL_COUNT_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_DU_VU_DOLL_COUNT_FIX must be 0 or 1");
-}
-
 // Java DuVuDoll counts every CURSE-type master-deck card, including the
 // untransformable ones (Ascender's Bane, Necronomicurse, Curse of the Bell)
 // that Deck::cardTypeCounts leaves out.
@@ -2539,7 +2444,7 @@ int GameContext::masterDeckCurseCount() const {
 }
 
 void GameContext::syncDuVuDollCounter() {
-    if (!relics.has(RelicId::DU_VU_DOLL) || !duVuDollCountFix()) return;
+    if (!relics.has(RelicId::DU_VU_DOLL)) return;
     relics.getRelicValueRef(RelicId::DU_VU_DOLL) = masterDeckCurseCount();
 }
 
@@ -2558,8 +2463,7 @@ void GameContext::chooseNeowOption(const Neow::Option &o) {
     switch (o.d) {
         case Neow::Drawback::TEN_PERCENT_HP_LOSS:
             // The game loses hp_bonus = (int)(maxHealth * 0.1f) max HP.
-            maxHp = engineFidelityFix() ? maxHp - static_cast<int>(static_cast<float>(maxHp) * 0.1f)
-                                        : static_cast<int>(0.9f * static_cast<float>(maxHp));
+            maxHp = maxHp - static_cast<int>(static_cast<float>(maxHp) * 0.1f);
             curHp = std::min(curHp, maxHp);
             break;
 
@@ -2569,7 +2473,7 @@ void GameContext::chooseNeowOption(const Neow::Option &o) {
 
         case Neow::Drawback::PERCENT_DAMAGE:
             // The game deals currentHealth / 10 * 3 HP-loss damage.
-            curHp = engineFidelityFix() ? curHp - curHp / 10 * 3 : curHp / 10 * 7;
+            curHp = curHp - curHp / 10 * 3;
             break;
 
         case Neow::Drawback::LOSE_STARTER_RELIC:
@@ -2641,11 +2545,7 @@ void GameContext::chooseNeowOption(const Neow::Option &o) {
             break;
 
         case Neow::Bonus::TEN_PERCENT_HP_BONUS:
-            if (engineFidelityFix()) {
-                playerIncreaseMaxHp(static_cast<int>(static_cast<float>(maxHp) * 0.1f)); // heals too
-            } else {
-                maxHp += static_cast<int>(static_cast<float>(maxHp) * 0.1f);
-            }
+            playerIncreaseMaxHp(static_cast<int>(static_cast<float>(maxHp) * 0.1f)); // heals too
             regainControlAction(*this);
             break;
 
@@ -2700,11 +2600,7 @@ void GameContext::chooseNeowOption(const Neow::Option &o) {
             break;
 
         case Neow::Bonus::TWENTY_PERCENT_HP_BONUS:
-            if (engineFidelityFix()) {
-                playerIncreaseMaxHp(2 * static_cast<int>(static_cast<float>(maxHp) * 0.1f)); // heals too
-            } else {
-                maxHp += static_cast<int>(static_cast<float>(maxHp) * 0.2f);
-            }
+            playerIncreaseMaxHp(2 * static_cast<int>(static_cast<float>(maxHp) * 0.1f)); // heals too
             regainControlAction(*this);
             break;
 
@@ -2915,7 +2811,7 @@ void GameContext::chooseEventOption(int idx) {
                     // clear a Smoke Bomb escape marker itself. With
                     // rewardAllowed false an escape still reopens the event.
                     gc.relicsOnCombatEnd();
-                    if (rewardlessCombatRngFix()) {
+                    {
                         // Won or escaped, Java rolls a potion into the
                         // cleared rewards and reopen() discards it.
                         Rewards discarded;
@@ -3052,9 +2948,6 @@ void GameContext::chooseEventOption(int idx) {
                             reward.addRelic(gc.info.bossRelics[0]);
                         }
                         // Black Star only drops from MonsterRoomElite, not event fights.
-                        if (!engineFidelityFix() && gc.hasRelic(RelicId::BLACK_STAR)) {
-                            reward.addRelic(gc.returnNonCampfireRelic(returnRandomRelicTierElite(gc.relicRng)));
-                        }
                         reward.addCardReward(gc.createCardReward(Room::EVENT));
                         gc.addPotionRewards(reward);
                         gc.openCombatRewardScreen(reward);
@@ -3075,7 +2968,7 @@ void GameContext::chooseEventOption(int idx) {
                     }
 
                     ++info.phase;
-                    if (engineFidelityFix() && info.phase >= 3) {
+                    if (info.phase >= 3) {
                         regainControl(); // all three rewards found: only Leave remains
                     }
                 }
@@ -4150,7 +4043,7 @@ void GameContext::chooseSelectCardScreenOption(int idx) {
                     break;
 
                 case CardRarity::UNCOMMON:
-                    playerHeal(engineFidelityFix() ? maxHp : 10); // the game heals to full
+                    playerHeal(maxHp); // the game heals to full
                     break;
 
                 case CardRarity::RARE:

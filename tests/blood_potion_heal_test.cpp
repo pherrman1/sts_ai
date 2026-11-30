@@ -1,7 +1,6 @@
-// STS_BLOOD_POTION_HEAL_FIX (default on): a Blood Potion drunk in combat heals
-// 20% of max HP, 40% with Sacred Bark (BloodPotion potency; combat parity
-// canary 2 seg 8 step 16: 45 -> 60 HP at 79 max HP). =0 restores the legacy
-// engine, which had the two swapped.
+// A Blood Potion drunk in combat heals 20% of max HP, 40% with Sacred Bark
+// (BloodPotion potency; combat parity canary 2 seg 8 step 16: 45 -> 60 HP at 79
+// max HP).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -34,19 +33,14 @@ static int healed(bool bark) {
     return bc.player.curHp - 45;
 }
 
-static void check(bool fixed) {
-    require(healed(false) == (fixed ? 15 : 31), "Blood Potion heal without Sacred Bark");
-    require(healed(true) == (fixed ? 31 : 15), "Blood Potion heal with Sacred Bark");
+static void check() {
+    require(healed(false) == 15, "Blood Potion heal without Sacred Bark");
+    require(healed(true) == 31, "Blood Potion heal with Sacred Bark");
 }
 
 int main() {
     try {
-        unsetenv("STS_BLOOD_POTION_HEAL_FIX");
-        check(true);
-        setenv("STS_BLOOD_POTION_HEAL_FIX", "1", 1);
-        check(true);
-        setenv("STS_BLOOD_POTION_HEAL_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "blood_potion_heal: OK\n";
         return 0;
     } catch (const std::exception &e) {

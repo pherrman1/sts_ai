@@ -1,9 +1,8 @@
-// STS_BLOOD_FOR_BLOOD_COPY_COST_FIX (default on): a Blood for Blood generated
-// in combat starts at 4 minus the times the player lost HP this combat, as
-// Java's BloodForBlood.makeCopy() calls updateCost(-damagedThisCombat) (live
-// parity problem 76, seed 111200476 s117: a Discovery+ copy cost 1 in the game
-// after three hits, 4 natively; Nilry's Codex likewise, issue784). =0 restores
-// the legacy base cost.
+// A Blood for Blood generated in combat starts at 4 minus the times the player
+// lost HP this combat, as Java's BloodForBlood.makeCopy() calls
+// updateCost(-damagedThisCombat) (live parity problem 76, seed 111200476 s117:
+// a Discovery+ copy cost 1 in the game after three hits, 4 natively; Nilry's
+// Codex likewise, issue784).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -60,15 +59,9 @@ static void check(int damaged, int expectedCost) {
 
 int main() {
     try {
-        for (const char *value : {static_cast<const char *>(nullptr), "1"}) {
-            if (value) setenv("STS_BLOOD_FOR_BLOOD_COPY_COST_FIX", value, 1);
-            else unsetenv("STS_BLOOD_FOR_BLOOD_COPY_COST_FIX");
-            check(0, 4);
-            check(3, 1);
-            check(6, 0);
-        }
-        setenv("STS_BLOOD_FOR_BLOOD_COPY_COST_FIX", "0", 1);
-        check(3, 4);
+        check(0, 4);
+        check(3, 1);
+        check(6, 0);
         std::cout << "blood_for_blood_copy_cost: OK\n";
         return 0;
     } catch (const std::exception &e) {

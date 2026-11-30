@@ -29,10 +29,7 @@ int testIroncladCardJavaParity() {
     // candidates, and the played Power's queue item is still in cardQueue, so
     // the Power itself is never a candidate. Game picks: Inflame+ zeroed
     // Sentinel, then Metallicize zeroed the first Defend.
-    // STS_MUMMIFIED_HAND_PLAYED_CARD_FIX=0 keeps the legacy candidate set.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_MUMMIFIED_HAND_PLAYED_CARD_FIX");
-        else setenv("STS_MUMMIFIED_HAND_PLAYED_CARD_FIX", "0", 1);
+    {
         auto zeroedAfterPlay = [](std::initializer_list<CardInstance> hand, int playIdx, int rngCounter) {
             BattleContext bc = simulatorCorrectnessBattle({RelicId::MUMMIFIED_HAND}, Card(CardId::DEFEND_RED), 10);
             while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
@@ -66,10 +63,7 @@ int testIroncladCardJavaParity() {
         const int second = zeroedAfterPlay({CardInstance(CardId::DEFEND_RED), CardInstance(CardId::DEFEND_RED),
                                             sentinelFree, CardInstance(CardId::SECOND_WIND),
                                             CardInstance(CardId::METALLICIZE)}, 4, 1);
-        unsetenv("STS_MUMMIFIED_HAND_PLAYED_CARD_FIX");
-        // The legacy pick at the first step is the live native one (the
-        // second Defend); at the second it zeroes the played Metallicize.
-        if (fix ? (first != 2 || second != 0) : (first != 1 || second != -1)) {
+        if (first != 2 || second != 0) {
             return fail("Mummified Hand did not reproduce the game's picks");
         }
     }
@@ -78,11 +72,8 @@ int testIroncladCardJavaParity() {
     // picked a Skill in the game. Java's ApplyPowerAction constructor sets every
     // Skill to cost 0 before the UseCardAction constructor runs the relic, so
     // only Attacks/Powers are candidates, and with none left it does not roll
-    // (step 835: cardRandomRng 30 -> 30). STS_CORRUPTION_IMMEDIATE_COST_FIX=0
-    // restores the legacy pool, which still held the Skills.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_CORRUPTION_IMMEDIATE_COST_FIX");
-        else setenv("STS_CORRUPTION_IMMEDIATE_COST_FIX", "0", 1);
+    // (step 835: cardRandomRng 30 -> 30).
+    {
         auto playCorruption = [](std::initializer_list<CardInstance> hand, int rngCounter, int &rolls) {
             BattleContext bc = simulatorCorrectnessBattle({RelicId::MUMMIFIED_HAND}, Card(CardId::DEFEND_RED), 10);
             while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
@@ -114,16 +105,13 @@ int testIroncladCardJavaParity() {
                                                    CardInstance(CardId::STRIKE_RED)}, counter, rolls);
             if (strikeCost != 0) ++strikeKept;
             if (rolls != 1) {
-                unsetenv("STS_CORRUPTION_IMMEDIATE_COST_FIX");
                 return fail("Mummified Hand on Corruption did not roll exactly once");
             }
         }
         int skillOnlyRolls = 0;
         playCorruption({CardInstance(CardId::DEFEND_RED), CardInstance(CardId::CORRUPTION)}, 0, skillOnlyRolls);
-        unsetenv("STS_CORRUPTION_IMMEDIATE_COST_FIX");
-        if (fix ? (strikeKept != 0 || skillOnlyRolls != 0) : (strikeKept == 0 || skillOnlyRolls != 1)) {
-            return fail(std::string(fix ? "Mummified Hand on Corruption picked a Skill"
-                                        : "STS_CORRUPTION_IMMEDIATE_COST_FIX=0 did not restore the Skill pool")
+        if (strikeKept != 0 || skillOnlyRolls != 0) {
+            return fail(std::string("Mummified Hand on Corruption picked a Skill")
                         + " (Strike kept in " + std::to_string(strikeKept) + "/10, skill-only rolls "
                         + std::to_string(skillOnlyRolls) + ")");
         }
@@ -131,11 +119,8 @@ int testIroncladCardJavaParity() {
 
     // Live parity problem 64b (seed 111200459, Colosseum Nobs): Gremlin Nob
     // with Anger 3 sits in slot 1 behind the Taskmaster; a played Skill gave
-    // it Strength 3 in the game, 0 natively. STS_ENRAGE_ALL_MONSTERS_FIX=0
-    // keeps the legacy slot-0-only check.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_ENRAGE_ALL_MONSTERS_FIX");
-        else setenv("STS_ENRAGE_ALL_MONSTERS_FIX", "0", 1);
+    // it Strength 3 in the game, 0 natively.
+    {
         BattleContext bc = simulatorCorrectnessBattle({}, Card(CardId::DEFEND_RED), 10,
                                                       MonsterEncounter::COLOSSEUM_EVENT_NOBS);
         while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
@@ -151,10 +136,8 @@ int testIroncladCardJavaParity() {
             bc.executeActions();
         }
         const int gained = nob.getStatus<MS::STRENGTH>() - before;
-        unsetenv("STS_ENRAGE_ALL_MONSTERS_FIX");
-        if (!layout || gained != (fix ? 3 : 0)) {
-            return fail(fix ? "Gremlin Nob in slot 1 did not gain Anger Strength from a Skill"
-                            : "STS_ENRAGE_ALL_MONSTERS_FIX=0 did not restore the slot-0-only check");
+        if (!layout || gained != 3) {
+            return fail("Gremlin Nob in slot 1 did not gain Anger Strength from a Skill");
         }
     }
 
@@ -176,11 +159,8 @@ int testIroncladCardJavaParity() {
     // monster at Strength -9 with Shackled 9 in the game, +9 and no Shackled
     // natively. Java applies StrengthPower(-9), and GainStrengthPower(9) only
     // when the target has no Artifact; Artifact blocks the Strength loss.
-    // STS_DARK_SHACKLES_FIX=0 restores the inverted legacy card.
-    for (const bool fix : {true, false}) {
+    {
         for (const bool artifact : {false, true}) {
-            if (fix) unsetenv("STS_DARK_SHACKLES_FIX");
-            else setenv("STS_DARK_SHACKLES_FIX", "0", 1);
             BattleContext bc = simulatorCorrectnessBattle({}, Card(CardId::DARK_SHACKLES), 10);
             while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
                 bc.executeActions();
@@ -197,13 +177,12 @@ int testIroncladCardJavaParity() {
             const int artifactLeft = worm.getStatus<MS::ARTIFACT>();
             worm.applyEndOfTurnTriggers(bc);
             const int restored = worm.getStatus<MS::STRENGTH>() - before;
-            unsetenv("STS_DARK_SHACKLES_FIX");
-            const int wantStrength = artifact ? 0 : (fix ? -9 : 9);
-            const int wantShackled = fix ? (artifact ? 0 : 9) : (artifact ? 9 : 0);
+            const int wantStrength = artifact ? 0 : -9;
+            const int wantShackled = artifact ? 0 : 9;
             const int wantRestored = wantStrength + wantShackled;
             if (strength != wantStrength || shackled != wantShackled || artifactLeft != 0
                     || restored != wantRestored) {
-                return fail(std::string(fix ? "Dark Shackles" : "STS_DARK_SHACKLES_FIX=0")
+                return fail(std::string("Dark Shackles")
                             + (artifact ? " with Artifact" : "") + ": Str " + std::to_string(strength)
                             + ", Shackled " + std::to_string(shackled) + ", Artifact " + std::to_string(artifactLeft)
                             + ", Str after end of turn " + std::to_string(restored));
@@ -213,12 +192,9 @@ int testIroncladCardJavaParity() {
 
     // Live problem 98 (seed 111200587, step 531): Impatience drew 2 natively
     // with Attacks in hand (game: no draw; hand 6 vs 8). Java draws only when
-    // no card in hand is an Attack. STS_IMPATIENCE_FIX=0 restores the
-    // legacy always-draw.
-    for (const bool fix : {true, false}) {
+    // no card in hand is an Attack.
+    {
         for (const bool attack : {true, false}) {
-            if (fix) unsetenv("STS_IMPATIENCE_FIX");
-            else setenv("STS_IMPATIENCE_FIX", "0", 1);
             BattleContext bc = simulatorCorrectnessBattle({}, Card(CardId::IMPATIENCE), 10);
             while (bc.inputState != InputState::PLAYER_NORMAL && bc.outcome == Outcome::UNDECIDED) {
                 bc.executeActions();
@@ -230,10 +206,9 @@ int testIroncladCardJavaParity() {
                 bc.executeActions();
             }
             const int drawn = bc.cards.cardsInHand - (before - 1);
-            unsetenv("STS_IMPATIENCE_FIX");
-            const int want = (attack && fix) ? 0 : 2;
+            const int want = attack ? 0 : 2;
             if (drawn != want) {
-                return fail(std::string(fix ? "Impatience" : "STS_IMPATIENCE_FIX=0")
+                return fail(std::string("Impatience")
                             + (attack ? " with an Attack in hand" : " without an Attack") + " drew "
                             + std::to_string(drawn) + ", want " + std::to_string(want));
             }
@@ -859,11 +834,8 @@ int testMonsterAiJavaParity() {
 
     // Live problem 56 (seed 111200445, A20): Donu died during the player's
     // turn; Deca's Square of Protection then gave only Deca block and Plated
-    // Armor (game: Donu block 0, no powers). STS_DEAD_ALLY_BLOCK_FIX=0
-    // restores the legacy block on the dead ally.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
-        else setenv("STS_DEAD_ALLY_BLOCK_FIX", "0", 1);
+    // Armor (game: Donu block 0, no powers).
+    {
         BattleContext bc = battle(MonsterEncounter::DONU_AND_DECA, 20);
         Monster &deca = bc.monsters.arr[0], &donu = bc.monsters.arr[1];
         donu.curHp = 0;
@@ -871,21 +843,15 @@ int testMonsterAiJavaParity() {
         deca.moveHistory[0] = MMID::DECA_SQUARE_OF_PROTECTION;
         deca.takeTurn(bc);
         drain(bc);
-        const int donuBlock = fix ? 0 : 16, donuPlated = fix ? 0 : 3;
         if (deca.block != 17 || deca.getStatus<MS::PLATED_ARMOR>() != 3
-                || donu.block != donuBlock || donu.getStatus<MS::PLATED_ARMOR>() != donuPlated) {
-            unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
-            return fail(fix ? "Deca's Square of Protection shielded a dead Donu"
-                            : "STS_DEAD_ALLY_BLOCK_FIX=0 did not restore the legacy dead-Donu block");
+                || donu.block != 0 || donu.getStatus<MS::PLATED_ARMOR>() != 0) {
+            return fail("Deca's Square of Protection shielded a dead Donu");
         }
     }
-    unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
 
     // Donu's Circle of Power skips a dead Deca's Strength (ApplyPowerAction on
-    // a dead target); STS_DEAD_ALLY_STRENGTH_FIX=0 restores the legacy buff.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
-        else setenv("STS_DEAD_ALLY_STRENGTH_FIX", "0", 1);
+    // a dead target).
+    {
         BattleContext bc = battle(MonsterEncounter::DONU_AND_DECA, 20);
         Monster &deca = bc.monsters.arr[0], &donu = bc.monsters.arr[1];
         deca.curHp = 0;
@@ -894,23 +860,17 @@ int testMonsterAiJavaParity() {
         donu.takeTurn(bc);
         drain(bc);
         if (donu.getStatus<MS::STRENGTH>() != donuBefore + 3
-                || deca.getStatus<MS::STRENGTH>() != decaBefore + (fix ? 0 : 3)) {
-            unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
-            return fail(fix ? "Donu's Circle of Power buffed a dead Deca"
-                            : "STS_DEAD_ALLY_STRENGTH_FIX=0 did not restore the legacy dead-Deca Strength");
+                || deca.getStatus<MS::STRENGTH>() != decaBefore) {
+            return fail("Donu's Circle of Power buffed a dead Deca");
         }
     }
-    unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
 
     // Live problem 53 (seed 111200445, A20): Transient's Shifting stacked
     // Shackled 145 under Strength -147. Java's GainStrengthPower restores the
     // full 145 at the Transient's end of turn (Str -2), then 3 more damage
     // shifts it to Str -5 / Shackled 3. The 8-bit field wrapped 145 to -111
-    // (Str -147 - 111 - 3 = -261, the live native value);
-    // STS_SHACKLED_OVERFLOW_FIX=0 restores that wraparound.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_SHACKLED_OVERFLOW_FIX");
-        else setenv("STS_SHACKLED_OVERFLOW_FIX", "0", 1);
+    // (Str -147 - 111 - 3 = -261, the live native value).
+    {
         BattleContext bc = battle(MonsterEncounter::TRANSIENT, 20);
         Monster &transient = bc.monsters.arr[0];
         transient.setHasStatus<MS::SHIFTING>(true);
@@ -923,30 +883,22 @@ int testMonsterAiJavaParity() {
         transient.damage(bc, 3);
         const int strength = transient.getStatus<MS::STRENGTH>();
         const int shackled = transient.getStatus<MS::SHACKLED>();
-        if (stacked != (fix ? 145 : -111) || strength != (fix ? -5 : -261) || shackled != 3) {
-            unsetenv("STS_SHACKLED_OVERFLOW_FIX");
-            return fail(std::string(fix ? "Shackled 145 did not restore Transient's Strength"
-                                        : "STS_SHACKLED_OVERFLOW_FIX=0 did not restore the 8-bit wraparound")
+        if (stacked != 145 || strength != -5 || shackled != 3) {
+            return fail(std::string("Shackled 145 did not restore Transient's Strength")
                         + " (stacked " + std::to_string(stacked) + ", Str " + std::to_string(strength)
                         + ", Shackled " + std::to_string(shackled) + ")");
         }
-        if (fix) {
-            transient.buff<MS::SHACKLED>(5000);
-            if (transient.getStatus<MS::SHACKLED>() != 999) {
-                unsetenv("STS_SHACKLED_OVERFLOW_FIX");
-                return fail("Shackled does not clamp at Java's 999");
-            }
+        transient.buff<MS::SHACKLED>(5000);
+        if (transient.getStatus<MS::SHACKLED>() != 999) {
+            return fail("Shackled does not clamp at Java's 999");
         }
     }
-    unsetenv("STS_SHACKLED_OVERFLOW_FIX");
 
     // ---- Act 4 (monsters.ending) ----
 
     // Spire Shield's Fortify skips a dead Spear (GainBlockAction on a dying
-    // target); STS_DEAD_ALLY_BLOCK_FIX=0 restores the legacy block.
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
-        else setenv("STS_DEAD_ALLY_BLOCK_FIX", "0", 1);
+    // target).
+    {
         BattleContext bc = battle(MonsterEncounter::SHIELD_AND_SPEAR, 20);
         Monster &shield = bc.monsters.arr[0], &spear = bc.monsters.arr[1];
         spear.curHp = 0;
@@ -955,18 +907,13 @@ int testMonsterAiJavaParity() {
         shield.moveHistory[0] = MMID::SPIRE_SHIELD_FORTIFY;
         shield.takeTurn(bc);
         drain(bc);
-        if (shield.block != 30 || spear.block != (fix ? 0 : 30)) {
-            unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
-            return fail(fix ? "Spire Shield's Fortify shielded a dead Spear"
-                            : "STS_DEAD_ALLY_BLOCK_FIX=0 did not restore the legacy dead-Spear block");
+        if (shield.block != 30 || spear.block != 0) {
+            return fail("Spire Shield's Fortify shielded a dead Spear");
         }
     }
-    unsetenv("STS_DEAD_ALLY_BLOCK_FIX");
 
     // Spire Spear's Piercer skips a dead Shield's Strength (same shape).
-    for (const bool fix : {true, false}) {
-        if (fix) unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
-        else setenv("STS_DEAD_ALLY_STRENGTH_FIX", "0", 1);
+    {
         BattleContext bc = battle(MonsterEncounter::SHIELD_AND_SPEAR, 20);
         Monster &shield = bc.monsters.arr[0], &spear = bc.monsters.arr[1];
         shield.curHp = 0;
@@ -975,13 +922,10 @@ int testMonsterAiJavaParity() {
         spear.takeTurn(bc);
         drain(bc);
         if (spear.getStatus<MS::STRENGTH>() != spearBefore + 2
-                || shield.getStatus<MS::STRENGTH>() != shieldBefore + (fix ? 0 : 2)) {
-            unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
-            return fail(fix ? "Spire Spear's Piercer buffed a dead Shield"
-                            : "STS_DEAD_ALLY_STRENGTH_FIX=0 did not restore the legacy dead-Shield Strength");
+                || shield.getStatus<MS::STRENGTH>() != shieldBefore) {
+            return fail("Spire Spear's Piercer buffed a dead Shield");
         }
     }
-    unsetenv("STS_DEAD_ALLY_STRENGTH_FIX");
 
     // A18 Spire Spear Burn Strike puts two Burns on top of the draw pile.
     {

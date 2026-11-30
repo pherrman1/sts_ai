@@ -1,7 +1,6 @@
-// STS_MAYHEM_AFTER_DRAW_FIX (default on): Mayhem plays the top card of the draw
-// pile after the start-of-turn draw, as in the game (MayhemPower queues a
-// wrapper action that queues PlayTopCardAction behind DrawCardAction). =0
-// restores the legacy engine, which played the pre-draw top card.
+// Mayhem plays the top card of the draw pile after the start-of-turn draw, as
+// in the game (MayhemPower queues a wrapper action that queues
+// PlayTopCardAction behind DrawCardAction).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -51,15 +50,15 @@ static void startTurn(BattleContext &bc, const std::vector<CardId> &drawBottomFi
     bc.executeActions();
 }
 
-static void check(bool fixed) {
+static void check() {
     using C = CardId;
     {
         // Pre-draw top is Inflame; after drawing five the top is Metallicize.
         BattleContext bc;
         startTurn(bc, {C::DEFEND_RED, C::METALLICIZE, C::STRIKE_RED, C::STRIKE_RED,
                        C::STRIKE_RED, C::STRIKE_RED, C::INFLAME});
-        require(bc.player.getStatus<PS::METALLICIZE>() == (fixed ? 3 : 0), "Metallicize played by Mayhem");
-        require(bc.player.getStatus<PS::STRENGTH>() == (fixed ? 0 : 2), "Inflame played by Mayhem");
+        require(bc.player.getStatus<PS::METALLICIZE>() == 3, "Metallicize played by Mayhem");
+        require(bc.player.getStatus<PS::STRENGTH>() == 0, "Inflame played by Mayhem");
         require(bc.cards.cardsInHand == 5, "the turn draws five cards");
     }
     {
@@ -68,18 +67,13 @@ static void check(bool fixed) {
         BattleContext bc;
         startTurn(bc, {C::DEFEND_RED, C::ARMAMENTS, C::STRIKE_RED, C::STRIKE_RED,
                        C::STRIKE_RED, C::STRIKE_RED, C::BASH});
-        require((bc.inputState == InputState::CARD_SELECT) == fixed, "Armaments card selection after the draw");
+        require(bc.inputState == InputState::CARD_SELECT, "Armaments card selection after the draw");
     }
 }
 
 int main() {
     try {
-        unsetenv("STS_MAYHEM_AFTER_DRAW_FIX");
-        check(true);
-        setenv("STS_MAYHEM_AFTER_DRAW_FIX", "1", 1);
-        check(true);
-        setenv("STS_MAYHEM_AFTER_DRAW_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "mayhem_after_draw: OK\n";
         return 0;
     } catch (const std::exception &e) {

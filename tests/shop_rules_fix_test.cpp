@@ -1,5 +1,4 @@
-// STS_SHOP_RULES_FIX (default on): shop prices and potion purchases follow the
-// game's ShopScreen; =0 restores the legacy rules.
+// Shop prices and potion purchases follow the game's ShopScreen.
 #include "game/GameContext.h"
 #include "sim/search/GameAction.h"
 
@@ -39,7 +38,6 @@ static GameContext fullBelt(GameContext gc) {
 
 int main() {
     try {
-        unsetenv("STS_SHOP_RULES_FIX");
         // Ascension 16+ raises every stocked price by 10% (same RNG, same stock).
         const auto a15 = shopAt(15), a16 = shopAt(16);
         for (int i = 0; i < 13; ++i) {
@@ -101,36 +99,6 @@ int main() {
         usedRemove.info.shop.buyRelic(usedRemove, 0);
         require(usedRemove.info.shop.removeCost == -1, "buying Smiling Mask re-enabled a used removal");
 
-        setenv("STS_SHOP_RULES_FIX", "0", 1);
-        const auto l15 = shopAt(15), l16 = shopAt(16);
-        for (int i = 0; i < 13; ++i) {
-            require(l15.info.shop.prices[i] < 0 || l16.info.shop.prices[i]
-                    == static_cast<int>(std::round(0.8f * static_cast<float>(l15.info.shop.prices[i]))),
-                    "legacy: ascension 16 price is not x0.8");
-        }
-        require(potionBuyOffered(fullBelt(shopAt(20))), "legacy: full belt must still offer the purchase");
-        auto legacy = shopAt(20);
-        legacy.relics.add(RelicInstance{RelicId::THE_COURIER, 0});
-        legacy.info.shop.buyPotion(legacy, 0);
-        require(legacy.info.shop.potionPrice(0) == 1, "legacy: Courier potion restock must cost 1");
-        auto legacyMask = shopAt(20);
-        legacyMask.relics.add(RelicInstance{RelicId::SMILING_MASK, 0});
-        legacyMask.relics.add(RelicInstance{RelicId::THE_COURIER, 0});
-        require(Shop::getRemoveCost(legacyMask) == 40, "legacy: Smiling Mask removal must take Courier");
-        auto legacyMaskShop = shopAt(20);
-        legacyMaskShop.relics.add(RelicInstance{RelicId::SMILING_MASK, 0});
-        legacyMaskShop.info.shop.setup(legacyMaskShop);
-        legacyMaskShop.info.shop.relics[0] = RelicId::MEMBERSHIP_CARD;
-        legacyMaskShop.info.shop.buyRelic(legacyMaskShop, 0);
-        require(legacyMaskShop.info.shop.removeCost == 25, "legacy: Membership purchase must halve Smiling Mask removal");
-        auto legacyBuyMask = shopAt(20);
-        legacyBuyMask.relics.add(RelicInstance{RelicId::MEMBERSHIP_CARD, 0});
-        legacyBuyMask.info.shop.setup(legacyBuyMask);
-        const int legacyRemove = legacyBuyMask.info.shop.removeCost;
-        legacyBuyMask.info.shop.relics[0] = RelicId::SMILING_MASK;
-        legacyBuyMask.info.shop.buyRelic(legacyBuyMask, 0);
-        require(legacyBuyMask.info.shop.removeCost == legacyRemove, "legacy: buying Smiling Mask must keep removal");
-        unsetenv("STS_SHOP_RULES_FIX");
         std::cout << "shop_rules_fix: OK\n";
         return 0;
     } catch (const std::exception &e) {

@@ -23,27 +23,21 @@
 
 namespace sts {
 
-    // STS_MONSTER_POWER_SATURATE_FIX: unset/1 (default) = a monster's int8 power counters (Artifact, Metallicize,
-    // Plated Armor, Regen) stop at 127 when buffed instead of wrapping to negative values (live stall 2026-11-21,
-    // seed 145220295: Deca's Square of Protection added 3 Plated Armor per cast for ~90 turns, the counter wrapped and
-    // Plated Armor gave Deca -128 block each turn). Java keeps an int (no limit); 127 is the closest the int8 field
-    // can hold. 0 = the legacy engine wraps. Other values are fatal.
-    bool monsterPowerSaturateFix();
+    // A monster's int8 power counters (Artifact, Metallicize, Plated Armor, Regen) stop at 127 when buffed instead of
+    // wrapping to negative values (live stall 2026-11-21, seed 145220295: Deca's Square of Protection added 3 Plated
+    // Armor per cast for ~90 turns, the counter wrapped and Plated Armor gave Deca -128 block each turn). Java keeps an
+    // int (no limit); 127 is the closest the int8 field can hold.
     inline std::int8_t monsterPowerAdd(std::int8_t cur, int amount) {
         const int v = static_cast<int>(cur) + amount;
-        if (!monsterPowerSaturateFix()) return static_cast<std::int8_t>(v);
         return static_cast<std::int8_t>(std::clamp(v, -128, 127));
     }
 
 
     class BattleContext;
 
-    // STS_SHACKLED_OVERFLOW_FIX: unset/1 (default) = Shackled (Java
-    // GainStrengthPower) holds amounts up to Java's +-999 clamp; 0 restores
-    // the legacy 8-bit wraparound (live problem 53: Transient's Shifting
-    // stacked Shackled 145, stored as -111). Other values are fatal.
-    bool shackledOverflowFix();
-    // The stored Shackled amount: Java's clamp, or the legacy 8-bit value.
+    // The stored Shackled amount: Shackled (Java GainStrengthPower) holds
+    // amounts up to Java's +-999 clamp (live problem 53: Transient's Shifting
+    // stacked Shackled 145, which an 8-bit field stored as -111).
     std::int16_t shackledAmount(int amount);
 
     struct DamageInfo {

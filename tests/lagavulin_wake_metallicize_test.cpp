@@ -1,8 +1,6 @@
-// STS_LAGAVULIN_WAKE_METALLICIZE_FIX (default on): a Lagavulin woken by HP
-// damage loses 8 Metallicize, as in the game (Lagavulin.damage queues
-// ChangeStateAction("OPEN"), whose changeState queues
-// ReducePowerAction(Metallicize, 8)); live problem 58: 12 -> 4. =0 restores
-// the legacy engine, which removed Metallicize.
+// A Lagavulin woken by HP damage loses 8 Metallicize, as in the game
+// (Lagavulin.damage queues ChangeStateAction("OPEN"), whose changeState queues
+// ReducePowerAction(Metallicize, 8)); live problem 58: 12 -> 4.
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -40,21 +38,16 @@ static int wake(int metallicize, bool attack) {
     return m.getStatus<MS::METALLICIZE>();
 }
 
-static void check(bool fixed) {
-    require(wake(12, true) == (fixed ? 4 : 0), "attack wake: Metallicize 12 -> 4");
-    require(wake(12, false) == (fixed ? 4 : 0), "HP-loss wake: Metallicize 12 -> 4");
+static void check() {
+    require(wake(12, true) == 4, "attack wake: Metallicize 12 -> 4");
+    require(wake(12, false) == 4, "HP-loss wake: Metallicize 12 -> 4");
     require(wake(8, true) == 0, "Metallicize 8 is used up by the wake");
     require(wake(5, false) == 0, "Metallicize below 8 is removed, not negative");
 }
 
 int main() {
     try {
-        unsetenv("STS_LAGAVULIN_WAKE_METALLICIZE_FIX");
-        check(true);
-        setenv("STS_LAGAVULIN_WAKE_METALLICIZE_FIX", "1", 1);
-        check(true);
-        setenv("STS_LAGAVULIN_WAKE_METALLICIZE_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "lagavulin_wake_metallicize: OK\n";
         return 0;
     } catch (const std::exception &e) {

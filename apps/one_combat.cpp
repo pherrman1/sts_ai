@@ -1291,6 +1291,11 @@ int main(int argc, char **argv) {
         std::cerr << "error: STS_HIDDEN_LAYOUT_FIX was removed 2026-11-30 (fix is unconditional); unset it\n";
         return 2;
     }
+    // Engine fix kill-switches (STS_*_FIX), folded 2026-11-30: their =0 arms are gone.
+    if (const char *removed = sts::removedEngineFixFlagInEnv()) {
+        std::cerr << "error: " << removed << " was removed 2026-11-30 (fix is unconditional); unset it\n";
+        return 2;
+    }
     // ADR-0020: Silver is the only combat searcher. The native searchers and
     // their known-RNG regime were removed, so a request for them fails.
     if (const char *d = std::getenv("STS_SILVER_SEARCH"); d && std::atoi(d) == 0) {

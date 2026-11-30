@@ -630,7 +630,7 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
                 // MagnetismPower.atStartOfTurn rolls each card from
                 // cardRandomRng immediately and queues MakeTempCardInHandAction
                 // at the bottom (ahead of the turn's draw).
-                if (magnetismFix() && !bc.monsters.areMonstersBasicallyDead()) {
+                if (!bc.monsters.areMonstersBasicallyDead()) {
                     for (int i = 0; i < pair.second; ++i) {
                         const auto cid = getTrulyRandomColorlessCardInCombat(bc.cardRandomRng);
                         bc.addToBot( Actions::MakeTempCardInHand(cid, hasStatus<PS::MASTER_REALITY>()) );
@@ -640,11 +640,7 @@ void Player::applyStartOfTurnPowers(BattleContext &bc) {
 
             case PS::MAYHEM:
                 for (int i = 0; i < pair.second; i++) {
-                    if (mayhemAfterDrawFix()) {
-                        bc.addToBot( Actions::MayhemPlayTopCard() );
-                    } else {
-                        bc.addToBot( Actions::PlayTopCard(bc.monsters.getRandomMonsterIdx(bc.cardRandomRng), false) ); // todo fix target
-                    }
+                    bc.addToBot( Actions::MayhemPlayTopCard() );
                 }
                 break;
 

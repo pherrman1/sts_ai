@@ -1,9 +1,8 @@
-// STS_PURGE_COPY_CAN_USE_FIX (default on): a purge-on-use replay copy must pass
-// canUse like any queued card, as in the game (GameActionManager.getNextAction:
-// canPlayCard = canUse || dontTriggerOnUseCard, no purge exception). With
-// Velvet Choker at six cards a Duplication copy is stopped and only poofs
-// (live problem 55: Rupture was the sixth card). =0 restores the legacy
-// engine, where purge copies skipped canUse.
+// A purge-on-use replay copy must pass canUse like any queued card, as in the
+// game (GameActionManager.getNextAction: canPlayCard = canUse ||
+// dontTriggerOnUseCard, no purge exception). With Velvet Choker at six cards a
+// Duplication copy is stopped and only poofs (live problem 55: Rupture was the
+// sixth card).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -48,12 +47,12 @@ static Result play(bool choker, int playedBefore) {
             static_cast<int>(bc.cards.discardPile.size() + bc.cards.exhaustPile.size()) - pilesBefore};
 }
 
-static void check(bool fixed) {
+static void check() {
     {
         // Problem 55: the played power is the sixth card; Choker stops its copy.
         const Result r = play(true, 5);
-        require(r.strength == (fixed ? 2 : 4), "Inflame resolved once under Choker");
-        require(r.played == (fixed ? 6 : 7), "cards played this turn");
+        require(r.strength == 2, "Inflame resolved once under Choker");
+        require(r.played == 6, "cards played this turn");
         require(r.duplication == 0, "Duplication consumed");
         require(r.piles == 0, "the blocked copy reaches no pile");
     }
@@ -70,12 +69,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        unsetenv("STS_PURGE_COPY_CAN_USE_FIX");
-        check(true);
-        setenv("STS_PURGE_COPY_CAN_USE_FIX", "1", 1);
-        check(true);
-        setenv("STS_PURGE_COPY_CAN_USE_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "purge_copy_can_use: OK\n";
         return 0;
     } catch (const std::exception &e) {

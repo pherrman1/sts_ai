@@ -288,7 +288,7 @@ namespace sts {
 
         // anyNumber mirrors Java ExhaustAction's flag: when false (True Grit) and
         // the hand holds at most count cards, they all go without a cardRandomRng
-        // draw (STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX).
+        // draw.
         static Action ExhaustRandomCardInHand(int count, bool anyNumber = true);
         static Action MadnessAction();
         static Action RandomizeHandCost();

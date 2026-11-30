@@ -298,9 +298,6 @@ class LiveOocProtocol(unittest.TestCase):
         for row in (variant(0), variant(2), variant(1, regret=True)):
             response, = self.run_rows([row], model=False, policy="mcts")
             self.assertNotEqual(response.get("evaluators", [{}])[0].get("reason"), "MODEL_UNAVAILABLE", response)
-        response, = self.run_rows([variant(0)], model=False, policy="mcts",
-                                  extra_env={"STS_DU_VU_DOLL_COUNT_FIX": "0"})
-        self.assertEqual(response["evaluators"][0]["reason"], "MODEL_UNAVAILABLE", response)
 
     def test_selector_preview_scores_confirm_or_return_to_original_grid(self):
         observation = next(row for name,row in self.fixtures.items()

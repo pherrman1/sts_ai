@@ -543,8 +543,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 // MakeTempCardInHandAction(card, false, true); native
                 // returnStasisCard already moved it to hand. Under Corruption
                 // that runs the onCardDrawOrDiscard pass over the hand's
-                // Skills (STS_CORRUPTION_HAND_COST_FIX; legacy: the returned
-                // Skill's costForTurn only).
+                // Skills.
                 if (returnedElsewhere(stasis[i].uuid) || hand.size() >= 10) return unsupported("silver_unmapped_stasis");
                 const json playerPowers = combat.value("playerPowers", json::array());
                 const bool corruption = playerPowers.is_array() && std::any_of(playerPowers.begin(), playerPowers.end(),
@@ -553,7 +552,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                     return sts::CardInstance(static_cast<sts::CardId>(card.wire.id)).getType() == sts::CardType::SKILL;
                 };
                 hand.push_back(std::move(stasis[i]));
-                if (corruption && sts::corruptionHandCostFix()) {
+                if (corruption) {
                     for (auto &card : hand) {
                         if (!skill(card) || card.wire.costForTurn == 0) continue;
                         // CardInstance::modifyCostForCombat(-9)
@@ -675,12 +674,9 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
     if (!combat.contains("strikeCount")) {
         wire.strikeCount = 0;
         for (const auto &card : allCards) if (isStrike(card.wire)) ++wire.strikeCount;
-        // STS_STRIKE_COUNT_FIX=0 restores the legacy recount, one too high
-        // per exhausted Strike or Strike held by a Stasis orb.
-        if (sts::strikeCountFix()) {
-            for (const auto *pile : {&exhaust.bottom, &exhaust.unknown, &exhaust.top, &stasis})
-                for (const auto &card : *pile) if (isStrike(card.wire)) --wire.strikeCount;
-        }
+        // Java countCards skips the exhaust pile and Stasis orbs.
+        for (const auto *pile : {&exhaust.bottom, &exhaust.unknown, &exhaust.top, &stasis})
+            for (const auto &card : *pile) if (isStrike(card.wire)) --wire.strikeCount;
     }
     wire.handNormalityCount = combat.value("handNormalityCount", countWire(wire.hand, isNormality));
     wire.handPainCount = combat.value("handPainCount", countWire(wire.hand, isPain));
@@ -1326,7 +1322,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                     else ++dead;
                 }
                 const auto surroundedBit=1ULL<<static_cast<int>(PlayerStatus::SURROUNDED);
-                if(!sourceCard || !spireDeathPending || !sts::spireSurroundedDeathFix() || survivor<0 || dead!=1)
+                if(!sourceCard || !spireDeathPending || survivor<0 || dead!=1)
                     return unsupported("silver_selection_pending_actions");
                 if(kindName=="PLAYER_REMOVE_SURROUNDED") {
                     if(!(p.statusBits0 & surroundedBit)) return unsupported("silver_selection_pending_actions");
@@ -1343,10 +1339,9 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
             if(kindName=="MONSTER_SPLIT_SET_MOVE") {
                 // The split is already the current move (Java setMove at the
                 // hit); native's onHpLost also writes it as the previous move,
-                // which the queued SetMoveAction does in Java
-                // (STS_SLIME_SPLIT_RNG_FIX).
+                // which the queued SetMoveAction does in Java.
                 int slot=-1;
-                if(!sourceCard || !slimeSplitQueue() || !sts::slimeSplitRngFix() || !requiredInt(entry,"slot",slot)
+                if(!sourceCard || !slimeSplitQueue() || !requiredInt(entry,"slot",slot)
                         || slot<0 || slot>=wire.monsterCount)
                     return unsupported("silver_selection_pending_actions");
                 auto &monster=wire.monsters[slot];
@@ -1445,8 +1440,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                 }
                 if(kindName=="MONSTER_LAGAVULIN_OPEN") {
                     // Native wakes the Lagavulin at the hit (Monster::
-                    // wakeMetallicize, the same rule in both states of
-                    // STS_LAGAVULIN_WAKE_METALLICIZE_FIX); the producer has
+                    // wakeMetallicize); the producer has
                     // already set OPEN, so only the reduction is pending.
                     // ReducePowerAction removes the power when 8 or less.
                     auto &metallicize=monster.smallPowers[6];
@@ -1455,7 +1449,7 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                             || monster.moveHistory[0]!=static_cast<std::int16_t>(sts::MonsterMoveId::LAGAVULIN_SLEEP)
                             || amount<1 || amount!=metallicize)
                         return unsupported("silver_selection_pending_actions");
-                    metallicize=sts::lagavulinWakeMetallicizeFix() && metallicize>8?metallicize-8:0;
+                    metallicize=metallicize>8?metallicize-8:0;
                     if(metallicize==0) monster.statusBits&=~(1ULL<<static_cast<int>(sts::MonsterStatus::METALLICIZE));
                     continue;
                 }
@@ -1484,9 +1478,8 @@ SilverRootImportResult importSilverRootGeneric(const json &observation,
                         if(runicDome && monster.curHp>0) groundedByrds.push_back(slot);
                         monster.moveHistory[1]=monster.moveHistory[0];
                         monster.moveHistory[0]=static_cast<std::int16_t>(sts::MonsterMoveId::BYRD_STUNNED);
-                        // Native removes the grounded Byrd's Flight (STS_BYRD_GROUNDED_FLIGHT_FIX).
-                        if(sts::byrdGroundedFlightFix())
-                            monster.statusBits&=~(1ULL<<static_cast<int>(sts::MonsterStatus::FLIGHT));
+                        // Native removes the grounded Byrd's Flight.
+                        monster.statusBits&=~(1ULL<<static_cast<int>(sts::MonsterStatus::FLIGHT));
                     }
                     --flight;
                     continue;

@@ -1,8 +1,7 @@
-// STS_PILE_COST_RESET_FIX (default on): a card that lands in the discard,
-// draw or exhaust pile gets costForTurn = cost (Java Soul.update ->
-// clearPowers -> resetAttributes; ExhaustCardEffect.update). A card created
-// straight into a pile keeps its turn cost (ShowCardAndAddToDiscardEffect).
-// =0 restores the legacy engine, which kept the turn cost until end of turn.
+// A card that lands in the discard, draw or exhaust pile gets costForTurn =
+// cost (Java Soul.update -> clearPowers -> resetAttributes;
+// ExhaustCardEffect.update). A card created straight into a pile keeps its turn
+// cost (ShowCardAndAddToDiscardEffect).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 #include "sim/search/CombatKnowledge.h"
@@ -38,11 +37,11 @@ static CardInstance freeCard() {
     return c;
 }
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::CULTIST);
-    const int expected = fixed ? 1 : 0;
+    const int expected = 1;
 
     bc.cards.moveToDiscardPile(freeCard());
     require(bc.cards.discardPile.back().costForTurn == expected, "played card in discard");
@@ -90,12 +89,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        unsetenv("STS_PILE_COST_RESET_FIX");
-        check(true);
-        setenv("STS_PILE_COST_RESET_FIX", "1", 1);
-        check(true);
-        setenv("STS_PILE_COST_RESET_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "pile_cost_reset: OK\n";
         return 0;
     } catch (const std::exception &e) {

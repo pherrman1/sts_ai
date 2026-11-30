@@ -116,8 +116,9 @@ Other variables:
   `import az_bench_native`. The encoder reads it once (`amberMapTokenLimit`).
   `amber_net.input_options_from_ckpt` sets it for tools that load a checkpoint.
 - `STS_AZ_KEYLESS_LOG=1` logs keyless victories to stderr.
-- The driver also inherits the engine fix flags it reaches, for example
-  `STS_MONSTER_POWER_SATURATE_FIX` (§846).
+- The engine fixes the driver reaches, for example the monster power
+  saturation (§846), are unconditional since 2026-11-30; `RunDriver` refuses
+  the folded engine `STS_*_FIX` kill-switches at construction.
 - The [environment-variable reference](../operations/environment-variables.md) documents
   only some of these.
 

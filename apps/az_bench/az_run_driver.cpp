@@ -1165,6 +1165,10 @@ namespace sts::azbench {
             if (std::getenv(removed))
                 throw std::invalid_argument(std::string(removed) +
                                             " was removed 2026-11-30 (fix is unconditional); unset it");
+        // The engine's STS_*_FIX kill-switches, folded 2026-11-30 the same way.
+        if (const char *removed = removedEngineFixFlagInEnv())
+            throw std::invalid_argument(std::string(removed) +
+                                        " was removed 2026-11-30 (fix is unconditional); unset it");
         if (cfg_.ascension < 0 || cfg_.ascension >= kAscensions) throw std::invalid_argument("run driver: ascension 0..20");
         ascension_.store(cfg_.ascension);
         setForceKeys(cfg_.forceKeys);

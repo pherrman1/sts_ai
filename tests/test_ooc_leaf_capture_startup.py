@@ -45,6 +45,11 @@ def main():
         assert removed.returncode != 0 and "STS_HIDDEN_LAYOUT_FIX was removed 2026-11-30 (fix is unconditional)" \
             in removed.stderr, removed.stderr
         assert output.read_bytes() == raw, "removed-fix startup touched the capture"
+        removed = subprocess.run(command, cwd=repo, env={**env, "STS_SHOP_RULES_FIX": "1"}, text=True,
+                                 capture_output=True)
+        assert removed.returncode != 0 and "STS_SHOP_RULES_FIX was removed 2026-11-30 (fix is unconditional)" \
+            in removed.stderr, removed.stderr
+        assert output.read_bytes() == raw, "removed engine-fix startup touched the capture"
         # Explicit misuse fails instead of silently producing no data.
         env["STS_OOC_MCTS"] = "0"
         result = subprocess.run(command, cwd=repo, env=env, text=True, capture_output=True)

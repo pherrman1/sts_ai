@@ -64,7 +64,6 @@ int main() {
                 "the plain draw must still grant screen relics (chests, elites)");
 
         // Calling Bell draws its three relics screenlessly.
-        setenv("STS_CALLING_BELL_CARD_RNG_FIX", "0", 1);
         auto bell = fixture();
         require(bell.obtainRelic(RelicId::CALLING_BELL), "Calling Bell did not open rewards");
         const auto &rewards = bell.info.rewardsContainer;
@@ -75,7 +74,6 @@ int main() {
                 && bell.uncommonRelicPool == std::vector<RelicId>{RelicId::GREMLIN_HORN}
                 && bell.rareRelicPool == std::vector<RelicId>{RelicId::GINGER}, "Calling Bell pools");
         require(bell.deck.size() == 4 && bell.deck.cards[3] == Card(CardId::CURSE_OF_THE_BELL), "Curse of the Bell");
-        unsetenv("STS_CALLING_BELL_CARD_RNG_FIX");
         std::cout << "screenless_relic_pool: OK\n";
         return 0;
     } catch (const std::exception &e) {

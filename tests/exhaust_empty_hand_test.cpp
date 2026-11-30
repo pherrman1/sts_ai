@@ -1,8 +1,7 @@
-// STS_EXHAUST_EMPTY_HAND_FIX (default on): ExhaustMany (Purity, Elixir) does
-// nothing on an empty hand, as Java ExhaustAction ends at once. Purity played
-// as the last card in hand with Letter Opener on its 3rd skill resolves the
-// 5 damage at once (live seed 111200459 s852). =0 restores the legacy engine,
-// which opened an empty selection with the damage queued behind it.
+// ExhaustMany (Purity, Elixir) does nothing on an empty hand, as Java
+// ExhaustAction ends at once. Purity played as the last card in hand with
+// Letter Opener on its 3rd skill resolves the 5 damage at once (live seed
+// 111200459 s852).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 #include "sim/search/Action.h"
@@ -21,7 +20,7 @@ static void require(bool value, const std::string &message) {
 // Fixed seed from this thread's block; no gameplay is driven.
 static constexpr std::uint64_t SEED = 111200071;
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 20);
     gc.act = 1; gc.floorNum = 3;
     BattleContext bc;
@@ -36,25 +35,14 @@ static void check(bool fixed) {
     const int hpBefore = bc.monsters.arr[0].curHp;
     search::Action(search::ActionType::CARD, 0, 0).execute(bc);
 
-    if (fixed) {
-        require(bc.inputState == InputState::PLAYER_NORMAL, "Purity on an empty hand must not open a selection");
-        require(bc.monsters.arr[0].curHp == hpBefore-5, "Letter Opener's damage must resolve with the play");
-        require(bc.cards.exhaustPile.size() == 1 && bc.cards.exhaustPile.back().id == CardId::PURITY, "Purity exhausts");
-    } else {
-        require(bc.inputState == InputState::CARD_SELECT
-            && bc.cardSelectInfo.cardSelectTask == CardSelectTask::EXHAUST_MANY, "legacy opens the empty selection");
-        require(bc.monsters.arr[0].curHp == hpBefore, "legacy keeps the damage queued behind the selection");
-    }
+    require(bc.inputState == InputState::PLAYER_NORMAL, "Purity on an empty hand must not open a selection");
+    require(bc.monsters.arr[0].curHp == hpBefore-5, "Letter Opener's damage must resolve with the play");
+    require(bc.cards.exhaustPile.size() == 1 && bc.cards.exhaustPile.back().id == CardId::PURITY, "Purity exhausts");
 }
 
 int main() {
     try {
-        unsetenv("STS_EXHAUST_EMPTY_HAND_FIX");
-        check(true);
-        setenv("STS_EXHAUST_EMPTY_HAND_FIX", "1", 1);
-        check(true);
-        setenv("STS_EXHAUST_EMPTY_HAND_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "exhaust_empty_hand: OK\n";
         return 0;
     } catch (const std::exception &e) {

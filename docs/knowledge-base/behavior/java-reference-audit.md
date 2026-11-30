@@ -1,7 +1,14 @@
 # STS1 Java reference audit
 
-Last verified: 2026-11-03 for the out-of-combat relic and event audit; 2026-11-02 for the lethal heal, empty-pile and blocked-hit Thorns rows (recalled Java semantics, **Unverified** against the pinned JAR in that change); 2026-10-20 for Mummified Hand; 2026-10-20 for Du-Vu Doll and the relic counter scan; 2026-10-20 for the Spire Shield/Spear death and back-attack rows; 2026-10-19 for half-dead Darkling powers, block on dead monsters, the Mugger death roll and the large slime split; 2026-10-19 for the end-of-turn ethereal exhaust order; 2026-10-18 for powers on dead targets and Curl Up; 2026-10-06 against `desktop-1.0.jar` V2.3.4 and the
+Last verified: 2026-11-30 for the folded engine fix switches (refactor W4-P2); 2026-11-03 for the out-of-combat relic and event audit; 2026-11-02 for the lethal heal, empty-pile and blocked-hit Thorns rows (recalled Java semantics, **Unverified** against the pinned JAR in that change); 2026-10-20 for Mummified Hand; 2026-10-20 for Du-Vu Doll and the relic counter scan; 2026-10-20 for the Spire Shield/Spear death and back-attack rows; 2026-10-19 for half-dead Darkling powers, block on dead monsters, the Mugger death roll and the large slime split; 2026-10-19 for the end-of-turn ethereal exhaust order; 2026-10-18 for powers on dead targets and Curl Up; 2026-10-06 against `desktop-1.0.jar` V2.3.4 and the
 `monster_ai_java_parity` and `first_strong_exclusions` unit tests.
+
+**Folded switches (2026-11-30).** The engine `STS_*_FIX` kill-switches named
+on this page were removed in refactor W4-P2: each fix is unconditional, and
+"default on, `=0` restores" describes the removed switch, not a current
+option. Setting one of those names now stops `one_combat` and the az run
+driver ([environment variables](../operations/environment-variables.md)).
+`STS_NEOW_TRANSFORM_CURSE_FIX` (ADR-0038) still exists.
 
 ## Purpose
 

@@ -1,6 +1,5 @@
-// STS_MUGGER_DEATH_RNG_FIX (default on): a dying Mugger draws aiRng.random(2)
-// for its death sound (Mugger.die -> playDeathSfx); the Looter draws nothing.
-// =0 restores the legacy engine, which drew nothing for either.
+// A dying Mugger draws aiRng.random(2) for its death sound (Mugger.die ->
+// playDeathSfx); the Looter draws nothing.
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -24,7 +23,7 @@ static int slotOf(const BattleContext &bc, MonsterId id) {
     throw std::runtime_error("monster missing from TWO_THIEVES");
 }
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::TWO_THIEVES);
@@ -39,17 +38,12 @@ static void check(bool fixed) {
     const int beforeMugger = bc.aiRng.counter;
     mugger.attacked(bc, mugger.curHp);
     require(!mugger.isAlive(), "the Mugger must die");
-    require(bc.aiRng.counter == beforeMugger + (fixed ? 1 : 0), "Mugger death aiRng draws");
+    require(bc.aiRng.counter == beforeMugger + 1, "Mugger death aiRng draws");
 }
 
 int main() {
     try {
-        unsetenv("STS_MUGGER_DEATH_RNG_FIX");
-        check(true);
-        setenv("STS_MUGGER_DEATH_RNG_FIX", "1", 1);
-        check(true);
-        setenv("STS_MUGGER_DEATH_RNG_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "mugger_death_rng: OK\n";
         return 0;
     } catch (const std::exception &e) {

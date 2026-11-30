@@ -1,8 +1,7 @@
-// STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX (default on): unupgraded True Grit with
-// one other card in hand exhausts it without a cardRandomRng draw, as Java's
-// ExhaustAction(1, true, false, false) moves a hand of at most `amount` cards
-// straight to the exhaust pile (live parity problem 76, seed 111200476 s517).
-// A larger hand still draws once. =0 restores the legacy draw.
+// Unupgraded True Grit with one other card in hand exhausts it without a
+// cardRandomRng draw, as Java's ExhaustAction(1, true, false, false) moves a
+// hand of at most `amount` cards straight to the exhaust pile (live parity
+// problem 76, seed 111200476 s517). A larger hand still draws once.
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 #include "sim/search/Action.h"
@@ -51,14 +50,7 @@ static void check(int others, int expectedDraws) {
 
 int main() {
     try {
-        for (const char *value : {static_cast<const char *>(nullptr), "1"}) {
-            if (value) setenv("STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX", value, 1);
-            else unsetenv("STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX");
-            check(1, 0);
-            check(2, 1);
-        }
-        setenv("STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX", "0", 1);
-        check(1, 1);
+        check(1, 0);
         check(2, 1);
         std::cout << "true_grit_single_card_rng: OK\n";
         return 0;
