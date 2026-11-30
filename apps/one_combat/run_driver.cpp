@@ -405,17 +405,12 @@ void runFullRunOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent,
     const bool inRemoveSelect = gc.screenState == ScreenState::CARD_SELECT
                                 && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
     t_shopV = shopV;
-    if (one_combat::oocActionNNPolicy(gc) && tag("action_nn")) {
-    } else if (actFightProbeAllOocPolicy(gc) && tag("act_fight_probe")) {
-    } else if (one_combat::oocMapRouteSearchPolicy(gc, agent) && tag("map_route_search")) {
-    } else if (one_combat::oocOnePlyMapPolicy(gc, agent) && tag("v4_map")) {
+    if (one_combat::oocOnePlyMapPolicy(gc, agent) && tag("v4_map")) {
     } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
         tag(g_pathV ? "map_path_v" : "map_heuristic");
         if (g_pathV) one_combat::pathVPolicy(gc);
         else search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
     } else if (one_combat::oocOnePlyEventPolicy(gc, agent) && tag("v4_event")) {
-    } else if (g_eventV && gc.screenState == ScreenState::EVENT_SCREEN
-               && gc.curEvent != Event::NEOW && one_combat::eventVPolicy(gc) && tag("event_v")) {
     } else if (gc.screenState == ScreenState::REWARDS) {
         if (!t_oocHypotheticalStep && !t_oocContinuation) { // a hypothetical or branch reward is not a real one
             one_combat::captureE2cPost(gc);
@@ -426,7 +421,6 @@ void runFullRunOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent,
         else if (bossGatedDraftPolicy(gc)) { tag("boss_gated_draft"); }
         else if (one_combat::oocOnePlyCardRewardPolicy(gc, agent)) { tag("v4_card_reward"); }
         else { tag("card_reward_heuristic"); one_combat::serverCardRewardPolicy(gc); }
-    } else if (oocShopBeamPolicy(gc) && tag("shop_beam")) {
     } else if (one_combat::oocOnePlyShopPolicy(gc, agent) && tag("v4_shop")) {
     } else if (shopV && gc.screenState == ScreenState::SHOP_ROOM) {
         tag("shop_v_planner");
@@ -442,12 +436,6 @@ void runFullRunOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent,
                && gc.info.selectScreenType == CardSelectScreenType::UPGRADE) {
         tag("upgrade_select_win");
         one_combat::upgradeSelectWinPolicy(gc);
-    } else if (restV && gc.screenState == ScreenState::REST_ROOM
-               && one_combat::restVPolicy(gc) && tag("rest_v")) {
-    } else if (restV && gc.screenState == ScreenState::CARD_SELECT
-               && gc.info.selectScreenType == CardSelectScreenType::UPGRADE) {
-        tag("upgrade_select_v");
-        one_combat::upgradeSelectVPolicy(gc);
     } else if (one_combat::oocOnePlyBossRelicPolicy(gc, agent) && tag("v4_boss_relic")) {
     } else if (g_bossRelicV && gc.screenState == ScreenState::BOSS_RELIC_REWARDS) {
         tag("boss_relic_v");
@@ -467,9 +455,10 @@ thread_local bool t_oocContinuation = false;
 thread_local bool t_counterfactualHeart1 = false;
 thread_local bool t_counterfactualPpo = false;
 
+// The legacy rest-V layer (STS_REST_V, §19) was removed 2026-11-30; main() refuses the
+// variable. The deployed policy never uses it, so this is constant false.
 bool deployedRestV() {
-    const char *d = std::getenv("STS_REST_V");
-    return d && std::atoi(d) != 0;
+    return false;
 }
 
 long long deployedOocPolicyStep(GameContext &gc, search::ScumSearchAgent2 &agent) {

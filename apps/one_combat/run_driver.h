@@ -108,8 +108,8 @@ std::optional<sts::search::GameAction> rewardRelicRuleAction(const sts::GameCont
 const char *lastOocChainHandler();
 
 // The deployed OOC policy: the non-battle step bestbench plays through
-// runFullRunOOC with live OOC MCTS off (shop value on, rest value from
-// STS_REST_V). Generators whose rows or labels assume the deployed policy call
+// runFullRunOOC with live OOC MCTS off (shop value on, legacy rest-V off;
+// STS_REST_V was removed 2026-11-30). Generators whose rows or labels assume the deployed policy call
 // this instead of a copied chain (ledger §431). Returns the first primitive
 // action executed on gc, or -1 when none went through GameAction::execute; one
 // step can resolve several primitives (all card groups of a reward screen, a
@@ -179,9 +179,7 @@ void vDisconnect();
 int fightSims(const sts::GameContext &gc, int base);
 double potionKeepValue(const sts::GameContext &gc);
 bool bossGatedDraftPolicy(sts::GameContext &gc);
-bool oocShopBeamPolicy(sts::GameContext &gc);
 bool actFightProbeDraftPolicy(sts::GameContext &gc);
-bool actFightProbeAllOocPolicy(sts::GameContext &gc);
 
 extern bool g_oocStrategicTokCheck;
 extern thread_local bool t_tokCheckPending;

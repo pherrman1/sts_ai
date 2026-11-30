@@ -69,8 +69,6 @@ static std::string tr_deckDelta(const std::multiset<std::string> &prev, const st
 
 // Log each pending card reward's OPTIONS + the model's marginal-V (final-floor units,
 // via the server "M" op) so drafts can be graded, not just the pick. skip bar = g_cardSkipThresh.
-// When the OOC action NN is active (STS_OOC_ACTION_NN=1), also query its OA endpoint and
-// show the NN's utility score for each card.
 static void tr_logDraft(GameContext &gc) {
     // The "M" marginals op is server-only. Skip the draft log cleanly when no
     // server is reachable (same vConnect()<0 fail-fast pattern as vTransact),
@@ -88,22 +86,11 @@ static void tr_logDraft(GameContext &gc) {
         std::string resp = vSendRecv(req);
         std::vector<double> marg; { std::istringstream is(resp); double v; while (is >> v) marg.push_back(v); }
 
-        // NN scores for each card option + skip
-        std::vector<double> nnScores;
-        if (g_oocCheckpointNet.ok) {
-            const std::vector<float> state = richFeatureVec(gc);
-            using RT = search::GameAction::RewardsActionType;
-            for (int i = 0; i < cr.size(); ++i) {
-                std::uint32_t abits = search::GameAction(RT::CARD, rIdx, i).bits;
-                nnScores.push_back(g_oocCheckpointNet.predict(state.data(), abits, (int)gc.screenState, gc.act));
-            }
-            std::uint32_t sbits = search::GameAction(RT::SKIP).bits;
-            nnScores.push_back(g_oocCheckpointNet.predict(state.data(), sbits, (int)gc.screenState, gc.act));
-        }
-
         // One-ply strategic scores for each card option + the CARD(rIdx,5) skip:
         // Q(s,a) directly (Tier-B, §72), or V(s') of the successor when
-        // STS_OOC_STRATEGIC_Q=0 (V2 behaviour).
+        // STS_OOC_STRATEGIC_Q=0 (V2 behaviour). Kept unchanged when the checkpoint-NN
+        // display that printed them was removed (2026-11-30): it runs on the kept
+        // g_oocStrategicNet gate, so its removal is a follow-up of its own.
         std::vector<double> oneplyScores;
         if (g_oocStrategicNet.ok) {
             using RT = search::GameAction::RewardsActionType;
@@ -133,60 +120,13 @@ static void tr_logDraft(GameContext &gc) {
             if (m > bestv) { bestv = m; best = i; }
             std::string nm = cr[i].getName(); if (cr[i].isUpgraded()) nm += "+";
             char buf[64];
-            if (i < (int)nnScores.size()) {
-                std::snprintf(buf, sizeof(buf), "%s(V:%+.2f NN:%.3f)", nm.c_str(), m, nnScores[i]);
-                line += buf;
-                if (i < (int)oneplyScores.size())
-                    line += " 1ply:" + std::to_string(oneplyScores[i]);
-                line += "  ";
-            } else {
-                std::snprintf(buf, sizeof(buf), "%s(%+.2f)  ", nm.c_str(), m);
-                line += buf;
-            }
+            std::snprintf(buf, sizeof(buf), "%s(%+.2f)  ", nm.c_str(), m);
+            line += buf;
         }
         line += "-> V_rich picks ";
         line += (bestv < g_cardSkipThresh) ? "SKIP" : (std::string)(cr[best].getName());
-        if (!nnScores.empty()) {
-            int nnBest = 0;
-            for (int i = 1; i < (int)nnScores.size(); ++i)
-                if (nnScores[i] > nnScores[nnBest]) nnBest = i;
-            line += "  NN: skip=" + std::to_string(nnScores.back()) + " picks ";
-            line += (nnBest < cr.size()) ? (std::string)(cr[nnBest].getName()) : "SKIP";
-            if (nnBest > 0 && nnBest != best) line += " [DISAGREE]";
-        }
         std::printf("%s\n", line.c_str());
     }
-}
-
-// Show NN scores for all legal OOC actions with action descriptions.
-static void tr_logOocActions(const char *label, GameContext &gc) {
-    if (!g_oocCheckpointNet.ok) return;
-    const std::vector<float> state = richFeatureVec(gc);
-    auto actions = search::GameAction::getAllActionsInState(gc);
-    if (actions.empty()) return;
-    double best = -1e100; int bestIdx = -1;
-    for (int i = 0; i < (int)actions.size(); ++i) {
-        double s = g_oocCheckpointNet.predict(state.data(), actions[i].bits, (int)gc.screenState, gc.act);
-        std::string desc;
-        if (gc.screenState == ScreenState::REST_ROOM) {
-            int idx = actions[i].getIdx1();
-            if (idx == 0) desc = "HEAL";
-            else if (idx == 1) {
-                int smithIdx = actions[i].getIdx2();
-                if (smithIdx >= 0 && smithIdx < (int)gc.deck.cards.size())
-                    desc = std::string("smith:") + gc.deck.cards[smithIdx].getName();
-                else desc = "smith";
-            } else if (idx == 2) desc = "DIG";
-            else if (idx == 3) desc = "LIFT";
-            else if (idx == 4) desc = "TOKE";
-            else desc = "rest#" + std::to_string(idx);
-        } else {
-            desc = "#" + std::to_string(i);
-        }
-        std::printf("         [NN %s] %s = %.3f\n", label, desc.c_str(), s);
-        if (s > best) { best = s; bestIdx = i; }
-    }
-    std::printf("         [NN %s] -> picks #%d (%.3f)\n", label, bestIdx, best);
 }
 
 // Refight the CURRENT battle K times from a copy of the pre-fight state. Each copy
@@ -290,10 +230,10 @@ void runTraceRun(std::uint64_t seed, int sims, int asc) {
                                     && gc.info.selectScreenType == CardSelectScreenType::REMOVE;
         if (const auto key = search::heartKeyAction(gc, g_collectKeys)) {
             if (gc.screenState == ScreenState::MAP_SCREEN) {
-                flush(); tr_logOocActions("map", gc);
+                flush();
             } else if (gc.screenState == ScreenState::REST_ROOM) {
                 if (!nodeActive) { flush(); nodeActive = true; label = "REST"; }
-                desc = "Recall"; tr_logOocActions("rest", gc);
+                desc = "Recall";
             }
             key->execute(gc);
         } else if (gc.screenState == ScreenState::BATTLE) {
@@ -320,39 +260,25 @@ void runTraceRun(std::uint64_t seed, int sims, int asc) {
             bc.exitBattle(gc);
         } else if (gc.screenState == ScreenState::MAP_SCREEN && gc.curMapNodeY < 14) {
             flush();
-            tr_logOocActions("map", gc);
-            if (!oocActionNNPolicy(gc))
-                if (!oocMapRouteSearchPolicy(gc, agent))
-                    if (!oocOnePlyMapPolicy(gc, agent))
-                        search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
+            if (!oocOnePlyMapPolicy(gc, agent))
+                search::GameAction(one_combat::chooseMapAction(gc)).execute(gc);
         } else if (gc.screenState == ScreenState::EVENT_SCREEN) {
             if (!nodeActive) { flush(); nodeActive = true; label = "EVENT"; desc = tr_event(gc.curEvent); }
-            tr_logOocActions("event", gc);
-            if (!oocActionNNPolicy(gc))
-                if (!oocOnePlyEventPolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
+            if (!oocOnePlyEventPolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
         } else if (gc.screenState == ScreenState::REST_ROOM) {
             if (!nodeActive) { flush(); nodeActive = true; label = "REST"; }
-            tr_logOocActions("rest", gc);
-            if (!oocActionNNPolicy(gc)) {
-                if (!oocOnePlyRestPolicy(gc, agent)) {
-                    if (g_restWin && one_combat::restWinPolicy(gc)) {}
-                    else agent.stepOutOfCombatPolicy(gc);
-                }
+            if (!oocOnePlyRestPolicy(gc, agent)) {
+                if (g_restWin && one_combat::restWinPolicy(gc)) {}
+                else agent.stepOutOfCombatPolicy(gc);
             }
         } else if (gc.screenState == ScreenState::TREASURE_ROOM) {
             if (!nodeActive) { flush(); nodeActive = true; label = "TREASURE"; }
-            tr_logOocActions("treasure", gc);
-            if (!oocActionNNPolicy(gc))
-                if (!oocOnePlyTreasurePolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
+            if (!oocOnePlyTreasurePolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
         } else if (gc.screenState == ScreenState::SHOP_ROOM) {
             if (!nodeActive) { flush(); nodeActive = true; label = "SHOP"; }
-            tr_logOocActions("shop", gc);
-            if (!oocActionNNPolicy(gc))
-                if (!oocShopBeamPolicy(gc))
-                    if (!oocOnePlyShopPolicy(gc, agent)) one_combat::shopVPolicy(gc);
+            if (!oocOnePlyShopPolicy(gc, agent)) one_combat::shopVPolicy(gc);
         } else if (inRemoveSelect) {
-            if (!oocActionNNPolicy(gc))
-                if (!oocShopBeamPolicy(gc)) one_combat::removeSelectVPolicy(gc);
+            one_combat::removeSelectVPolicy(gc);
         } else if (gc.screenState == ScreenState::REWARDS) {
             using RT = search::GameAction::RewardsActionType;
             auto &r = gc.info.rewardsContainer;
@@ -362,15 +288,12 @@ void runTraceRun(std::uint64_t seed, int sims, int asc) {
             else if (g_collectKeys && r.emeraldKey) search::GameAction(RT::KEY, 0).execute(gc);
             else if (g_collectKeys && r.sapphireKey) search::GameAction(RT::KEY, 0).execute(gc);
             else if (r.cardRewardCount == 0) search::GameAction(RT::SKIP).execute(gc);
-            else { tr_logDraft(gc); if (!oocActionNNPolicy(gc)) { if (!oocOnePlyCardRewardPolicy(gc, agent)) one_combat::serverCardRewardPolicy(gc); } }
+            else { tr_logDraft(gc); if (!oocOnePlyCardRewardPolicy(gc, agent)) one_combat::serverCardRewardPolicy(gc); }
         } else if (g_restWin && gc.screenState == ScreenState::CARD_SELECT
                    && gc.info.selectScreenType == CardSelectScreenType::UPGRADE) {
-            tr_logOocActions("upgrade", gc);
-            if (!oocActionNNPolicy(gc))
-                if (!oocOnePlyUpgradeSelectPolicy(gc, agent)) one_combat::upgradeSelectWinPolicy(gc);
+            if (!oocOnePlyUpgradeSelectPolicy(gc, agent)) one_combat::upgradeSelectWinPolicy(gc);
         } else if (gc.screenState == ScreenState::BOSS_RELIC_REWARDS) {
-            if (!oocActionNNPolicy(gc))
-                if (!oocOnePlyBossRelicPolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
+            if (!oocOnePlyBossRelicPolicy(gc, agent)) agent.stepOutOfCombatPolicy(gc);
         } else {
             agent.stepOutOfCombatPolicy(gc);
         }
