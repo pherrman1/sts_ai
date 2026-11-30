@@ -287,7 +287,7 @@ the PR or commit only. Existing dated entries are retained unchanged.
 - Project-fair vs known-RNG separation, Searcher2/3 behavior, particle fallback,
   and counterfactual RNG: [determinism and RNG](../behavior/determinism-and-rng.md)
   and [combat search](../architecture/combat-search.md).
-- Model/environment consumption, `STS_DIST_VNET`, `STS_PVNET`, and arm-specific
+- Model/environment consumption and arm-specific
   load verification: [environment variables](environment-variables.md) and
   [training and inference](../architecture/training-and-inference.md).
 - `bestbench` provenance, producer/consumer headers, paired comparisons, and

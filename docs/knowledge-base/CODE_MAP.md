@@ -99,7 +99,7 @@ before broad repository search.
 | Combat dist | `train_combat_dist.py` | Distributional value, experimental | [training-and-inference.md](architecture/training-and-inference.md) |
 | Combat export | `export_combat_model.py` | Compact-tree text export for native consumption | [training-and-inference.md](architecture/training-and-inference.md) |
 | Win model export | `export_win_model.py` | Win-rest JSON export | [training-and-inference.md](architecture/training-and-inference.md) |
-| OOC checkpoint export | `export_ooc_checkpoint.py` | Checkpoint NN export | [training-and-inference.md](architecture/training-and-inference.md) |
+| OOC checkpoint export (removed) | `export_ooc_checkpoint.py` was removed 2026-11-30 (PR #1251), see git history | Checkpoint NN export | [training-and-inference.md](architecture/training-and-inference.md) |
 | K/search-budget evaluator (removed) | `tools/freeze_ooc_k_budget_experiment.py`, `tools/analyze_ooc_k_budget.py` remain; the `oockbudgeteval` mode with `apps/one_combat/ooc_factor_eval.cpp` (PR #1232) and the manifest builder `tools/make_ooc_k_budget_manifest.py` (PR #1224) were removed 2026-11-30, see git history | history only | [ooc-label-pipeline.md](operations/ooc-label-pipeline.md) |
 | Semantic OOC label pilot | `apps/one_combat/semantic_pilot.cpp` | `oocsemanticcapture` / `oocsemanticeval` — frozen complete semantic siblings, detached execution, existing H=1 continuation, typed payload validation and optional observational combat-label sidecar | [ooc-label-pipeline.md](operations/ooc-label-pipeline.md#semantic-action-pilot) |
 

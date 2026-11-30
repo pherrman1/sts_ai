@@ -52,7 +52,7 @@ run end.
    `PathHistory`, and plays on one continuation seed per fork (`contSeed`, splitmix of seed and fight
    index) with `finishOocCounterfactual(..., maxFights = -1, bootstrap = false)`: to the run end, no
    model bootstrap. `ooc=heart1` lets the `STS_OOC_HEART1` student take every OOC step it encodes inside
-   the continuations (as `potionpriceprobe`'s EXTRA); without it the continuation is the ordinary OOC
+   the continuations (as `potionpriceprobe`'s EXTRA; that mode was removed 2026-11-30); without it the continuation is the ordinary OOC
    chain. `ooc=ppo` (needs `STS_OOC_HEART1`, `STS_OOC_HEART1_PPO=1`, `STS_OOC_MCTS=0`) plays the PPO
    net as the PPO runner's chain does: `heart1::ppoStep` before any rule, with full coverage, no key
    rule, and temperature and salt from the environment; a screen the net has no choice for falls back to
