@@ -37,6 +37,17 @@ set_tests_properties(az_run_driver_stall_log PROPERTIES LABELS "core;smoke"
 add_test(NAME az_run_driver_removed_env COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 1 --fast)
 set_tests_properties(az_run_driver_removed_env PROPERTIES LABELS "core;smoke" ENVIRONMENT "STS_AZ_FIGHT_START_END=0"
                      PASS_REGULAR_EXPRESSION "STS_AZ_FIGHT_START_END was removed 2026-11-30 \\(fix is unconditional\\); unset it")
+# The three Silver wire queue switches folded 2026-11-30 (W4-P3) fail at RunDriver construction, not mid-run in a worker.
+foreach(name STS_SILVER_MONSTER_REACTION_QUEUE STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE STS_SILVER_HEX_DAZED_QUEUE)
+  add_test(NAME az_run_driver_removed_env_${name} COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 1 --fast)
+  set_tests_properties(az_run_driver_removed_env_${name} PROPERTIES LABELS "core;smoke" ENVIRONMENT "${name}=1"
+                       PASS_REGULAR_EXPRESSION "${name} was removed 2026-11-30 \\(fix is unconditional\\); unset it")
+endforeach()
+# The engine's STS_*_FIX kill-switches folded 2026-11-30 fail closed the same way, even when set to the old default.
+add_test(NAME az_run_driver_removed_engine_fix_env COMMAND $<TARGET_FILE:az-run-driver> --workers 1 --games 1 --runs 1 --fast)
+set_tests_properties(az_run_driver_removed_engine_fix_env PROPERTIES LABELS "core;smoke"
+                     ENVIRONMENT "STS_CURL_UP_LETHAL_FIX=1"
+                     PASS_REGULAR_EXPRESSION "STS_CURL_UP_LETHAL_FIX was removed 2026-11-30 \\(fix is unconditional\\); unset it")
 # Death log (--death-log, diagnostic, default off): one record per finished run.
 add_test(NAME az_run_driver_death_log COMMAND $<TARGET_FILE:az-run-driver> --workers 2 --games 3 --runs 6 --fast
          --seed-base 1 --seconds 300 --death-log az_run_driver_death_log.jsonl)

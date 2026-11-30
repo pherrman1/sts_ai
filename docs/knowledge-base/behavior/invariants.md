@@ -1,6 +1,6 @@
 # Important invariants
 
-Last verified: 2026-11-30 for removed-code pointers (ADR-0020); 2026-11-03 for combat-abort and UNDECIDED-exit loss accounting. Older scopes: git history.
+Last verified: 2026-11-30 for the folded engine fix kill-switches (refactor W4-P2) and removed-code pointers (ADR-0020); 2026-11-03 for combat-abort and UNDECIDED-exit loss accounting. Older scopes: git history.
 
 ## Purpose
 
@@ -76,11 +76,11 @@ See
   (`Actions::HealPlayer` from Toy Ornithopter, Reaper and Bite): on
   `PLAYER_VICTORY` every such action runs in queue order before the queue is
   cleared, as Java's `clearPostCombatActions` keeps `HealAction`
-  (`ActionQueue::popPostVictoryAction`, `STS_POST_VICTORY_HEAL_FIX`; CTest
+  (`ActionQueue::popPostVictoryAction`; CTest
   `post_victory_heal`, `thorns_retaliation`).
 - Combat is lost only by HP loss or the loop guards. An empty hand, draw and
-  discard pile is not a loss (`STS_EMPTY_PILE_LOSS_FIX`, default on; the
-  legacy mid-turn `PLAYER_LOSS` is kept behind `=0`). Non-terminating fights
+  discard pile is not a loss (the legacy mid-turn `PLAYER_LOSS` and its
+  `STS_EMPTY_PILE_LOSS_FIX=0` switch were removed 2026-11-30). Non-terminating fights
   end through `executeActions`' turn-cap (`STS_COMBAT_TURN_CAP`, 500 by default) and loop-count guards and the
   native Silver no-progress loop guard (CTest `empty_pile_loss`).
 - Smoke Bomb is a successful combat escape, not a normal rewarded victory. Use

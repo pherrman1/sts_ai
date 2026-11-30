@@ -198,7 +198,7 @@ void runHeadbuttGridChecks() {
         if(louse) javaTarget["powers"].push_back({{"id","Curl Up"},{"amount",curlBefore}});
         if(lastFlight) {
             // Java form: Flight 1 stays until its queued ReducePowerAction
-            // (native removed it at the hit, STS_BYRD_GROUNDED_FLIGHT_FIX).
+            // (native removed it at the hit).
             auto &powers=javaTarget["powers"];
             if(std::none_of(powers.begin(),powers.end(),[](const json &power){return power.at("id")=="Flight";}))
                 powers.push_back({{"id","Flight"},{"amount",1}});
@@ -649,9 +649,7 @@ void runHeadbuttGridChecks() {
         // still queued; its Metallicize reduction is pending in Java and
         // already applied at the hit in native. Metallicize 12 shows the
         // reduction is -8 (#745), not a removal; 8 is removed.
-        for (const int metal : {12, 8}) for (const char *wakeFix : {"1", "0"}) {
-            setenv("STS_LAGAVULIN_WAKE_METALLICIZE_FIX",wakeFix,1);
-            const bool reduce=std::string(wakeFix)=="1";
+        for (const int metal : {12, 8}) {
             GameContext game(CharacterClass::IRONCLAD, 111200071, 0);
             game.act=1; game.floorNum=7;
             BattleContext live; live.init(game, MonsterEncounter::LAGAVULIN);
@@ -668,8 +666,8 @@ void runHeadbuttGridChecks() {
             sts::search::Action(sts::search::ActionType::CARD,live.cards.cardsInHand-1,0).execute(live);
             if(live.inputState!=InputState::CARD_SELECT || live.cardSelectInfo.cardSelectTask!=CardSelectTask::HEADBUTT
                     || laga.hasStatus<MonsterStatus::ASLEEP>() || laga.moveHistory[0]!=MonsterMoveId::LAGAVULIN_SLEEP
-                    || laga.getStatus<MonsterStatus::METALLICIZE>()!=(reduce && metal>8?metal-8:0)
-                    || laga.hasStatus<MonsterStatus::METALLICIZE>()!=(reduce && metal>8))
+                    || laga.getStatus<MonsterStatus::METALLICIZE>()!=(metal>8?metal-8:0)
+                    || laga.hasStatus<MonsterStatus::METALLICIZE>()!=(metal>8))
                 throw std::runtime_error("native Headbutt did not wake the Lagavulin at the hit");
             CombatKnowledgeState knowledge; knowledge.initializeFromLiveBattle(live);
             auto expected=makeSilverBattleStateWire(live,knowledge,makeSilverRunContext(game),0x71519u);
@@ -722,7 +720,7 @@ void runHeadbuttGridChecks() {
                 const auto context=searchContextFromWire(imported.wire);
                 std::cerr << json::diff(json(wireFromSearchState(reference,context)),
                                         json(wireFromSearchState(actual,context))).dump(2) << '\n';
-                throw std::runtime_error(std::string("Lagavulin Headbutt root parity failed, wake fix=")+wakeFix);
+                throw std::runtime_error("Lagavulin Headbutt root parity failed, Metallicize "+std::to_string(metal));
             }
             const sts::search::Action pick(sts::search::ActionType::SINGLE_CARD_SELECT,0);
             pick.execute(actual); pick.execute(reference);
@@ -739,7 +737,6 @@ void runHeadbuttGridChecks() {
             if(one_combat::advisor::importSilverRoot(sleeping).ok)
                 throw std::runtime_error("Lagavulin OPEN on a sleeping Lagavulin was accepted");
         }
-        unsetenv("STS_LAGAVULIN_WAKE_METALLICIZE_FIX");
     }
     {
         // Problem 68 (overnight live play 2026-10-21, seed 111200464): Headbutt

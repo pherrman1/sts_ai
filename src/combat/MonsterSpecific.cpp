@@ -1680,9 +1680,9 @@ void Monster::takeTurn(BattleContext &bc) {     // todo, maybe for monsters that
 
         case MMID::DONU_CIRCLE_OF_POWER:
         {
-            // ApplyPowerAction skips a dead Deca (STS_DEAD_ALLY_STRENGTH_FIX=0 restores).
+            // ApplyPowerAction skips a dead Deca.
             auto &deca = bc.monsters.arr[0];
-            if (!(deca.isDeadOrEscaped() && deadAllyStrengthFix())) deca.buff<MS::STRENGTH>(3);
+            if (!deca.isDeadOrEscaped()) deca.buff<MS::STRENGTH>(3);
             buff<MS::STRENGTH>(3);
         }
             setMove(MonsterMoveId::DONU_BEAM);
@@ -1700,8 +1700,8 @@ void Monster::takeTurn(BattleContext &bc) {     // todo, maybe for monsters that
             auto &deca = *this;
             auto &donu = bc.monsters.arr[1];
             // Java queues block and Plated Armor per monster; both actions
-            // skip a dying target (STS_DEAD_ALLY_BLOCK_FIX=0 restores).
-            const bool donuGains = !(donu.isDying() && !donu.isHalfDead() && deadAllyBlockFix());
+            // skip a dying target.
+            const bool donuGains = !(donu.isDying() && !donu.isHalfDead());
             deca.addBlock(16);
             if (donuGains) donu.addBlock(16);
             if (asc19) {
@@ -1791,8 +1791,8 @@ void Monster::takeTurn(BattleContext &bc) {     // todo, maybe for monsters that
 
         case MMID::SPIRE_SHIELD_FORTIFY: // 2
             addBlock(30);
-            // GainBlockAction skips a dead Spear (STS_DEAD_ALLY_BLOCK_FIX=0 restores).
-            if (!(bc.monsters.arr[1].isDying() && !bc.monsters.arr[1].isHalfDead() && deadAllyBlockFix()))
+            // GainBlockAction skips a dead Spear.
+            if (!(bc.monsters.arr[1].isDying() && !bc.monsters.arr[1].isHalfDead()))
                 bc.monsters.arr[1].addBlock(30);
             if (lastMoveBefore(MonsterMoveId::SPIRE_SHIELD_SMASH) || lastMoveBefore(MonsterMoveId::INVALID)) {
                 setMove(MonsterMoveId::SPIRE_SHIELD_BASH);
@@ -1828,8 +1828,8 @@ void Monster::takeTurn(BattleContext &bc) {     // todo, maybe for monsters that
 
         case MMID::SPIRE_SPEAR_PIERCER: // 2
             buff<MS::STRENGTH>(2);
-            // ApplyPowerAction skips a dead Shield (STS_DEAD_ALLY_STRENGTH_FIX=0 restores).
-            if (!(bc.monsters.arr[0].isDeadOrEscaped() && deadAllyStrengthFix()))
+            // ApplyPowerAction skips a dead Shield.
+            if (!bc.monsters.arr[0].isDeadOrEscaped())
                 bc.monsters.arr[0].buff<MS::STRENGTH>(2);
             if (lastMoveBefore(MonsterMoveId::SPIRE_SPEAR_SKEWER)) {
                 setMove(MonsterMoveId::SPIRE_SPEAR_BURN_STRIKE);
@@ -3239,7 +3239,7 @@ MMID Monster::getMoveForRoll(BattleContext &bc, const MonsterRollInputs &in, int
             const bool usedHaste = miscInfo;
             const bool underHalfHp = in.curHp < in.maxHp/2;
             if (!usedHaste && underHalfHp) {
-                if (timeEaterHasteRollFix()) monsterData = 1; // vanilla marks usedHaste when choosing it
+                monsterData = 1; // vanilla marks usedHaste when choosing it
                 return MonsterMoveId::TIME_EATER_HASTE;
             }
 
@@ -3414,21 +3414,13 @@ void Monster::largeSlimeSplit(BattleContext &bc, const MonsterId mediumSlimeType
     bc.monsters.monstersAlive++;
     // The children take the parent's slot and the next one. In the Slime Boss
     // layout that next slot is the dead boss's, so the count must not grow
-    // past it. STS_SLIME_SPLIT_MONSTER_COUNT_FIX=0 restores the legacy +1.
-    if (slimeSplitMonsterCountFix()) {
-        bc.monsters.monsterCount = std::max(bc.monsters.monsterCount, idx2 + 1);
-    } else {
-        bc.monsters.monsterCount = std::min(bc.monsters.monsterCount+1, 4);
-    }
+    // past it.
+    bc.monsters.monsterCount = std::max(bc.monsters.monsterCount, idx2 + 1);
 
     // Java's split turn rolls in the two SpawnMonsterAction inits above; only
     // SpikeSlime_L then queues a RollMoveAction for itself (the dead slime's
-    // getMove draws nothing more). STS_SLIME_SPLIT_RNG_FIX=0 restores the
-    // legacy engine's two extra rolls for both slimes.
-    if (!slimeSplitRngFix()) {
-        bc.noOpRollMove();
-        bc.monsters.extraRollMoveOnTurn.set(idx2, true);
-    } else if (mediumSlimeType == MonsterId::SPIKE_SLIME_M) {
+    // getMove draws nothing more).
+    if (mediumSlimeType == MonsterId::SPIKE_SLIME_M) {
         bc.noOpRollMove();
     }
     bc.monsterTurnIdx++;
@@ -3581,9 +3573,8 @@ void Monster::returnStasisCard(BattleContext &bc) {
     bc.cards.notifyAddCardToCombat(stasisCard);
     // StasisPower.onDeath queues MakeTempCardInHandAction: under Corruption
     // the game runs the same onCardDrawOrDiscard pass as any card made in hand
-    // (STS_CORRUPTION_HAND_COST_FIX, problem 88).
-    if (bc.player.hasStatus<PS::CORRUPTION>() && bc.cards.cardsInHand < CardManager::MAX_HAND_SIZE
-            && corruptionHandCostFix()) {
+    // (problem 88).
+    if (bc.player.hasStatus<PS::CORRUPTION>() && bc.cards.cardsInHand < CardManager::MAX_HAND_SIZE) {
         bc.cards.moveToHand(stasisCard);
         bc.corruptionHandCostPass();
     } else {

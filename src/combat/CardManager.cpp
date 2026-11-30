@@ -15,9 +15,9 @@
 using namespace sts;
 
 namespace {
-    // Java resetAttributes when a card lands in a pile (STS_PILE_COST_RESET_FIX).
+    // Java resetAttributes when a card lands in a pile.
     CardInstance landed(CardInstance c) {
-        if (c.costForTurn != c.cost && pileCostResetFix()) c.costForTurn = c.cost;
+        if (c.costForTurn != c.cost) c.costForTurn = c.cost;
         return c;
     }
 }

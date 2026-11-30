@@ -1,7 +1,6 @@
-// STS_SLIME_SPLIT_MONSTER_COUNT_FIX (default on): a large slime split grows
-// monsterCount only to cover its two child slots, so a Spike Slime (L) split
-// in slot 0 of the Slime Boss layout leaves monsterCount 3 (live problem 62).
-// =0 restores the legacy +1 per split (capped at 4).
+// A large slime split grows monsterCount only to cover its two child slots, so
+// a Spike Slime (L) split in slot 0 of the Slime Boss layout leaves
+// monsterCount 3 (live problem 62).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -27,7 +26,7 @@ static void splitAt(BattleContext &bc, int idx) {
     bc.monsters.doMonsterTurn(bc);
 }
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::SLIME_BOSS);
@@ -43,7 +42,7 @@ static void check(bool fixed) {
     require(bc.monsters.arr[0].id == MonsterId::SPIKE_SLIME_M && bc.monsters.arr[1].id == MonsterId::SPIKE_SLIME_M,
             "spike split children in slots 0,1");
     require(bc.monsters.monstersAlive == 3, "three slimes alive after the spike split");
-    require(bc.monsters.monsterCount == (fixed ? 3 : 4), "monsterCount after the spike split");
+    require(bc.monsters.monsterCount == 3, "monsterCount after the spike split");
     require(bc.monsters.getTargetableCount() == 3, "targetable count after the spike split");
 
     // Acid Slime (L) in slot 2: children take slots 2 and 3, count 4 either way.
@@ -55,11 +54,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        for (const char *value : {"", "1", "0"}) {
-            if (*value) setenv("STS_SLIME_SPLIT_MONSTER_COUNT_FIX", value, 1);
-            else unsetenv("STS_SLIME_SPLIT_MONSTER_COUNT_FIX");
-            check(std::string(value) != "0");
-        }
+        check();
         std::cout << "slime_split_monster_count: OK\n";
         return 0;
     } catch (const std::exception &e) {

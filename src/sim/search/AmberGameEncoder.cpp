@@ -445,8 +445,8 @@ namespace sts::search {
 
         void shopOptions(Enc &e, const GameContext &gc) {
             const auto &s = gc.info.shop;
-            const bool potionOk = !Shop::rulesFixEnabled()
-                || (gc.potionCount < gc.potionCapacity && !gc.hasRelic(RelicId::SOZU));
+            const bool potionOk =
+                gc.potionCount < gc.potionCapacity && !gc.hasRelic(RelicId::SOZU);
             for (int i = 0; i < 7; ++i) {
                 const int price = s.cardPrice(i);
                 if (price == -1) continue;

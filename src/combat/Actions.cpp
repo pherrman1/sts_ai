@@ -498,7 +498,7 @@ void ActData_BuffEnemy::operator()(BattleContext &bc) const {
     auto &monster = bc.monsters.arr[idx];
     // ApplyPowerAction.update cancels any power on a dead, half-dead or
     // escaped target, buffs included.
-    if (monster.isDeadOrEscaped() && deadTargetDebuffFix()) {
+    if (monster.isDeadOrEscaped()) {
         return;
     }
     withMonsterStatus(s, [&](auto status) { monster.buff<decltype(status)::value>(amount); });
@@ -605,7 +605,7 @@ void ActData_AttackPlayer::operator()(BattleContext &bc) const {
         auto &m=bc.monsters.arr[idx];
         // DamageAction cancels when its source isDying or halfDead: the rest
         // of a multi-hit stops once Thorns kills the attacker.
-        if ((m.isDying() || m.isHalfDead()) && dyingAttackerFix()) return;
+        if (m.isDying() || m.isHalfDead()) return;
         const bool persistent = m.latentDamageMask &&
             (m.moveHistory[0]==MMID::RED_LOUSE_BITE || m.moveHistory[0]==MMID::GREEN_LOUSE_BITE || m.moveHistory[0]==MMID::DARKLING_NIP);
         if(!persistent) { bc.player.attacked(bc, idx, damage); return; }
@@ -657,8 +657,8 @@ void ActData_HealPlayer::operator()(BattleContext &bc) const {
 void ActData_MonsterGainBlock::operator()(BattleContext &bc) const {
         auto &m = bc.monsters.arr[idx];
         // GainBlockAction.update skips a dying or dead target; a half-dead
-        // monster is neither (STS_DEAD_MONSTER_BLOCK_FIX=0 restores).
-        if (m.isDying() && !m.isHalfDead() && deadMonsterBlockFix()) return;
+        // monster is neither.
+        if (m.isDying() && !m.isHalfDead()) return;
         m.block += amount;
     }
 
@@ -674,7 +674,7 @@ void ActData_RollMove::operator()(BattleContext &bc) const {
             : m.id == MonsterId::SPIKE_SLIME_L ? MMID::SPIKE_SLIME_L_SPLIT
             : m.id == MonsterId::SLIME_BOSS ? MMID::SLIME_BOSS_SPLIT : MMID::INVALID;
         const bool splitPending = split != MMID::INVALID && m.moveHistory[0] == split && !bc.intentsHidden
-            && m.isAlive() && slimeSplitRollOrderFix();
+            && m.isAlive();
         m.rollMove(bc);
         if (splitPending) m.setMove(split);
     }
@@ -745,8 +745,7 @@ void ActData_MakeTempCardInHand::operator()(BattleContext &bc) const {
             CardInstance c(card);
             c.uniqueId = bc.cards.nextUniqueCardId++;
             bc.cards.notifyAddCardToCombat(c);
-            if (bc.player.hasStatus<PS::CORRUPTION>() && bc.cards.cardsInHand < CardManager::MAX_HAND_SIZE
-                    && corruptionHandCostFix()) {
+            if (bc.player.hasStatus<PS::CORRUPTION>() && bc.cards.cardsInHand < CardManager::MAX_HAND_SIZE) {
                 // ShowCardAndAddToHandEffect: addToHand, onCardDrawOrDiscard, then setCostForTurn(-9).
                 bc.cards.moveToHand(c);
                 bc.corruptionHandCostPass();
@@ -831,7 +830,7 @@ void ActData_ExhaustRandomCardInHand::operator()(BattleContext &bc) const {
         // Java ExhaustAction without anyNumber exhausts a hand of at most
         // amount cards from the top, with no getRandomCard (live parity
         // problem 76). Only the one-card True Grit case is reachable here.
-        if (!anyNumber && count == 1 && bc.cards.cardsInHand == 1 && trueGritSingleCardRngFix()) {
+        if (!anyNumber && count == 1 && bc.cards.cardsInHand == 1) {
             auto c = bc.cards.hand[0];
             bc.cards.removeFromHandAtIdx(0);
             bc.triggerAndMoveToExhaustPile(c);
@@ -1336,9 +1335,8 @@ void ActData_TimeEaterPlayCardQueueItem::operator()(BattleContext &bc) const {
     }
 
 void ActData_UpgradeAllCardsInHand::operator()(BattleContext &bc) const {
-        const bool onlyUpgradeable = handUpgradeAllFix();
         for (int i = 0; i < bc.cards.cardsInHand; ++i) {
-            if (onlyUpgradeable && !bc.cards.hand[i].canUpgrade()) {
+            if (!bc.cards.hand[i].canUpgrade()) {
                 continue;
             }
             bc.cards.hand[i].upgrade();
@@ -1416,9 +1414,8 @@ void ActData_CodexAction::operator()(BattleContext &bc) const {
     }
 
 void ActData_ExhaustMany::operator()(BattleContext &bc) const {
-        // Java ExhaustAction ends at once on an empty hand
-        // (STS_EXHAUST_EMPTY_HAND_FIX).
-        if (bc.cards.cardsInHand == 0 && exhaustEmptyHandFix()) {
+        // Java ExhaustAction ends at once on an empty hand.
+        if (bc.cards.cardsInHand == 0) {
             return;
         }
         bc.inputState = InputState::CARD_SELECT;
@@ -1566,11 +1563,7 @@ void ActData_HandOfGreedAction::operator()(BattleContext &bc) const {
         }
         // Java GreedAction hits with a NORMAL DamageInfo, so the target's
         // onAttacked reactions run (live problem 106).
-        if (handOfGreedAttackFix()) {
-            m.attacked(bc, damage);
-        } else {
-            m.damage(bc, damage);
-        }
+        m.attacked(bc, damage);
 
         const bool effectTriggered = !m.hasStatus<MS::MINION>()
                 && !m.isAlive()
@@ -1603,9 +1596,8 @@ void ActData_ReaperAction::operator()(BattleContext &bc) const {
 
         if (healAmount > 0) {
             // Java ReaperAction queues HealAction, which clearPostCombatActions
-            // keeps when the hits were lethal, so a lethal Reaper still heals
-            // (STS_POST_VICTORY_HEAL_FIX=0 restores the dropped heal).
-            bc.addToBot( Actions::HealPlayer(healAmount, postVictoryHealFix()) );
+            // keeps when the hits were lethal, so a lethal Reaper still heals.
+            bc.addToBot( Actions::HealPlayer(healAmount, true) );
         }
     }
 

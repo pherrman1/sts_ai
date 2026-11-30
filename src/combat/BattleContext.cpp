@@ -61,6 +61,34 @@ namespace sts {
         return cache.value;
     }
 
+    const char *removedEngineFixFlagInEnv() {
+        static constexpr const char *kRemoved[] = {
+            "STS_ANGER_COPY_COST_FIX", "STS_ANGRY_UNBLOCKED_FIX", "STS_ASTROLABE_COLORLESS_UPGRADE_FIX",
+            "STS_AUTOPLAY_QUEUE_ORDER_FIX", "STS_BLOOD_FOR_BLOOD_COPY_COST_FIX", "STS_BLOOD_POTION_HEAL_FIX",
+            "STS_BYRD_GROUNDED_FLIGHT_FIX", "STS_CALLING_BELL_CARD_RNG_FIX", "STS_CORRUPTION_HAND_COST_FIX",
+            "STS_CORRUPTION_IMMEDIATE_COST_FIX", "STS_CURIOSITY_FIX", "STS_CURL_UP_LETHAL_FIX",
+            "STS_DARK_SHACKLES_FIX", "STS_DEAD_ALLY_BLOCK_FIX", "STS_DEAD_ALLY_STRENGTH_FIX",
+            "STS_DEAD_MONSTER_BLOCK_FIX", "STS_DEAD_TARGET_DEBUFF_FIX", "STS_DU_VU_DOLL_COUNT_FIX",
+            "STS_DYING_ATTACKER_FIX", "STS_EMPTY_PILE_LOSS_FIX", "STS_ENGINE_FIDELITY_FIX",
+            "STS_ENRAGE_ALL_MONSTERS_FIX", "STS_EXHAUST_EMPTY_HAND_FIX", "STS_GOLD_REWARD_IDOL_FIX",
+            "STS_HALF_DEAD_POWER_RESET_FIX", "STS_HAND_OF_GREED_ATTACK_FIX", "STS_HAND_UPGRADE_ALL_FIX",
+            "STS_IMPATIENCE_FIX", "STS_LAGAVULIN_WAKE_METALLICIZE_FIX", "STS_MAGNETISM_FIX",
+            "STS_MATRYOSHKA_COUNTER_FIX", "STS_MAYHEM_AFTER_DRAW_FIX", "STS_MONSTER_POWER_SATURATE_FIX",
+            "STS_MUGGER_DEATH_RNG_FIX", "STS_MUMMIFIED_HAND_PLAYED_CARD_FIX", "STS_NECRONOMICON_AUTOPLAY_FIX",
+            "STS_NLOTHS_FACE_COUNTER_FIX", "STS_OLD_COIN_GOLD_FIX", "STS_OOC_ENTROPIC_BREW_FIX",
+            "STS_OOC_TOY_ORNITHOPTER_FIX", "STS_PANACHE_FIX", "STS_PILE_COST_RESET_FIX",
+            "STS_POST_VICTORY_HEAL_FIX", "STS_PURGE_COPY_CAN_USE_FIX", "STS_REWARDLESS_COMBAT_RNG_FIX",
+            "STS_SHACKLED_OVERFLOW_FIX", "STS_SHOP_RULES_FIX", "STS_SLIME_SPLIT_MONSTER_COUNT_FIX",
+            "STS_SLIME_SPLIT_RNG_FIX", "STS_SLIME_SPLIT_ROLL_ORDER_FIX", "STS_SPIRE_SURROUNDED_DEATH_FIX",
+            "STS_STRIKE_COUNT_FIX", "STS_THORNS_BLOCKED_HIT_FIX", "STS_TIME_EATER_HASTE_ROLL_FIX",
+            "STS_TRIP_COST_FIX", "STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX", "STS_UNPLAYABLE_AUTOPLAY_FIX",
+            "STS_UPGRADE_COST_DELTA_FIX"
+        };
+        for (const char *name : kRemoved)
+            if (std::getenv(name)) return name;
+        return nullptr;
+    }
+
     bool cachedFixFlag(CachedFixFlag &cache, const char *name) {
         const std::uint32_t epoch = engineFlagEpoch();
         if (cache.epoch != epoch) {
@@ -68,246 +96,6 @@ namespace sts {
             cache.epoch = epoch;
         }
         return cache.value;
-    }
-
-    bool deadTargetDebuffFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DEAD_TARGET_DEBUFF_FIX");
-    }
-
-    bool curlUpLethalFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_CURL_UP_LETHAL_FIX");
-    }
-
-    bool angryUnblockedFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_ANGRY_UNBLOCKED_FIX");
-    }
-
-    bool timeEaterHasteRollFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_TIME_EATER_HASTE_ROLL_FIX");
-    }
-
-    bool angerCopyCostFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_ANGER_COPY_COST_FIX");
-    }
-
-    bool upgradeCostDeltaFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_UPGRADE_COST_DELTA_FIX");
-    }
-
-    bool tripCostFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_TRIP_COST_FIX");
-    }
-
-    bool byrdGroundedFlightFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_BYRD_GROUNDED_FLIGHT_FIX");
-    }
-
-    bool panacheFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_PANACHE_FIX");
-    }
-
-    bool deadMonsterBlockFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DEAD_MONSTER_BLOCK_FIX");
-    }
-
-    bool deadAllyBlockFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DEAD_ALLY_BLOCK_FIX");
-    }
-
-    bool deadAllyStrengthFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DEAD_ALLY_STRENGTH_FIX");
-    }
-
-    bool enrageAllMonstersFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_ENRAGE_ALL_MONSTERS_FIX");
-    }
-
-    bool muggerDeathRngFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_MUGGER_DEATH_RNG_FIX");
-    }
-
-    bool spireSurroundedDeathFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_SPIRE_SURROUNDED_DEATH_FIX");
-    }
-
-    // STS_MUMMIFIED_HAND_PLAYED_CARD_FIX: unset or 1 = Mummified Hand never
-    // picks the Power being played. Java's GameActionManager keeps the played
-    // card's item in cardQueue while onUseCard runs, and MummifiedHand removes
-    // every queued card from its candidates; native pops the item into
-    // curCardQueueItem first (live parity problem 48). 0 = the legacy pick,
-    // which counts the played Power; other values are fatal.
-    bool mummifiedHandPlayedCardFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_MUMMIFIED_HAND_PLAYED_CARD_FIX");
-    }
-
-    bool postVictoryHealFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_POST_VICTORY_HEAL_FIX");
-    }
-
-    bool emptyPileLossFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_EMPTY_PILE_LOSS_FIX");
-    }
-
-    bool thornsBlockedHitFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_THORNS_BLOCKED_HIT_FIX");
-    }
-
-    // STS_BLOOD_FOR_BLOOD_COPY_COST_FIX: unset or 1 = a generated Blood for
-    // Blood gets BloodForBlood.makeCopy()'s updateCost(-damagedThisCombat)
-    // (javap, live parity problem 76). 0 = the legacy base cost of 4; other
-    // values are fatal.
-    bool bloodForBloodCopyCostFix() {
-        const char *value = std::getenv("STS_BLOOD_FOR_BLOOD_COPY_COST_FIX");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_BLOOD_FOR_BLOOD_COPY_COST_FIX must be 0 or 1");
-    }
-
-    // STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX: unset or 1 = unupgraded True Grit
-    // exhausts a lone hand card without a cardRandomRng draw, as Java's
-    // ExhaustAction(1, true, false, false) does (live parity problem 76).
-    // 0 = the legacy draw; other values are fatal.
-    bool trueGritSingleCardRngFix() {
-        const char *value = std::getenv("STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_TRUE_GRIT_SINGLE_CARD_RNG_FIX must be 0 or 1");
-    }
-
-    bool slimeSplitRngFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_SLIME_SPLIT_RNG_FIX");
-    }
-
-    bool slimeSplitRollOrderFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_SLIME_SPLIT_ROLL_ORDER_FIX");
-    }
-
-    bool dyingAttackerFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DYING_ATTACKER_FIX");
-    }
-
-    bool bloodPotionHealFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_BLOOD_POTION_HEAL_FIX");
-    }
-
-    bool halfDeadPowerResetFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_HALF_DEAD_POWER_RESET_FIX");
-    }
-
-    bool strikeCountFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_STRIKE_COUNT_FIX");
-    }
-
-    bool pileCostResetFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_PILE_COST_RESET_FIX");
-    }
-
-    bool corruptionHandCostFix() {
-        const char *value = std::getenv("STS_CORRUPTION_HAND_COST_FIX");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_CORRUPTION_HAND_COST_FIX must be 0 or 1");
-    }
-
-    bool handUpgradeAllFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_HAND_UPGRADE_ALL_FIX");
-    }
-
-    bool exhaustEmptyHandFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_EXHAUST_EMPTY_HAND_FIX");
-    }
-
-    bool mayhemAfterDrawFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_MAYHEM_AFTER_DRAW_FIX");
-    }
-
-    bool unplayableAutoplayFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_UNPLAYABLE_AUTOPLAY_FIX");
-    }
-
-    bool autoplayQueueOrderFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_AUTOPLAY_QUEUE_ORDER_FIX");
-    }
-
-    bool purgeCopyCanUseFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_PURGE_COPY_CAN_USE_FIX");
-    }
-
-    bool lagavulinWakeMetallicizeFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_LAGAVULIN_WAKE_METALLICIZE_FIX");
-    }
-
-    bool magnetismFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_MAGNETISM_FIX");
-    }
-
-    bool slimeSplitMonsterCountFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_SLIME_SPLIT_MONSTER_COUNT_FIX");
-    }
-
-    bool curiosityFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_CURIOSITY_FIX");
-    }
-
-    bool darkShacklesFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_DARK_SHACKLES_FIX");
-    }
-
-    bool impatienceFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_IMPATIENCE_FIX");
-    }
-
-    bool corruptionImmediateCostFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_CORRUPTION_IMMEDIATE_COST_FIX");
-    }
-
-    bool necronomiconAutoplayFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_NECRONOMICON_AUTOPLAY_FIX");
-    }
-
-    bool handOfGreedAttackFix() {
-        thread_local CachedFixFlag cache;
-        return cachedFixFlag(cache, "STS_HAND_OF_GREED_ATTACK_FIX");
     }
 }
 
@@ -1116,13 +904,10 @@ void BattleContext::executeActions() {
             // keeps; every one of them runs, in queue order, before the fight
             // ends. Everything else in the queue is dropped.
             if (outcome == Outcome::PLAYER_VICTORY && actionQueue.hasPostVictoryAction()) {
-                // STS_POST_VICTORY_HEAL_FIX=0 restores the legacy path, which
-                // ran only the first flagged action.
-                const bool drainAll = postVictoryHealFix();
                 do {
                     auto a = std::move(actionQueue.popPostVictoryAction());
                     a(*this);
-                } while (drainAll && outcome == Outcome::PLAYER_VICTORY
+                } while (outcome == Outcome::PLAYER_VICTORY
                          && actionQueue.hasPostVictoryAction());
                 actionQueue.clear();
             }
@@ -1147,24 +932,11 @@ void BattleContext::executeActions() {
             continue;
         }
 
-        // Legacy "can't win" rule: the game has no such loss (only HP 0
-        // loses; Combust, Juggernaut, Metallicize, Plated Armor, Mercury
-        // Hourglass, Stone Calendar, applied Poison and potions still win
-        // with no cards). STS_EMPTY_PILE_LOSS_FIX=0 restores it; otherwise
-        // the turn-cap guard above (STS_COMBAT_TURN_CAP) and Silver's loop guard bound the fight.
-        if (cards.cardsInHand + cards.discardPile.size() + cards.drawPile.size() == 0
-                && !emptyPileLossFix()) {
-            bool hasDamageWithoutCards = player.hasStatus<PS::OMEGA>() ||
-                    player.hasStatus<PS::THORNS>() ||
-                    player.bomb1 ||
-                    player.bomb2 ||
-                    player.bomb3;
-
-            if (!hasDamageWithoutCards && monsters.arr[0].id != MonsterId::TRANSIENT) {
-                outcome = Outcome::PLAYER_LOSS;
-                break;
-            }
-        }
+        // An empty hand, draw and discard pile is not a loss: the game has no
+        // such rule (only HP 0 loses; Combust, Juggernaut, Metallicize, Plated
+        // Armor, Mercury Hourglass, Stone Calendar, applied Poison and potions
+        // still win with no cards). The turn-cap guard above
+        // (STS_COMBAT_TURN_CAP) and Silver's loop guard bound the fight.
 
         if (outcome != Outcome::UNDECIDED) {
             break;
@@ -1246,9 +1018,8 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
     // GameActionManager.getNextAction: canPlayCard = canUse || dontTriggerOnUseCard,
     // with no purgeOnUse exception, so a replay copy (Duplication, Double Tap,
     // Burst, Echo Form, Necronomicon) is also stopped by Velvet Choker, a dead
-    // target or any other canUse failure (STS_PURGE_COPY_CAN_USE_FIX).
-    const bool purgeBypass = item.purgeOnUse && !purgeCopyCanUseFix();
-    const bool canUseCard = purgeBypass || (item.triggerOnUse && chokerAllowsPlay && c.canUse(*this, item.target, item.autoplay) && (!c.requiresTarget() || monsters.arr[item.target].isTargetable()));
+    // target or any other canUse failure.
+    const bool canUseCard = item.triggerOnUse && chokerAllowsPlay && c.canUse(*this, item.target, item.autoplay) && (!c.requiresTarget() || monsters.arr[item.target].isTargetable());
     if (canUseCard) { // not sure if this is correct,
 //        canPlayCard = true; // what is this for......
 
@@ -1268,7 +1039,7 @@ void BattleContext::playCardQueueItem(CardQueueItem playItem) {
 
     // A purge copy that cannot be used only poofs (UseCardAction: purgeOnUse ->
     // ShowCardAndPoofAction); it never reaches a pile.
-    if (!canUseCard && !item.purgeOnUse && item.triggerOnUse && item.autoplay && unplayableAutoplayFix()) {
+    if (!canUseCard && !item.purgeOnUse && item.triggerOnUse && item.autoplay) {
         // GameActionManager: an autoplayed card that cannot be used gets
         // dontTriggerOnUseCard and a UseCardAction at the bottom, which only
         // routes it (UseCardAction's exhaustCard = exhaustOnUseOnce || exhaust).
@@ -1418,12 +1189,10 @@ void BattleContext::useAttackCard() {
             addToBot( Actions::AttackEnemy(t, calculateCardDamage(c, t, up ? 8 : 6)) );
             {
                 // Java Anger.use queues makeStatEquivalentCopy(), which keeps cost and costForTurn
-                // (e.g. a Confusion roll); STS_ANGER_COPY_COST_FIX=0 restores the base-cost copy.
+                // (e.g. a Confusion roll).
                 CardInstance copy(CardId::ANGER, up);
-                if (angerCopyCostFix()) {
-                    copy.cost = c.cost;
-                    copy.costForTurn = c.costForTurn;
-                }
+                copy.cost = c.cost;
+                copy.costForTurn = c.costForTurn;
                 addToBot( Actions::MakeTempCardInDiscard(copy, 1) );
             }
             break;
@@ -1437,7 +1206,7 @@ void BattleContext::useAttackCard() {
         case CardId::BITE:
             addToBot( Actions::AttackEnemy(t, calculateCardDamage(c, t, up ? 8 : 7)) );
             // Java keeps HealAction after the killing blow (clearPostCombatActions).
-            addToBot( Actions::HealPlayer(up ? 3 : 2, postVictoryHealFix()) );
+            addToBot( Actions::HealPlayer(up ? 3 : 2, true) );
             break;
 
         case CardId::BODY_SLAM:
@@ -1539,8 +1308,8 @@ void BattleContext::useAttackCard() {
         case CardId::PERFECTED_STRIKE: {
             // hack because we calculate strikeCount while non purge cards are still in hand.
             // A Havoc/Mayhem autoplay took the card off the draw pile, so Java's
-            // countCards (hand, draw, discard) does not see it (STS_STRIKE_COUNT_FIX).
-            const bool offPile = item.autoplay && !item.purgeOnUse && strikeCountFix();
+            // countCards (hand, draw, discard) does not see it.
+            const bool offPile = item.autoplay && !item.purgeOnUse;
             const int strikeDmg = (cards.strikeCount - (offPile ? 1 : 0)) * (up ? 3 : 2);
             const int baseDamage = 6 + strikeDmg;
             addToBot( Actions::AttackEnemy(t, calculateCardDamage(c, t, baseDamage)) );
@@ -1717,22 +1486,16 @@ void BattleContext::useSkillCard() {
             addToBot( Actions::PutRandomCardsInDrawPile(CardType::SKILL, up ? 5 : 3) );
             break;
 
-        case CardId::DARK_SHACKLES:
+        case CardId::DARK_SHACKLES: {
             // Java: StrengthPower(-magic), then GainStrengthPower(magic) only
             // when the target has no Artifact at use time.
-            if (darkShacklesFix()) {
-                const bool hadArtifact = monsters.arr[t].hasStatus<MS::ARTIFACT>();
-                addToBot( Actions::DebuffEnemy<MS::STRENGTH>(t, up ? -15 : -9) );
-                if (!hadArtifact) {
-                    addToBot( Actions::BuffEnemy<MS::SHACKLED>(t, up ? 15 : 9) );
-                }
-                break;
-            }
-            addToBot( Actions::DebuffEnemy<MS::STRENGTH>(t, up ? 15 : 9) );
-            if (monsters.arr[t].hasStatus<MS::ARTIFACT>()) {
+            const bool hadArtifact = monsters.arr[t].hasStatus<MS::ARTIFACT>();
+            addToBot( Actions::DebuffEnemy<MS::STRENGTH>(t, up ? -15 : -9) );
+            if (!hadArtifact) {
                 addToBot( Actions::BuffEnemy<MS::SHACKLED>(t, up ? 15 : 9) );
             }
             break;
+        }
 
         case CardId::DEEP_BREATH:
             if (!cards.discardPile.empty()) {
@@ -1807,7 +1570,7 @@ void BattleContext::useSkillCard() {
             bool hasAttack = false;
             for (int i = 0; i < cards.cardsInHand; ++i) {
                 if (cards.hand[i].getType() == CardType::ATTACK) {
-                    hasAttack = impatienceFix();
+                    hasAttack = true;
                     break;
                 }
             }
@@ -1998,7 +1761,7 @@ void BattleContext::usePowerCard() {
             // cost 0 (modifyCostForCombat(-9)), before UseCardAction's relic
             // hooks (Mummified Hand) run. Corruption.use builds no action when
             // the power is already held.
-            if (!player.hasStatus<PS::CORRUPTION>() && corruptionImmediateCostFix()) cards.onBuffCorruption();
+            if (!player.hasStatus<PS::CORRUPTION>()) cards.onBuffCorruption();
             addToBot( Actions::BuffPlayer<PS::CORRUPTION>() );
             break;
 
@@ -2107,7 +1870,7 @@ void BattleContext::onUseAttackCard() {
     }
 
     if (p.hasStatus<PS::PANACHE>() && --p.panacheCounter <= 0) {
-        if (panacheFix()) p.panacheCounter = 5;
+        p.panacheCounter = 5;
         addToBot( Actions::DamageAllEnemy(p.getStatus<PS::PANACHE>()) );
     }
 
@@ -2162,9 +1925,7 @@ void BattleContext::onUseAttackCard() {
     // Java Necronomicon.onUseCard: ((costForTurn >= 2 && !freeToPlayOnce) ||
     // (X-cost && energyOnUse >= 2)) && activated. Havoc/Mayhem/Distilled Chaos
     // autoplays and purge copies are not excluded.
-    const bool necronomiconCost = necronomiconAutoplayFix()
-        ? (c.costForTurn >= 2 && !c.freeToPlayOnce) || (c.isXCost() && item.energyOnUse >= 2)
-        : !item.freeToPlay && !item.purgeOnUse && (c.costForTurn >= 2 || c.isXCost() && item.energyOnUse >= 2);
+    const bool necronomiconCost = (c.costForTurn >= 2 && !c.freeToPlayOnce) || (c.isXCost() && item.energyOnUse >= 2);
     if (p.hasRelic<R::NECRONOMICON>() && !p.haveUsedNecronomiconThisTurn && necronomiconCost) {
         queuePurgeCard(c, item.target);
         p.haveUsedNecronomiconThisTurn = true;
@@ -2243,7 +2004,7 @@ void BattleContext::onUseSkillCard() {
     }
 
     if (p.hasStatus<PS::PANACHE>() && --p.panacheCounter <= 0) {
-        if (panacheFix()) p.panacheCounter = 5;
+        p.panacheCounter = 5;
         addToBot( Actions::DamageAllEnemy(p.getStatus<PS::PANACHE>()) );
     }
 
@@ -2291,17 +2052,10 @@ void BattleContext::onUseSkillCard() {
 
     // Gremlin Nob's AngerPower is the owner's own power; in Colosseum Nobs it
     // sits in slot 1 behind the Taskmaster. Its ApplyPowerAction skips a dead
-    // owner (STS_ENRAGE_ALL_MONSTERS_FIX=0 restores the slot-0-only check).
-    if (enrageAllMonstersFix()) {
-        for (int i = 0; i < monsters.monsterCount; ++i) {
-            auto &m = monsters.arr[i];
-            if (m.hasStatus<MS::ENRAGE>() && !m.isDeadOrEscaped()) {
-                m.buff<MS::STRENGTH>(m.getStatus<MS::ENRAGE>());
-            }
-        }
-    } else {
-        auto &m = monsters.arr[0];
-        if (m.hasStatus<MS::ENRAGE>()) {
+    // owner.
+    for (int i = 0; i < monsters.monsterCount; ++i) {
+        auto &m = monsters.arr[i];
+        if (m.hasStatus<MS::ENRAGE>() && !m.isDeadOrEscaped()) {
             m.buff<MS::STRENGTH>(m.getStatus<MS::ENRAGE>());
         }
     }
@@ -2335,7 +2089,7 @@ void BattleContext::onUsePowerCard() {
     }
 
     if (p.hasStatus<PS::PANACHE>() && --p.panacheCounter <= 0) {
-        if (panacheFix()) p.panacheCounter = 5;
+        p.panacheCounter = 5;
         addToBot( Actions::DamageAllEnemy(p.getStatus<PS::PANACHE>()) );
     }
 
@@ -2367,13 +2121,10 @@ void BattleContext::onUsePowerCard() {
 
     // CuriosityPower.onUseCard: a Power play queues ApplyPowerAction(Strength)
     // at the bottom for each monster holding Curiosity (the Awakened One).
-    // STS_CURIOSITY_FIX=0 restores the legacy engine, where it did nothing.
-    if (curiosityFix()) {
-        for (int i = 0; i < monsters.monsterCount; ++i) {
-            const auto &m = monsters.arr[i];
-            if (m.hasStatus<MS::CURIOSITY>()) {
-                addToBot( Actions::BuffEnemy<MS::STRENGTH>(i, m.getStatus<MS::CURIOSITY>()) );
-            }
+    for (int i = 0; i < monsters.monsterCount; ++i) {
+        const auto &m = monsters.arr[i];
+        if (m.hasStatus<MS::CURIOSITY>()) {
+            addToBot( Actions::BuffEnemy<MS::STRENGTH>(i, m.getStatus<MS::CURIOSITY>()) );
         }
     }
 }
@@ -2406,7 +2157,7 @@ void BattleContext::onUseStatusOrCurseCard() {
     }
 
     if (p.hasStatus<PS::PANACHE>() && --p.panacheCounter <= 0) {
-        if (panacheFix()) p.panacheCounter = 5;
+        p.panacheCounter = 5;
         addToBot( Actions::DamageAllEnemy(p.getStatus<PS::PANACHE>()) );
     }
 
@@ -2780,10 +2531,8 @@ void BattleContext::drinkPotion(int idx, int target) {
 
 
         case Potion::BLOOD_POTION: {
-            // BloodPotion potency is 20% of max HP, 40% with Sacred Bark; the
-            // legacy engine had the two swapped (STS_BLOOD_POTION_HEAL_FIX=0).
-            const bool doubled = bloodPotionHealFix() ? hasBark : !hasBark;
-            int healAmt = static_cast<int>((static_cast<float>(player.maxHp * (doubled ? 40 : 20)) / 100.0f));
+            // BloodPotion potency is 20% of max HP, 40% with Sacred Bark.
+            int healAmt = static_cast<int>((static_cast<float>(player.maxHp * (hasBark ? 40 : 20)) / 100.0f));
             addToBot(Actions::HealPlayer(healAmt));
             break;
         }
@@ -3050,13 +2799,9 @@ void BattleContext::playTopCardInDrawPile(int monsterTargetIdx, bool exhausts) {
     item.exhaustOnUse = exhausts;
     item.autoplay = true;
     item.freeToPlay = true; // todo remove the autoplay boolean? added this instead
-    if (autoplayQueueOrderFix()) {
-        // NewQueueCardAction(card, target, false, true): addCardQueueItem(item,
-        // false) appends, so several autoplays (Distilled Chaos) play FIFO.
-        addToBotCard(item);
-    } else {
-        addToTopCard(item);
-    }
+    // NewQueueCardAction(card, target, false, true): addCardQueueItem(item,
+    // false) appends, so several autoplays (Distilled Chaos) play FIFO.
+    addToBotCard(item);
 }
 
 void BattleContext::moveToHandHelper(CardInstance c) {
@@ -3405,8 +3150,7 @@ void BattleContext::mummifiedHandOnUsePower() {
 
     for (int i = matchingIdxList.size()-1; i >= 0; --i) {
         const auto uniqueId = cards.hand[matchingIdxList[i]].getUniqueId();
-        const bool beingPlayed = uniqueId == curCardQueueItem.card.getUniqueId()
-                && mummifiedHandPlayedCardFix();
+        const bool beingPlayed = uniqueId == curCardQueueItem.card.getUniqueId();
         if (beingPlayed || cardQueue.containsCardWithId(uniqueId)) {
             matchingIdxList.remove(i);
         }
@@ -3551,7 +3295,7 @@ void BattleContext::chooseDiscardToHandCard(int discardIdx, bool forZeroCost) {
 
 CardInstance BattleContext::generatedCombatCard(CardId id) const {
     CardInstance c(id);
-    if (id == CardId::BLOOD_FOR_BLOOD && player.timesDamagedThisCombat > 0 && bloodForBloodCopyCostFix()) {
+    if (id == CardId::BLOOD_FOR_BLOOD && player.timesDamagedThisCombat > 0) {
         c.updateCost(-player.timesDamagedThisCombat);
     }
     return c;
@@ -3569,13 +3313,10 @@ void BattleContext::chooseDiscoveryCard(CardId id) {
 
     for (int i = 0; i < discoveryAmount; ++i) {
         if (cards.cardsInHand + 1 <= CardManager::MAX_HAND_SIZE) {
-            if (player.hasStatus<PS::CORRUPTION>() && corruptionHandCostFix()) {
+            if (player.hasStatus<PS::CORRUPTION>()) {
                 cards.createTempCardInHand(c);
                 corruptionHandCostPass();
                 continue;
-            }
-            if (player.hasStatus<PS::CORRUPTION>() && c.getType() == CardType::SKILL) {
-                c.setCostForTurn(-9);
             }
             cards.createTempCardInHand(c);
 

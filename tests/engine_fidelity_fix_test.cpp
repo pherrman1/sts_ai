@@ -1,6 +1,5 @@
-// STS_ENGINE_FIDELITY_FIX (default on): Neow HP options, Ectoplasm's act
-// limit and Torii on event damage follow the game; =0 restores the legacy
-// simulator rules.
+// Neow HP options, Ectoplasm's act limit and Torii on event damage follow the
+// game.
 #include "game/GameContext.h"
 
 #include <cstdlib>
@@ -25,18 +24,18 @@ static void neowHp(Neow::Bonus bonus, Neow::Drawback drawback, int maxHp, int cu
             std::string(what) + ": got " + std::to_string(gc.curHp) + "/" + std::to_string(gc.maxHp));
 }
 
-static void check(bool fixed) {
+static void check() {
     using B = Neow::Bonus;
     using D = Neow::Drawback;
     // hp_bonus = (int)(75 * 0.1f) = 7; increaseMaxHp heals the same amount.
-    neowHp(B::TEN_PERCENT_HP_BONUS, D::NO_GOLD, 82, fixed ? 75 : 68, "10% max HP bonus");
-    neowHp(B::TWENTY_PERCENT_HP_BONUS, D::NO_GOLD, fixed ? 89 : 90, fixed ? 82 : 68, "20% max HP bonus");
-    neowHp(B::HUNDRED_GOLD, D::TEN_PERCENT_HP_LOSS, fixed ? 68 : 67, fixed ? 68 : 67, "10% max HP loss");
+    neowHp(B::TEN_PERCENT_HP_BONUS, D::NO_GOLD, 82, 75, "10% max HP bonus");
+    neowHp(B::TWENTY_PERCENT_HP_BONUS, D::NO_GOLD, 89, 82, "20% max HP bonus");
+    neowHp(B::HUNDRED_GOLD, D::TEN_PERCENT_HP_LOSS, 68, 68, "10% max HP loss");
     // currentHealth / 10 * 3 = 18 damage from 68.
-    neowHp(B::HUNDRED_GOLD, D::PERCENT_DAMAGE, 75, fixed ? 50 : 42, "30% damage");
+    neowHp(B::HUNDRED_GOLD, D::PERCENT_DAMAGE, 75, 50, "30% damage");
 
     GameContext gc(CharacterClass::IRONCLAD, SEED, 20);
-    // Already game-exact in both modes: the deck's curse count skips untransformable curses.
+    // Game-exact: the deck's curse count skips untransformable curses.
     require(!gc.canAddOneTimeEvent(Event::THE_DIVINE_FOUNTAIN), "Ascender's Bane alone must not allow the Fountain");
     gc.deck.obtain(gc, CardId::REGRET);
     require(gc.canAddOneTimeEvent(Event::THE_DIVINE_FOUNTAIN), "Regret must make the Fountain eligible");
@@ -44,12 +43,12 @@ static void check(bool fixed) {
     gc.act = 1;
     require(gc.relicCanSpawn(RelicId::ECTOPLASM, false), "Ectoplasm must spawn in act 1");
     gc.act = 2;
-    require(gc.relicCanSpawn(RelicId::ECTOPLASM, false) == !fixed, "Ectoplasm after act 1");
+    require(!gc.relicCanSpawn(RelicId::ECTOPLASM, false), "Ectoplasm after act 1");
 
     gc.obtainRelic(RelicId::TORII);
     const int before = gc.curHp;
     gc.damagePlayer(5);
-    require(before - gc.curHp == (fixed ? 5 : 1), "Torii and event damage");
+    require(before - gc.curHp == 5, "Torii and event damage");
     const int beforeOwned = gc.curHp;
     gc.damagePlayer(5, true); // Shining Light, Wing Statue and World of Goop name the player as owner
     require(beforeOwned - gc.curHp == 1, "Torii and player-owned event damage");
@@ -57,12 +56,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        unsetenv("STS_ENGINE_FIDELITY_FIX");
-        check(true);
-        setenv("STS_ENGINE_FIDELITY_FIX", "1", 1);
-        check(true);
-        setenv("STS_ENGINE_FIDELITY_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "engine_fidelity_fix: OK\n";
         return 0;
     } catch (const std::exception &e) {

@@ -1,9 +1,8 @@
-// STS_STRIKE_COUNT_FIX (default on): Perfected Strike counts Strikes in hand,
-// draw and discard only, as Java PerfectedStrike.countCards. A Havoc/Mayhem
-// autoplay (PlayTopCardAction) takes the card off the draw pile, so it does
-// not count itself; played from hand it does (AbstractPlayer.useCard calls
-// calculateCardDamage before hand.removeCard). =0 restores the legacy engine,
-// which counted the autoplayed card too.
+// Perfected Strike counts Strikes in hand, draw and discard only, as Java
+// PerfectedStrike.countCards. A Havoc/Mayhem autoplay (PlayTopCardAction) takes
+// the card off the draw pile, so it does not count itself; played from hand it
+// does (AbstractPlayer.useCard calls calculateCardDamage before
+// hand.removeCard).
 #include "combat/Actions.h"
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
@@ -44,21 +43,16 @@ static int damage(bool autoplay, int &strikes) {
     return hp - bc.monsters.arr[0].curHp;
 }
 
-static void check(bool fixed) {
+static void check() {
     int strikes = 0;
     require(damage(false, strikes) == 6 + 2 * strikes, "Perfected Strike from hand counts itself");
-    require(damage(true, strikes) == 6 + 2 * (fixed ? strikes - 1 : strikes),
+    require(damage(true, strikes) == 6 + 2 * (strikes - 1),
             "autoplayed Perfected Strike self count");
 }
 
 int main() {
     try {
-        unsetenv("STS_STRIKE_COUNT_FIX");
-        check(true);
-        setenv("STS_STRIKE_COUNT_FIX", "1", 1);
-        check(true);
-        setenv("STS_STRIKE_COUNT_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "strike_count: OK\n";
         return 0;
     } catch (const std::exception &e) {

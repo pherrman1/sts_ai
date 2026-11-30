@@ -1,6 +1,5 @@
-// STS_OLD_COIN_GOLD_FIX (default on): obtaining Old Coin gains 300 gold
-// through the ordinary gold gain (Ectoplasm blocks it, Bloody Idol heals 5);
-// =0 restores the legacy pickup, which granted nothing. No game seed.
+// Obtaining Old Coin gains 300 gold through the ordinary gold gain (Ectoplasm
+// blocks it, Bloody Idol heals 5). No game seed.
 #include "game/GameContext.h"
 
 #include <cstdlib>
@@ -12,11 +11,6 @@ using namespace sts;
 
 static void require(bool value, const std::string &message) {
     if (!value) throw std::runtime_error(message);
-}
-
-static void setFlag(const char *value) {
-    if (value) setenv("STS_OLD_COIN_GOLD_FIX", value, 1);
-    else unsetenv("STS_OLD_COIN_GOLD_FIX");
 }
 
 static GameContext fixture() {
@@ -32,11 +26,11 @@ static GameContext fixture() {
     return gc;
 }
 
-static void check(bool fixed) {
+static void check() {
     auto gc = fixture();
     require(!gc.obtainRelic(RelicId::OLD_COIN), "Old Coin opened a screen");
     require(gc.hasRelic(RelicId::OLD_COIN), "Old Coin not owned");
-    require(gc.gold == (fixed ? 423 : 123), "Old Coin gold: " + std::to_string(gc.gold));
+    require(gc.gold == 423, "Old Coin gold: " + std::to_string(gc.gold));
     require(gc.curHp == 40 && gc.maxHp == 80, "Old Coin changed HP");
 
     auto blocked = fixture();
@@ -47,24 +41,13 @@ static void check(bool fixed) {
     auto idol = fixture();
     idol.obtainRelic(RelicId::BLOODY_IDOL);
     idol.obtainRelic(RelicId::OLD_COIN);
-    require(idol.gold == (fixed ? 423 : 123) && idol.curHp == (fixed ? 45 : 40),
+    require(idol.gold == 423 && idol.curHp == 45,
             "Bloody Idol on Old Coin gold");
 }
 
 int main() {
     try {
-        setFlag(nullptr);
-        check(true);
-        setFlag("1");
-        check(true);
-        setFlag("0");
-        check(false);
-        setFlag("x");
-        bool rejected = false;
-        try { auto gc = fixture(); gc.obtainRelic(RelicId::OLD_COIN); }
-        catch (const std::runtime_error &) { rejected = true; }
-        require(rejected, "malformed flag accepted");
-        setFlag(nullptr);
+        check();
         std::cout << "old_coin_gold: OK\n";
         return 0;
     } catch (const std::exception &e) {

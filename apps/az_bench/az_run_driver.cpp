@@ -1158,13 +1158,20 @@ namespace sts::azbench {
 
     RunDriver::RunDriver(RunConfig cfg) : cfg_(cfg) {
         // Kill-switches of default-on fixes folded 2026-11-30 (§836, §842, §844, §851, §860): their =0 arm is gone, so
-        // a set one fails closed instead of being silently ignored.
+        // a set one fails closed instead of being silently ignored. The three Silver wire queues (refactor W4-P3) are
+        // also refused by capturePendingActionQueue, but only mid-run inside a worker; here they fail at construction.
         for (const char *removed : {"STS_AZ_KEY_HOLES", "STS_AZ_KEY_HOLES2", "STS_AZ_POOL_TRIM", "STS_AZ_EDGE_SHRINK",
                                     "STS_AZ_SINGING_BOWL", "STS_AZ_OOC_POTIONS", "STS_AZ_FIGHT_START_END",
-                                    "STS_AZ_HP_TARGET_GUARD", "STS_AZ_MULTISELECT_BALANCED", "STS_HIDDEN_LAYOUT_FIX"})
+                                    "STS_AZ_HP_TARGET_GUARD", "STS_AZ_MULTISELECT_BALANCED", "STS_HIDDEN_LAYOUT_FIX",
+                                    "STS_SILVER_MONSTER_REACTION_QUEUE", "STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE",
+                                    "STS_SILVER_HEX_DAZED_QUEUE"})
             if (std::getenv(removed))
                 throw std::invalid_argument(std::string(removed) +
                                             " was removed 2026-11-30 (fix is unconditional); unset it");
+        // The engine's STS_*_FIX kill-switches, folded 2026-11-30 the same way.
+        if (const char *removed = removedEngineFixFlagInEnv())
+            throw std::invalid_argument(std::string(removed) +
+                                        " was removed 2026-11-30 (fix is unconditional); unset it");
         if (cfg_.ascension < 0 || cfg_.ascension >= kAscensions) throw std::invalid_argument("run driver: ascension 0..20");
         ascension_.store(cfg_.ascension);
         setForceKeys(cfg_.forceKeys);

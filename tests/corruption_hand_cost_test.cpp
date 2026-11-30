@@ -1,9 +1,7 @@
-// STS_CORRUPTION_HAND_COST_FIX (default on): a card made in hand under
-// Corruption runs the game's onCardDrawOrDiscard pass, which calls
-// modifyCostForCombat(-9) on every hand SKILL with costForTurn != 0, so a
-// generated skill ends at cost 0 / costForTurn 0 (live parity problem 83:
-// Dead Branch skills under Snecko Eye + Corruption). =0 restores the legacy
-// engine, which zeroed only costForTurn.
+// A card made in hand under Corruption runs the game's onCardDrawOrDiscard
+// pass, which calls modifyCostForCombat(-9) on every hand SKILL with
+// costForTurn != 0, so a generated skill ends at cost 0 / costForTurn 0 (live
+// parity problem 83: Dead Branch skills under Snecko Eye + Corruption).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -35,7 +33,7 @@ static const CardInstance &lastInHand(const BattleContext &bc) {
     return bc.cards.hand[bc.cards.cardsInHand - 1];
 }
 
-static void check(bool fixed) {
+static void check() {
     {   // Dead Branch / MakeTempCardInHand: Entrench (base 2) and an attack.
         auto bc = corruptedBattle();
         while (bc.cards.cardsInHand > 0) bc.cards.removeFromHandAtIdx(0);
@@ -47,7 +45,7 @@ static void check(bool fixed) {
         const auto &entrench = bc.cards.hand[0];
         require(entrench.getId() == CardId::ENTRENCH, "Entrench first");
         require(entrench.costForTurn == 0, "Corruption zeroes Entrench's turn cost");
-        require(entrench.cost == (fixed ? 0 : 2), "Entrench's combat cost");
+        require(entrench.cost == 0, "Entrench's combat cost");
         const auto &blade = lastInHand(bc);
         require(blade.cost == 2 && blade.costForTurn == 2, "attacks keep their cost");
     }
@@ -58,7 +56,7 @@ static void check(bool fixed) {
         bc.inputState = InputState::EXECUTING_ACTIONS;
         bc.executeActions();
         const auto &tap = lastInHand(bc);
-        require(tap.costForTurn == 0 && tap.cost == (fixed ? 0 : 1), "Double Tap cost");
+        require(tap.costForTurn == 0 && tap.cost == 0, "Double Tap cost");
     }
     {   // Without Corruption nothing changes.
         GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
@@ -77,12 +75,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        unsetenv("STS_CORRUPTION_HAND_COST_FIX");
-        check(true);
-        setenv("STS_CORRUPTION_HAND_COST_FIX", "1", 1);
-        check(true);
-        setenv("STS_CORRUPTION_HAND_COST_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "corruption_hand_cost: OK\n";
         return 0;
     } catch (const std::exception &e) {

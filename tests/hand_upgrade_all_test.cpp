@@ -1,8 +1,7 @@
-// STS_HAND_UPGRADE_ALL_FIX (default on): Blessing of the Forge (and Armaments+,
-// which uses the same action) upgrades only cards in hand that can be upgraded,
-// as in the game (live overnight 2026-10-19 seed 111194457 segment 8 step 15:
-// Ascender's Bane stayed unupgraded). =0 restores the legacy engine, which
-// also upgraded curses and statuses.
+// Blessing of the Forge (and Armaments+, which uses the same action) upgrades
+// only cards in hand that can be upgraded, as in the game (live overnight
+// 2026-10-19 seed 111194457 segment 8 step 15: Ascender's Bane stayed
+// unupgraded).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -20,7 +19,7 @@ static void require(bool value, const std::string &message) {
 // Fixed seed from this fix's block; no gameplay is driven.
 static constexpr std::uint64_t SEED = 111200181;
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::TWO_LOUSE);
@@ -40,20 +39,15 @@ static void check(bool fixed) {
 
     require(bc.cards.cardsInHand == 4, "hand size");
     require(bc.cards.hand[0].id == CardId::ASCENDERS_BANE, "hand order");
-    require(bc.cards.hand[0].isUpgraded() == !fixed, "Ascender's Bane upgrade");
-    require(bc.cards.hand[1].isUpgraded() == !fixed, "Burn upgrade");
+    require(!bc.cards.hand[0].isUpgraded(), "Ascender's Bane upgrade");
+    require(!bc.cards.hand[1].isUpgraded(), "Burn upgrade");
     require(bc.cards.hand[2].isUpgraded(), "Strike upgrade");
     require(bc.cards.hand[3].getUpgradeCount() == searingBefore + 1, "Searing Blow upgrade");
 }
 
 int main() {
     try {
-        unsetenv("STS_HAND_UPGRADE_ALL_FIX");
-        check(true);
-        setenv("STS_HAND_UPGRADE_ALL_FIX", "1", 1);
-        check(true);
-        setenv("STS_HAND_UPGRADE_ALL_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "hand_upgrade_all: OK\n";
         return 0;
     } catch (const std::exception &e) {

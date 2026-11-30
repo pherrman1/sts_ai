@@ -1,11 +1,9 @@
-// STS_UNPLAYABLE_AUTOPLAY_FIX (default on): an autoplayed card (Havoc, Mayhem)
-// that fails canUse is still routed like a played card, as in the game
-// (GameActionManager sets dontTriggerOnUseCard and queues UseCardAction):
-// Havoc exhausts it, Mayhem discards it, Strange Spoon rolls, exhaust triggers
-// fire. =0 restores the legacy engine, where the card vanished.
-// STS_AUTOPLAY_QUEUE_ORDER_FIX (default on): autoplayed cards join the back of
-// the card queue (NewQueueCardAction appends), so a Distilled Chaos plays the
-// top card first. =0 restores the legacy front insertion (reverse order).
+// An autoplayed card (Havoc, Mayhem) that fails canUse is still routed like a
+// played card, as in the game (GameActionManager sets dontTriggerOnUseCard and
+// queues UseCardAction): Havoc exhausts it, Mayhem discards it, Strange Spoon
+// rolls, exhaust triggers fire.
+// Autoplayed cards join the back of the card queue (NewQueueCardAction
+// appends), so a Distilled Chaos plays the top card first.
 #include "combat/Actions.h"
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
@@ -64,8 +62,6 @@ static Result autoplay(CardId top, bool exhausts, CardId handCard, bool spoon = 
             bc.cardRandomRng.counter - rng};
 }
 
-static void check(bool fixed);
-
 // Problem 44: Distilled Chaos with draw top Ascender's Bane, Defend, Shrug It
 // Off (top first). Returns the order these land in the discard pile.
 static std::vector<CardId> distilledChaos() {
@@ -89,21 +85,11 @@ static std::vector<CardId> distilledChaos() {
     return order;
 }
 
-static void check(bool fixed, bool orderFixed) {
+static void checkOrder() {
     using C = CardId;
     const std::vector<CardId> order = distilledChaos();
-    if (fixed && orderFixed) {
-        require(order == std::vector<CardId>({C::ASCENDERS_BANE, C::DEFEND_RED, C::SHRUG_IT_OFF}),
-                "Distilled Chaos discard order Bane, Defend, Shrug");
-    } else if (fixed) {
-        require(order == std::vector<CardId>({C::SHRUG_IT_OFF, C::DEFEND_RED, C::ASCENDERS_BANE}),
-                "legacy front insertion plays Shrug, Defend, then the unplayable Bane");
-    } else if (orderFixed) {
-        require(order == std::vector<CardId>({C::DEFEND_RED, C::SHRUG_IT_OFF}), "legacy Bane vanishes");
-    } else {
-        require(order == std::vector<CardId>({C::SHRUG_IT_OFF, C::DEFEND_RED}), "legacy engine order");
-    }
-    check(fixed);
+    require(order == std::vector<CardId>({C::ASCENDERS_BANE, C::DEFEND_RED, C::SHRUG_IT_OFF}),
+            "Distilled Chaos discard order Bane, Defend, Shrug");
 }
 
 // An autoplayed Strike whose target already died (Java cardPlayable: isDying)
@@ -127,24 +113,23 @@ static std::pair<int, int> deadTargetStrike(bool halfDead) {
     return {countId(bc.cards.exhaustPile, CardId::STRIKE_RED), hp0 - bc.monsters.arr[0].curHp};
 }
 
-static void check(bool fixed) {
+static void check() {
     using C = CardId;
     {
         const auto dead = deadTargetStrike(false);
-        require(dead.first == (fixed ? 1 : 0) && dead.second == 0, "Strike at a dead target exhausted hook-free");
+        require(dead.first == 1 && dead.second == 0, "Strike at a dead target exhausted hook-free");
         const auto half = deadTargetStrike(true);
         require(half.first == 0 && half.second == 0, "half-dead target keeps the legacy path");
     }
-    const int on = fixed ? 1 : 0;
     {
         // Problem 41 steps 204/229: Havoc+ plays Burn, which is exhausted.
         const Result r = autoplay(C::BURN, true, C::INVALID);
-        require(r.exhaust == on && r.discard == 0, "Havoc'd Burn exhausted");
+        require(r.exhaust == 1 && r.discard == 0, "Havoc'd Burn exhausted");
     }
     {
         // Steps 178/215: Clash+ is unplayable with a Defend in hand.
         const Result r = autoplay(C::CLASH, true, C::DEFEND_RED);
-        require(r.exhaust == on && r.discard == 0, "Havoc'd unplayable Clash exhausted");
+        require(r.exhaust == 1 && r.discard == 0, "Havoc'd unplayable Clash exhausted");
     }
     {
         // Clash with only attacks in hand is playable: exhausted either way.
@@ -154,35 +139,25 @@ static void check(bool fixed) {
     {
         // Mayhem does not exhaust: the unplayable card is discarded.
         const Result r = autoplay(C::BURN, false, C::INVALID);
-        require(r.exhaust == 0 && r.discard == on, "Mayhem'd Burn discarded");
+        require(r.exhaust == 0 && r.discard == 1, "Mayhem'd Burn discarded");
     }
     {
         // Strange Spoon rolls cardRandomRng for the exhaust.
         const Result r = autoplay(C::BURN, true, C::INVALID, true);
-        require(r.rngRolls == on, "Strange Spoon roll");
-        require(r.exhaust + r.discard == on, "Burn exhausted or spooned to discard");
+        require(r.rngRolls == 1, "Strange Spoon roll");
+        require(r.exhaust + r.discard == 1, "Burn exhausted or spooned to discard");
     }
     {
         // The exhaust triggers Feel No Pain.
         const Result r = autoplay(C::BURN, true, C::INVALID, false, true);
-        require(r.block == (fixed ? 3 : 0), "Feel No Pain on the exhausted Burn");
+        require(r.block == 3, "Feel No Pain on the exhausted Burn");
     }
 }
 
 int main() {
     try {
-        unsetenv("STS_UNPLAYABLE_AUTOPLAY_FIX");
-        unsetenv("STS_AUTOPLAY_QUEUE_ORDER_FIX");
-        check(true, true);
-        setenv("STS_UNPLAYABLE_AUTOPLAY_FIX", "1", 1);
-        setenv("STS_AUTOPLAY_QUEUE_ORDER_FIX", "1", 1);
-        check(true, true);
-        setenv("STS_AUTOPLAY_QUEUE_ORDER_FIX", "0", 1);
-        check(true, false);
-        setenv("STS_UNPLAYABLE_AUTOPLAY_FIX", "0", 1);
-        check(false, false);
-        setenv("STS_AUTOPLAY_QUEUE_ORDER_FIX", "1", 1);
-        check(false, true);
+        checkOrder();
+        check();
         std::cout << "unplayable_autoplay: OK\n";
         return 0;
     } catch (const std::exception &e) {

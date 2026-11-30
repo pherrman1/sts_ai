@@ -1,7 +1,6 @@
-// STS_CURIOSITY_FIX (default on): each Power play queues Strength equal to
-// Curiosity for the Awakened One, as in the game (CuriosityPower.onUseCard ->
-// ApplyPowerAction; live problems 45 and 65). A Duplication copy is a second
-// Power use. =0 restores the legacy engine, where Curiosity did nothing.
+// Each Power play queues Strength equal to Curiosity for the Awakened One, as
+// in the game (CuriosityPower.onUseCard -> ApplyPowerAction; live problems 45
+// and 65). A Duplication copy is a second Power use.
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -43,20 +42,16 @@ static int play(int ascension, CardId card, int duplication) {
     return bc.monsters.arr[idx].getStatus<MS::STRENGTH>() - before;
 }
 
-static void check(bool fixed) {
-    require(play(20, CardId::INFLAME, 0) == (fixed ? 2 : 0), "A20 Inflame: +2 Strength");
-    require(play(0, CardId::METALLICIZE, 0) == (fixed ? 1 : 0), "A0 Metallicize: +1 Strength");
-    require(play(20, CardId::INFLAME, 1) == (fixed ? 4 : 0), "Duplication copy triggers Curiosity again");
+static void check() {
+    require(play(20, CardId::INFLAME, 0) == 2, "A20 Inflame: +2 Strength");
+    require(play(0, CardId::METALLICIZE, 0) == 1, "A0 Metallicize: +1 Strength");
+    require(play(20, CardId::INFLAME, 1) == 4, "Duplication copy triggers Curiosity again");
     require(play(20, CardId::DEFEND_RED, 0) == 0, "a Skill does not trigger Curiosity");
 }
 
 int main() {
     try {
-        for (const char *value : {"", "1", "0"}) {
-            if (*value) setenv("STS_CURIOSITY_FIX", value, 1);
-            else unsetenv("STS_CURIOSITY_FIX");
-            check(std::string(value) != "0");
-        }
+        check();
         std::cout << "curiosity_power_play: OK\n";
         return 0;
     } catch (const std::exception &e) {

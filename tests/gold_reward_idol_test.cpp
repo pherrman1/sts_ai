@@ -1,11 +1,9 @@
-// STS_GOLD_REWARD_IDOL_FIX (default on): Golden Idol adds round(25%) to every
-// non-stolen gold reward item outside a TreasureRoom, as Java
-// RewardItem.applyGoldBonus does (javap, V2.3.4): no bonus on chest gold in
-// either mode; Tiny House (boss chest room) and the event fights (Dead
+// Golden Idol adds round(25%) to every non-stolen gold reward item outside a
+// TreasureRoom, as Java RewardItem.applyGoldBonus does (javap, V2.3.4): no
+// bonus on chest gold; Tiny House (boss chest room) and the event fights (Dead
 // Adventurer, Masked Bandits, Mind Bloom, Mushrooms, Mysterious Sphere) get
-// it; =0 restores the legacy bonus on
-// ordinary combat rewards only. RNG is read from copies, so the expected
-// base amounts come from the same rolls. No game seed, map or fight.
+// it. RNG is read from copies, so the expected base amounts come from the same
+// rolls. No game seed, map or fight.
 #include "game/GameContext.h"
 #include "sim/search/GameAction.h"
 
@@ -20,11 +18,6 @@ using namespace sts::search;
 
 static void require(bool value, const std::string &message) {
     if (!value) throw std::runtime_error(message);
-}
-
-static void setFlag(const char *value) {
-    if (value) setenv("STS_GOLD_REWARD_IDOL_FIX", value, 1);
-    else unsetenv("STS_GOLD_REWARD_IDOL_FIX");
 }
 
 static int idol(int base) {
@@ -60,9 +53,9 @@ static int rewardGold(const GameContext &gc, const char *what) {
     return gc.info.rewardsContainer.gold[0];
 }
 
-static void expectGold(const GameContext &gc, int base, bool fixed, const char *what) {
+static void expectGold(const GameContext &gc, int base, const char *what) {
     const int got = rewardGold(gc, what);
-    const int want = fixed ? idol(base) : base;
+    const int want = idol(base);
     require(got == want, std::string(what) + ": got " + std::to_string(got) + " want " + std::to_string(want));
 }
 
@@ -75,7 +68,7 @@ static void fightEvent(GameContext &gc, Event event, int option, const char *wha
     gc.regainControlAction(gc);
 }
 
-static void check(bool fixed) {
+static void check() {
     { // chest gold
         auto gc = fixture();
         gc.curRoom = Room::TREASURE;
@@ -85,7 +78,7 @@ static void check(bool fixed) {
         Random copy = gc.treasureRng;
         const int base = static_cast<int>(std::round(copy.random(25 * 0.9f, 25 * 1.1f)));
         gc.openTreasureRoomChest();
-        expectGold(gc, base, false, "chest");
+        require(rewardGold(gc, "chest") == base, "chest gold got the Golden Idol bonus");
         require(gc.treasureRng == copy, "chest consumed extra treasureRng");
 
         auto plain = fixture(false);
@@ -99,7 +92,7 @@ static void check(bool fixed) {
     { // Tiny House
         auto gc = fixture();
         require(gc.obtainRelic(RelicId::TINY_HOUSE), "Tiny House did not open rewards");
-        expectGold(gc, 50, fixed, "Tiny House");
+        expectGold(gc, 50, "Tiny House");
         require(gc.maxHp == 85, "Tiny House max HP");
     }
     { // Mysterious Sphere: gold is fixed when the fight is chosen, bonus at the reward.
@@ -108,7 +101,7 @@ static void check(bool fixed) {
         gc.info.gold = 50;
         gc.info.bossRelics[0] = RelicId::ANCHOR;
         gc.afterBattle();
-        expectGold(gc, 50, fixed, "Mysterious Sphere");
+        expectGold(gc, 50, "Mysterious Sphere");
         require(gc.info.rewardsContainer.relics[0] == RelicId::ANCHOR, "Mysterious Sphere relic");
     }
     { // Masked Bandits: Fight
@@ -116,7 +109,7 @@ static void check(bool fixed) {
         Random copy = gc.miscRng;
         const int base = copy.random(25, 35);
         fightEvent(gc, Event::MASKED_BANDITS, 1, "Masked Bandits");
-        expectGold(gc, base, fixed, "Masked Bandits");
+        expectGold(gc, base, "Masked Bandits");
         require(gc.info.rewardsContainer.relics[0] == RelicId::RED_MASK, "Masked Bandits relic");
     }
     { // Hypnotizing Colored Mushrooms: Stomp
@@ -124,12 +117,12 @@ static void check(bool fixed) {
         Random copy = gc.miscRng;
         const int base = copy.random(20, 30);
         fightEvent(gc, Event::HYPNOTIZING_COLORED_MUSHROOMS, 0, "Mushrooms");
-        expectGold(gc, base, fixed, "Mushrooms");
+        expectGold(gc, base, "Mushrooms");
     }
     { // Mind Bloom: I am War (50 gold below A15)
         auto gc = fixture();
         fightEvent(gc, Event::MINDBLOOM, 0, "Mind Bloom");
-        expectGold(gc, 50, fixed, "Mind Bloom");
+        expectGold(gc, 50, "Mind Bloom");
     }
     { // Dead Adventurer: phase 2 (75% encounter), one unfound gold reward (+30)
         auto gc = fixture();
@@ -142,7 +135,7 @@ static void check(bool fixed) {
         copy.random(99);
         const int base = copy.random(25, 35) + 30;
         fightEvent(gc, Event::DEAD_ADVENTURER, 0, "Dead Adventurer");
-        expectGold(gc, base, fixed, "Dead Adventurer");
+        expectGold(gc, base, "Dead Adventurer");
         require(gc.info.rewardsContainer.relicCount == 0, "Dead Adventurer gold-only rewards added a relic");
     }
     { // Ordinary combat reward: unchanged by the flag.
@@ -156,18 +149,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        setFlag(nullptr);
-        check(true);
-        setFlag("1");
-        check(true);
-        setFlag("0");
-        check(false);
-        setFlag("on");
-        bool rejected = false;
-        try { auto gc = fixture(); gc.obtainRelic(RelicId::TINY_HOUSE); }
-        catch (const std::runtime_error &) { rejected = true; }
-        require(rejected, "malformed flag accepted");
-        setFlag(nullptr);
+        check();
         std::cout << "gold_reward_idol: OK\n";
         return 0;
     } catch (const std::exception &e) {

@@ -1,8 +1,6 @@
-// STS_THORNS_BLOCKED_HIT_FIX (default on): a monster's Thorns retaliates
-// against a fully blocked or zero-damage attack, as Java runs every
-// onAttacked hook after decrementBlock and ThornsPower.onAttacked has no
-// damage guard. =0 restores the legacy engine, which only reached Thorns
-// (inside attackedUnblockedHelper) when post-block damage was > 0.
+// A monster's Thorns retaliates against a fully blocked or zero-damage attack,
+// as Java runs every onAttacked hook after decrementBlock and
+// ThornsPower.onAttacked has no damage guard.
 #include "combat/Actions.h"
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
@@ -53,20 +51,15 @@ static int hpLost(int damage, int block) {
     return 60 - bc.player.curHp;
 }
 
-static void check(bool fixed) {
+static void check() {
     require(hpLost(6, 0) == 3, "an unblocked hit always takes Thorns");
-    require(hpLost(6, 10) == (fixed ? 3 : 0), "fully blocked hit, fixed=" + std::to_string(fixed));
-    require(hpLost(0, 0) == (fixed ? 3 : 0), "zero-damage hit, fixed=" + std::to_string(fixed));
+    require(hpLost(6, 10) == 3, "fully blocked hit");
+    require(hpLost(0, 0) == 3, "zero-damage hit");
 }
 
 int main() {
     try {
-        unsetenv("STS_THORNS_BLOCKED_HIT_FIX");
-        check(true);
-        setenv("STS_THORNS_BLOCKED_HIT_FIX", "1", 1);
-        check(true);
-        setenv("STS_THORNS_BLOCKED_HIT_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "thorns_blocked_hit: OK\n";
         return 0;
     } catch (const std::exception &e) {

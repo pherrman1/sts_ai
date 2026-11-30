@@ -1,6 +1,13 @@
 # Java/native differential correctness
 
-Last verified: 2026-11-30 for the importer fix switches folded in refactor W4-P3; 2026-11-03 for the out-of-combat relic and event rules section against its unit tests and the pinned-jar javap; 2026-11-02 for the lethal-heal, empty-pile and blocked-hit Thorns paragraph against its unit tests (Java semantics recalled, not re-read from bytecode); 2026-09-28 against the native adapter and a bounded live capture; parity probe section 2026-10-19 against its unit tests; Mayhem paragraph 2026-10-19 against the pinned bytecode; Magnetism paragraph 2026-10-20 against its unit test and the live verdicts (Java semantics recalled, not re-read from bytecode); unplayable-autoplay paragraph 2026-10-20 against the pinned-jar javap.
+Last verified: 2026-11-30 for the folded engine fix switches (refactor W4-P2); 2026-11-30 for the importer fix switches folded in refactor W4-P3; 2026-11-03 for the out-of-combat relic and event rules section against its unit tests and the pinned-jar javap; 2026-11-02 for the lethal-heal, empty-pile and blocked-hit Thorns paragraph against its unit tests (Java semantics recalled, not re-read from bytecode); 2026-09-28 against the native adapter and a bounded live capture; parity probe section 2026-10-19 against its unit tests; Mayhem paragraph 2026-10-19 against the pinned bytecode; Magnetism paragraph 2026-10-20 against its unit test and the live verdicts (Java semantics recalled, not re-read from bytecode); unplayable-autoplay paragraph 2026-10-20 against the pinned-jar javap.
+
+**Folded switches (2026-11-30).** The engine `STS_*_FIX` kill-switches named
+on this page were removed in refactor W4-P2: each fix is unconditional, and
+"default on, `=0` restores" describes the removed switch, not a current
+option. Setting one of those names now stops `one_combat` and the az run
+driver ([environment variables](../operations/environment-variables.md)).
+`STS_NEOW_TRANSFORM_CURSE_FIX` (ADR-0038) still exists.
 
 ## Purpose
 

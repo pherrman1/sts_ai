@@ -1,6 +1,5 @@
-// STS_DEAD_MONSTER_BLOCK_FIX (default on): queued monster block does nothing
-// once the monster is dead, as in GainBlockAction.update; =0 restores the
-// legacy engine, which added it.
+// Queued monster block does nothing once the monster is dead, as in
+// GainBlockAction.update.
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -18,7 +17,7 @@ static void require(bool value, const std::string &message) {
 // Fixed seed from the monster RNG fix thread's block; no gameplay is driven.
 static constexpr std::uint64_t SEED = 111200151;
 
-static void check(bool fixed) {
+static void check() {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::TWO_LOUSE);
@@ -35,7 +34,7 @@ static void check(bool fixed) {
     dies.attacked(bc, dies.curHp);
     require(!dies.isAlive(), "the second hit must kill");
     bc.actionQueue.popFront()(bc);
-    require(dies.block == (fixed ? 0 : curlUp), "Curl Up block on a dead louse");
+    require(dies.block == 0, "Curl Up block on a dead louse");
 
     const int livingCurlUp = lives.getStatus<MS::CURL_UP>();
     lives.attacked(bc, 1);
@@ -45,12 +44,7 @@ static void check(bool fixed) {
 
 int main() {
     try {
-        unsetenv("STS_DEAD_MONSTER_BLOCK_FIX");
-        check(true);
-        setenv("STS_DEAD_MONSTER_BLOCK_FIX", "1", 1);
-        check(true);
-        setenv("STS_DEAD_MONSTER_BLOCK_FIX", "0", 1);
-        check(false);
+        check();
         std::cout << "dead_monster_block: OK\n";
         return 0;
     } catch (const std::exception &e) {

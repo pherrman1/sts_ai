@@ -144,15 +144,6 @@ namespace sts {
 
     class GameContext;
 
-    // STS_ENGINE_FIDELITY_FIX: unset or 1 = out-of-combat and burning-elite
-    // rules follow the game (2026-10-17 engine A20 fidelity audit); 0 = the
-    // legacy simulator rules. Other values are fatal. Read per call.
-    bool engineFidelityFix();
-    // STS_DU_VU_DOLL_COUNT_FIX: unset or 1 = Du-Vu Doll data is the number of
-    // CURSE-type master-deck cards, refreshed on every deck change as Java's
-    // onEquip/onMasterDeckChange do; 0 = the legacy data 0 (no Strength).
-    // Other values are fatal. Read per call.
-    bool duVuDollCountFix();
     typedef std::function<void(GameContext&)> GameContextAction;
 
     class BattleContext;

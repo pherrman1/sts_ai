@@ -1,7 +1,6 @@
-// STS_ANGER_COPY_COST_FIX (default on): Anger's discard copy keeps the played
-// card's cost and costForTurn (Java makeStatEquivalentCopy; live parity
-// problem 43: a Confusion-rolled 1/1 Anger makes a 1/1 copy). =0 restores the
-// legacy engine, whose copy took the base cost.
+// Anger's discard copy keeps the played card's cost and costForTurn (Java
+// makeStatEquivalentCopy; live parity problem 43: a Confusion-rolled 1/1 Anger
+// makes a 1/1 copy).
 #include "combat/BattleContext.h"
 #include "game/GameContext.h"
 
@@ -19,7 +18,7 @@ static void require(bool value, const std::string &message) {
 // Fixed seed from this thread's block; no gameplay is driven.
 static constexpr std::uint64_t SEED = 111200071;
 
-static void check(bool fixed, bool upgraded) {
+static void check(bool upgraded) {
     GameContext gc(CharacterClass::IRONCLAD, SEED, 0);
     BattleContext bc;
     bc.init(gc, MonsterEncounter::JAW_WORM);
@@ -48,7 +47,7 @@ static void check(bool fixed, bool upgraded) {
             continue;
         }
         ++copies;
-        const int expected = fixed ? 2 : 0;
+        const int expected = 2;
         require(c.cost == expected && c.costForTurn == expected, "Anger copy cost");
     }
     require(sawPlayed && copies == 1, "Anger must leave itself and one copy in discard");
@@ -57,12 +56,7 @@ static void check(bool fixed, bool upgraded) {
 int main() {
     try {
         for (const bool upgraded : {false, true}) {
-            unsetenv("STS_ANGER_COPY_COST_FIX");
-            check(true, upgraded);
-            setenv("STS_ANGER_COPY_COST_FIX", "1", 1);
-            check(true, upgraded);
-            setenv("STS_ANGER_COPY_COST_FIX", "0", 1);
-            check(false, upgraded);
+            check(upgraded);
         }
         std::cout << "anger_copy_cost: OK\n";
         return 0;
