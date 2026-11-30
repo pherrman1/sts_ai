@@ -1,0 +1,59 @@
+# Rollout-leaf mix probe recipe (frozen 1.2M teacher ckpt_1828683 on X4's hallway fight states).
+# Source: docs/experiments/evidence/leaf_rollout_mix_20261129/run_arms.sh (the selfplay.py command) and PREREG.md:
+#   F0 = X4's smoke/flags_common.txt (provenance line 4 of
+#   docs/experiments/evidence/amber_combat_gap_20261127/results/provenance.txt, ledger-06.md §880)
+#   + GPU flags (--packed-h2d --fused-layer --gpu-timing) + --ascension 20 --max-runs 1000000 --workers 3 --games 40.
+# --net 128x4 stays: the probe's checkpoint is fixed (ckpt_1828683, the 1.2M).
+# Given on the command line per arm / machine (not in this file):
+#   --module-dir --device --out-dir --seed-base (probe: 160300000) --hours (F0: 3) --init-net CKPT
+#   --fight-roots FILES --fight-log PATH, and per arm --leaf-rollout-lambda L (L25/L50/L100) or --fast-sims 256 (C256;
+#   a command-line value overrides the --fast-sims 128 below).
+--ascension 20
+--utility amber2-root
+--merge-cards
+--no-fast-noise
+--rng-fix
+--parallel-nodes 4
+--q-rescale
+--c-scale 0.1
+--value-ema-halflife 20
+--value-ema-search
+--value-ema-moves full
+--hp-ema-search
+--w-soft-policy 8
+--chance-on-reveal
+--cross-combat
+--sim-help
+--eval-cache
+--report 30
+--force-keys on
+--malloc-trim
+--max-pending 0
+--attn-row-bounds
+--packed-heads
+--force-rewards
+--force-potions
+--ooc-canon
+--early-finish
+--net 128x4
+--window 1000
+--min-replay 1000000000000
+--keep-full 0
+--keep-fast 0
+--full-prob 0
+--fast-sims 128
+--fast-candidates 8
+--enemy-tokens
+--enemy-map-bias
+--enemy-gate-key
+--consequences
+--run-log-loopcount
+--map-tokens 48
+--intent-emb
+--select-many-bits
+--packed-h2d
+--fused-layer
+--gpu-timing
+--max-runs 1000000
+--workers 3
+--games 40
