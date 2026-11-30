@@ -28,6 +28,22 @@ default; promoting one needs its own gate. The
 [experiment ledger](EXPERIMENTS.md) has the full records, including CPU cost,
 seed blocks, binaries and raw data.
 
+## Two generations of code
+
+The repository holds two agent stacks that share the simulator:
+
+- **Gen 1, the production stack:** `one_combat`, the Silver combat search, the
+  out-of-combat policy chain and the models above. The results in the table come
+  from it.
+- **Gen 2, the Amber replica:** an AlphaZero-style self-play loop shaped after
+  [Amber Eye](https://8e9f.github.io/amber_eye/). One token transformer
+  evaluates combat and out-of-combat states, and a batched Gumbel search plays
+  whole runs (`apps/az_bench/`, `tools/az_bench/selfplay.py`). The live training
+  run uses this stack; see the
+  [Amber stack](docs/knowledge-base/architecture/amber-stack.md) and
+  [Amber self-play run](docs/knowledge-base/operations/amber-selfplay-run.md)
+  pages and ledger §875.
+
 ## How it works
 
 **Simulator.** The engine is a heavily extended fork of gamerpuppy's
@@ -128,6 +144,7 @@ and the [benchmark protocol](docs/knowledge-base/evaluation/benchmark-protocol.m
 | --- | --- |
 | `include/`, `src/` | Simulator, combat engine, Silver search, out-of-combat agents, native inference. |
 | `apps/one_combat.cpp` | Main research driver: benchmarks, whole runs, data generation, tracing. |
+| `apps/az_bench/`, `tools/az_bench/` | Gen-2 Amber self-play: C++ run driver, `az_bench_native` module, trainer `selfplay.py`, AmberNet. |
 | `bindings/` | Run-level `slaythespire` pybind11 API. |
 | `train_*.py`, `export_*.py` | Training and export of priors, value models and policies. |
 | `models/` | Tracked model artifacts used by the executable. |
@@ -147,6 +164,7 @@ stops:
 - [Combat search](docs/knowledge-base/architecture/combat-search.md)
 - [Out-of-combat policy](docs/knowledge-base/architecture/out-of-combat.md)
 - [Training and inference](docs/knowledge-base/architecture/training-and-inference.md)
+- [Amber self-play stack (Gen 2)](docs/knowledge-base/architecture/amber-stack.md)
 - [Benchmark protocol](docs/knowledge-base/evaluation/benchmark-protocol.md)
 - [Determinism and RNG](docs/knowledge-base/behavior/determinism-and-rng.md)
 - [Code map](docs/knowledge-base/CODE_MAP.md)
