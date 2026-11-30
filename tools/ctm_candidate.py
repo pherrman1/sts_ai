@@ -3,7 +3,7 @@
 The C++ runtime loads a retrained artifact only as a research candidate: its
 header declares `researchCandidate: {candidateId}` and a
 `ctm_research_candidate_v3` manifest, pinned by STS_CTM_RESEARCH_CANDIDATE_MANIFEST
-and _SHA256, lists its bytes (combat_transition_runtime.cpp). The exports write
+and _SHA256, lists its bytes (ctm_calibration.cpp). The exports write
 plain artifacts; this tool stamps them and writes the manifest from their headers.
 
 Capabilities change an artifact's bytes, and the fast artifact binds the final
