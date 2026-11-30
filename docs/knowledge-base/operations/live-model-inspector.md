@@ -717,6 +717,8 @@ but their absence is not a blocker: the repository driver connects directly
 to `http://127.0.0.1:8080/mcp`. GUI/mouse control remains unsupported.
 
 `tools/live_game_driver.py` is the repository-local integration/debug harness
+(entry point; action enumeration lives in `tools/live_game_actions.py`, inspector
+reading and traces in `tools/live_game_inspector.py`)
 for advancing a currently running game without a Codex or Luna turn between
 actions. It connects directly to MCPTheSpire over Streamable HTTP, reads the
 current screen and advertised commands, and materializes concrete MCP calls
@@ -1554,7 +1556,7 @@ Silver/OOC/fallback counts, exact unsupported reasons and latency count/mean/
 p50/p95/max. The trace is integration evidence only, never a win-rate benchmark.
 
 Focused checks are `live_ooc_parity`, `live_ooc_policy`, `live_ooc_protocol`,
-`live_game_driver` and the existing Silver/protocol regressions. Native fixtures
+`live_game_driver`, `live_game_driver_ooc` and the existing Silver/protocol regressions. Native fixtures
 project ordinary states into the live JSON schema and compare all 42 globals,
 deck/relic/potion tokens, candidate order/encodings, semantic keys/payloads,
 per-action Q and argmax. Driver fixtures prove stale/malformed actions cause
