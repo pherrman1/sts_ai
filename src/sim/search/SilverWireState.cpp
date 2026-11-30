@@ -351,38 +351,17 @@ namespace sts::search {
 
     }
 
-    // STS_SILVER_MONSTER_REACTION_QUEUE: unset/1 (default) = a selection's
-    // queued monster reactions (MonsterGainBlock, ReactiveRollMove, Sharp
-    // Hide DamagePlayer; e.g. Headbutt into Writhing Mass) are captured as an exact pending
-    // tail. 0 = legacy: such a tail stays unobserved and conversion falls
-    // back to card replay. Other values are fatal.
-    static bool silverMonsterReactionQueue() {
-        const char *value = std::getenv("STS_SILVER_MONSTER_REACTION_QUEUE");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_SILVER_MONSTER_REACTION_QUEUE must be 0 or 1");
-    }
-
-    // STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE: unset/1 (default) = a selection's
-    // queued SetMonsterMove for a half-dead Darkling (Headbutt killing one) is
-    // captured as an exact pending tail item. 0 = legacy: such a tail stays
-    // unobserved and conversion falls back to card replay. Other values are fatal.
-    static bool silverHalfDeadSetMoveQueue() {
-        const char *value = std::getenv("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE must be 0 or 1");
-    }
-
-    // STS_SILVER_HEX_DAZED_QUEUE: unset/1 (default) = a selection's queued
-    // Hex Dazed (MakeTempCardInDrawPile(Dazed), e.g. Discovery under Hex) is
-    // captured as an exact pending tail item. 0 = legacy: such a tail stays
-    // unobserved and conversion falls back to card replay. Other values are fatal.
-    static bool silverHexDazedQueue() {
-        const char *value = std::getenv("STS_SILVER_HEX_DAZED_QUEUE");
-        if (!value || !*value || std::string(value) == "1") return true;
-        if (std::string(value) == "0") return false;
-        throw std::runtime_error("STS_SILVER_HEX_DAZED_QUEUE must be 0 or 1");
+    // The wire's former fix switches STS_SILVER_MONSTER_REACTION_QUEUE,
+    // _HALF_DEAD_SET_MOVE_QUEUE and _HEX_DAZED_QUEUE were folded 2026-11-30: a
+    // selection's queued monster reactions (MonsterGainBlock, ReactiveRollMove,
+    // Sharp Hide DamagePlayer), a half-dead Darkling's SetMonsterMove and Hex's
+    // Dazed are always captured as exact pending tail items. A set name fails
+    // closed (apps/one_combat/live_removed_fix_flags.h lists the importer's).
+    static void rejectRemovedWireQueueFlags() {
+        for (const char *removed : {"STS_SILVER_MONSTER_REACTION_QUEUE", "STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE",
+                "STS_SILVER_HEX_DAZED_QUEUE"})
+            if (std::getenv(removed))
+                throw std::runtime_error(std::string(removed) + " was removed 2026-11-30 (fix is unconditional); unset it");
     }
 
     // STS_SILVER_CHAMPION_BELT_WEAK_QUEUE: unset/1 (default) = a selection's
@@ -402,6 +381,7 @@ namespace sts::search {
         wire.pendingActionQueueObserved = false;
         wire.pendingActionQueue.clear();
         if (state.inputState != InputState::CARD_SELECT) return;
+        rejectRemovedWireQueueFlags();
         std::vector<silver_bridge::PendingActionWire> captured;
         for (const auto &action : queuedActions(state.actionQueue)) {
             silver_bridge::PendingActionWire item;
@@ -420,17 +400,13 @@ namespace sts::search {
                 case CombatActionType::RemovePlayerDebuffs: item.kind=K::REMOVE_PLAYER_DEBUFFS;break;
                 case CombatActionType::HealPlayer: item.kind=K::HEAL_PLAYER; item.amount=action.v_HealPlayer.amount; break;
                 case CombatActionType::MonsterGainBlock:
-                    if(!silverMonsterReactionQueue())return;
                     item.kind=K::MONSTER_GAIN_BLOCK; item.monster=action.v_MonsterGainBlock.idx;
                     item.amount=action.v_MonsterGainBlock.amount; break;
                 case CombatActionType::ReactiveRollMove:
-                    if(!silverMonsterReactionQueue())return;
                     item.kind=K::REACTIVE_ROLL_MOVE; break;
                 case CombatActionType::DamagePlayer:
-                    if(!silverMonsterReactionQueue())return;
                     item.kind=K::MONSTER_THORNS; item.amount=action.v_DamagePlayer.damage; break;
                 case CombatActionType::SetMonsterMove:
-                    if(!silverHalfDeadSetMoveQueue())return;
                     item.kind=K::MONSTER_SET_MOVE; item.monster=action.v_SetMonsterMove.monsterIdx;
                     item.amount=static_cast<int>(action.v_SetMonsterMove.move); break;
                 case CombatActionType::BuffPlayer:
@@ -447,10 +423,7 @@ namespace sts::search {
                     item.monster=action.v_DebuffEnemy.idx; item.amount=action.v_DebuffEnemy.amount;
                     item.sourceMonster=action.v_DebuffEnemy.isSourceMonster; break;
                 case CombatActionType::MakeTempCardInDrawPile:
-                    if(action.v_MakeTempCardInDrawPile.c.id==CardId::DAZED) {
-                        if(!silverHexDazedQueue())return;
-                        item.kind=K::SHUFFLE_DAZED;
-                    } else item.kind=K::SHUFFLE_WOUNDS;
+                    item.kind=action.v_MakeTempCardInDrawPile.c.id==CardId::DAZED ? K::SHUFFLE_DAZED : K::SHUFFLE_WOUNDS;
                     item.amount=action.v_MakeTempCardInDrawPile.amount; break;
                 default: return;
             }

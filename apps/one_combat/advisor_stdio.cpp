@@ -14,6 +14,7 @@
 #include <sstream>
 #include "combat_transition_runtime.h"
 #include "live_silver_importer.h"
+#include "live_removed_fix_flags.h"
 #include "native_silver_advisor.h"
 #include "sim/search/CombatValueNet.h"
 #include "sim/search/NativeSilverBackend.h"
@@ -52,16 +53,6 @@ std::uint64_t stableHash(const std::string &value) {
     for (const unsigned char byte : value) { hash ^= byte; hash *= 1099511628211ULL; }
     return hash;
 }
-
-// STS_LIVE_SELECTOR_PREVIEW_RETAIN: unset/1 (default) = the confirm screen of a
-// single-card selector confirms the card this advisor picked on the grid
-// instead of searching again (problem 92); 0 restores the fresh search.
-bool g_selectorPreviewRetain = true;
-
-// STS_LIVE_PASS_THROUGH_KEEPS_PLAN: unset/1 (default) = a sole-choice event
-// Continue between a compound source and its selector keeps the pending plan
-// (problem 95); 0 restores dropping it.
-bool g_passThroughKeepsPlan = true;
 
 // The deck card the previous OOC answer picked on a single-card selector grid.
 struct SelectorPick {
@@ -300,7 +291,7 @@ json oocResponse(const one_combat::advisor::Request &request,
                 // The grid click was this advisor's pick (a retained shop/event
                 // plan or a selector search): a fresh near-tied search here
                 // cancelled 106 of 119 overnight removals (problem 92).
-                const bool retained=g_selectorPreviewRetain && lastPick.active && lastPick.session==request.session
+                const bool retained=lastPick.active && lastPick.session==request.session
                     && request.sequence>lastPick.sequence && lastPick.deckIdx==state.selectorPreviewDeckIndex
                     && lastPick.selectScreenType==static_cast<int>(state.projected.info.selectScreenType);
                 // One visit on the sole candidate keeps the root distribution
@@ -423,7 +414,7 @@ json oocResponse(const one_combat::advisor::Request &request,
             const std::string key = (reveal ? "ooc-live:v1:reveal:" : "ooc-live:v1:mechanical:") + transition;
             // An event's Continue page can sit between its removal option and
             // the grid (Offer Gold, Pray; problem 95); the plan outlives it.
-            if (!(g_passThroughKeepsPlan && state.mechanicalEventTransition && transition == "event_continue"))
+            if (!(state.mechanicalEventTransition && transition == "event_continue"))
                 pending = PendingCompoundPlan{};
             evaluator["status"] = "OK";
             evaluator["mode"] = "native_pass_through";
@@ -610,7 +601,7 @@ json oocResponse(const one_combat::advisor::Request &request,
         if (pending.active && request.sequence <= pending.sequence) pending = PendingCompoundPlan{};
         // A plan kept across a Continue page applies only to its own selector
         // type; any other selector searches afresh, as when the plan is dropped.
-        if (g_passThroughKeepsPlan && pending.active && state.projected.screenState == sts::ScreenState::CARD_SELECT
+        if (pending.active && state.projected.screenState == sts::ScreenState::CARD_SELECT
                 && pending.selectorType != static_cast<int>(state.projected.info.selectScreenType))
             pending = PendingCompoundPlan{};
         if (pending.active && state.projected.screenState == sts::ScreenState::CARD_SELECT) {
@@ -631,7 +622,7 @@ json oocResponse(const one_combat::advisor::Request &request,
                                     state.mctsRoot.currentActEventVisits);
             evaluator["scorerLatencyMicros"] = std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now() - scoreStarted).count();
-            if (g_passThroughKeepsPlan && heldPlan.active && decision.supported && decision.trivialRootBypass
+            if (heldPlan.active && decision.supported && decision.trivialRootBypass
                     && state.projected.screenState == sts::ScreenState::EVENT_SCREEN)
                 pending = heldPlan;
         }
@@ -1114,19 +1105,10 @@ int main() {
         }
         g_collectKeys = std::string(raw) == "1";
     } else g_collectKeys = true;
-    if (const char *raw = std::getenv("STS_LIVE_PASS_THROUGH_KEEPS_PLAN")) {
-        if (std::string(raw) != "" && std::string(raw) != "0" && std::string(raw) != "1") {
-            std::cerr << "STS_LIVE_PASS_THROUGH_KEEPS_PLAN must be 0 or 1\n";
-            return 2;
-        }
-        g_passThroughKeepsPlan = std::string(raw) != "0";
-    }
-    if (const char *raw = std::getenv("STS_LIVE_SELECTOR_PREVIEW_RETAIN")) {
-        if (std::string(raw) != "" && std::string(raw) != "0" && std::string(raw) != "1") {
-            std::cerr << "STS_LIVE_SELECTOR_PREVIEW_RETAIN must be 0 or 1\n";
-            return 2;
-        }
-        g_selectorPreviewRetain = std::string(raw) != "0";
+    // Live fix switches folded 2026-11-30 fail closed (live_removed_fix_flags.h).
+    if (const auto removed = one_combat::advisor::removedLiveFixFlagError(); !removed.empty()) {
+        std::cerr << "error: " << removed << '\n';
+        return 2;
     }
     try {
         (void)one_combat::liveOocResearchStack();

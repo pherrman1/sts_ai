@@ -159,11 +159,6 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
             constexpr auto penNibBit=1ULL<<static_cast<int>(PlayerStatus::PEN_NIB);
             if(imported.wire.player.statusBits0 & penNibBit)
                 throw std::runtime_error("queued Pen Nib imported as already applied");
-            setenv("STS_IMPORTER_PEN_NIB_PENDING_FIX","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(observation);
-            unsetenv("STS_IMPORTER_PEN_NIB_PENDING_FIX");
-            if(!legacy.ok || !(legacy.wire.player.statusBits0 & penNibBit))
-                throw std::runtime_error("STS_IMPORTER_PEN_NIB_PENDING_FIX=0 did not restore the counter sentinel bit");
         }
         auto selected=battleContextFromWire(json(imported.wire).get<silver_bridge::BattleStateWire>());
         if(json(wireFromSearchState(selected,searchContextFromWire(imported.wire)).pendingActionQueue)!=json(imported.wire.pendingActionQueue))
@@ -239,13 +234,11 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
                 || std::count_if(selected.cards.exhaustPile.begin(),selected.cards.exhaustPile.end(),
                     [&](const auto &c){return c.uniqueId==context.cardIds.at("played-warcry");})!=1)
             throw std::runtime_error("Warcry tail did not clean up and redraw the put-back card");
-        for(int defect=0;defect<3;++defect) {
+        for(int defect=0;defect<2;++defect) {
             auto bad=observation;auto &c=bad["silverRoot"]["combat"];
             if(defect==0)c["pendingActionQueue"][1]["amount"]=2;
             if(defect==1)c["pendingActionQueue"].insert(c["pendingActionQueue"].begin()+1,json{{"kind","GAIN_ENERGY"},{"amount",1}});
-            if(defect==2)setenv("STS_SILVER_VOID_ENERGY_QUEUE","0",1);
             const auto rejected=one_combat::advisor::importSilverRoot(bad);
-            unsetenv("STS_SILVER_VOID_ENERGY_QUEUE");
             if(rejected.ok || rejected.reason!="silver_selection_pending_actions")
                 throw std::runtime_error("unqualified Void energy tail accepted");
         }
@@ -371,8 +364,7 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
     }
     // Problem 28: Toy Ornithopter queues its potion heal behind Gambler's
     // Brew's GamblingChipAction, so the live hand selection carries it.
-    for (const char *flag : {"1", "0"}) {
-        setenv("STS_SELECTION_TOY_HEAL_FIX", flag, 1);
+    {
         auto observation = genericObservation(fixtures[0], "gamble-toy-heal-tail");
         auto &combat = observation["silverRoot"]["combat"];
         combat["relics"].push_back(json{{"id","Toy Ornithopter"},{"counter",-1},{"usedUp",false}});
@@ -390,11 +382,6 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
             {"actionClass","com.megacrit.cardcrawl.actions.unique.GamblingChipAction"}};
         combat["pendingActionQueue"]=json::array({json{{"kind","HEAL_PLAYER"},{"amount",5}}});
         const auto imported=one_combat::advisor::importSilverRoot(observation);
-        if(std::string(flag)=="0") {
-            if(imported.ok || imported.reason!="silver_selection_pending_actions")
-                throw std::runtime_error("STS_SELECTION_TOY_HEAL_FIX=0 accepted the Toy heal tail");
-            continue;
-        }
         if(!imported.ok) throw std::runtime_error("Toy heal tail import: "+imported.reason);
         if(!imported.wire.pendingActionQueueObserved || imported.wire.pendingActionQueue.size()!=1
                 || imported.wire.pendingActionQueue[0].kind!=silver_bridge::PendingActionKind::HEAL_PLAYER)
@@ -410,7 +397,6 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
             bad["silverRoot"]["combat"]["pendingActionQueue"][0]["amount"]=amount;
             if(one_combat::advisor::importSilverRoot(bad).ok)throw std::runtime_error("unqualified heal tail accepted");}
     }
-    unsetenv("STS_SELECTION_TOY_HEAL_FIX");
     for (int mask : {0, 1, 5, 7}) {
         auto observation = genericObservation(fixtures[0], "upgraded-forethought-transaction");
         auto &combat = observation["silverRoot"]["combat"];
@@ -528,20 +514,13 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
     }
     // Problem 33 variant (live seed 111200417): Colorless Potion's offer
     // with Toy Ornithopter's heal queued behind the choice.
-    for (int copies : {1, 2}) for (int flag : {1, 0}) {
+    for (int copies : {1, 2}) {
         auto offer = genericObservation(fixtures[0], "potion-offer-toy-heal-tail");
         auto &combat = offer["silverRoot"]["combat"];
         combat["relics"].push_back(json{{"id","Toy Ornithopter"},{"counter",-1},{"usedUp",false}});
         combat["cardSelect"] = offerSelection(copies, "public_actions");
         combat["pendingActionQueue"] = json::array({json{{"kind","HEAL_PLAYER"},{"amount",5}}});
-        if (!flag) setenv("STS_SILVER_CARD_REWARD_PUBLIC_ACTIONS", "0", 1);
         const auto imported = one_combat::advisor::importSilverRoot(offer);
-        unsetenv("STS_SILVER_CARD_REWARD_PUBLIC_ACTIONS");
-        if (!flag) {
-            if (imported.ok || imported.reason != "silver_selection_pending_actions")
-                throw std::runtime_error("STS_SILVER_CARD_REWARD_PUBLIC_ACTIONS=0 accepted the potion offer tail");
-            continue;
-        }
         if (!imported.ok) throw std::runtime_error("potion offer heal tail import: " + imported.reason);
         auto selected = battleContextFromWire(imported.wire);
         selected.player.curHp = selected.player.maxHp - 10;
@@ -1079,13 +1058,11 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
         if(hexTail) {
             combat["playerPowers"].push_back(json{{"id","Hex"},{"amount",1}});
             combat["pendingActionQueue"].insert(combat["pendingActionQueue"].begin(),json{{"kind","SHUFFLE_DAZED"},{"amount",1}});
-            for(int defect=0;defect<3;++defect) {
+            for(int defect=0;defect<2;++defect) {
                 auto bad=discovery;auto &c=bad["silverRoot"]["combat"];
                 if(defect==0)c["pendingActionQueue"][0]["amount"]=2;
                 if(defect==1)c["playerPowers"].erase(c["playerPowers"].size()-1);
-                if(defect==2)setenv("STS_SILVER_HEX_DAZED_QUEUE","0",1);
                 const auto rejected=one_combat::advisor::importSilverRoot(bad);
-                unsetenv("STS_SILVER_HEX_DAZED_QUEUE");
                 if(rejected.ok || rejected.reason!="silver_selection_pending_actions")
                     throw std::runtime_error("unqualified Hex Dazed tail accepted");
             }
@@ -1127,11 +1104,6 @@ void runCardSelectionChecks(const std::vector<Fixture> &fixtures) {
                 || wire.pendingActionQueue[0].amount!=1
                 || wire.pendingActionQueue[1].kind!=silver_bridge::PendingActionKind::USE_CARD)
             throw std::runtime_error("native Discovery under Hex tail is not [SHUFFLE_DAZED, USE_CARD]");
-        setenv("STS_SILVER_HEX_DAZED_QUEUE","0",1);
-        const auto legacy=makeSilverBattleStateWire(live,knowledge,makeSilverRunContext(game),0x7151bu);
-        unsetenv("STS_SILVER_HEX_DAZED_QUEUE");
-        if(legacy.pendingActionQueueObserved)
-            throw std::runtime_error("STS_SILVER_HEX_DAZED_QUEUE=0 did not restore the legacy tail");
         auto restored=battleContextFromWire(json(wire).get<silver_bridge::BattleStateWire>());
         auto reference=live;
         const sts::search::Action pick(sts::search::ActionType::SINGLE_CARD_SELECT,0);

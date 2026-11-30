@@ -147,11 +147,6 @@ void runCardMiscAndRunicDomeChecks(const std::vector<Fixture> &fixtures) {
             if(one_combat::advisor::importSilverRoot(notBurning).ok)throw std::runtime_error("buffed max HP without a burning elite accepted");
             auto wrongBuff=obs;wrongBuff["silverRoot"]["combat"]["monsters"][0]["maxHp"]=51;
             if(one_combat::advisor::importSilverRoot(wrongBuff).ok)throw std::runtime_error("burning elite max HP off the 25% buff accepted");
-            setenv("STS_IMPORTER_RUNIC_DOME_BURNING_ELITE_HP","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(obs);
-            unsetenv("STS_IMPORTER_RUNIC_DOME_BURNING_ELITE_HP");
-            if(legacy.ok || legacy.reason!="silver_runic_dome_history_gap")
-                throw std::runtime_error("STS_IMPORTER_RUNIC_DOME_BURNING_ELITE_HP=0 did not restore the refusal: "+legacy.reason);
             // Java MathUtils.round and native std::round agree at .5: 58 -> 58+15.
             auto half=obs;half["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][0]["rollMaxHp"]=58;
             half["silverRoot"]["combat"]["monsters"][0]["maxHp"]=73;
@@ -258,11 +253,6 @@ void runCardMiscAndRunicDomeChecks(const std::vector<Fixture> &fixtures) {
             if(!imported.ok || imported.wire.monsters[0].pendingRollInputs.aliveCount!=0
                     || imported.wire.monsters[0].pendingRollInputs.knightAlive)
                 throw std::runtime_error("split child birth roll with aliveCount 0: "+imported.reason);
-            setenv("STS_IMPORTER_RUNIC_DOME_NEWBORN_ALIVE_FIX","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(obs);
-            unsetenv("STS_IMPORTER_RUNIC_DOME_NEWBORN_ALIVE_FIX");
-            if(legacy.ok || legacy.reason!="silver_runic_dome_history_schema")
-                throw std::runtime_error("STS_IMPORTER_RUNIC_DOME_NEWBORN_ALIVE_FIX=0 must restore the legacy rejection");
             // A later roll of the same child counts the child itself, and an initial occupant always counts itself.
             auto later=obs;later["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][0]["rollGlobalTurn"]=4;
             if(one_combat::advisor::importSilverRoot(later).ok)throw std::runtime_error("later roll with aliveCount 0 accepted");
@@ -297,12 +287,6 @@ void runCardMiscAndRunicDomeChecks(const std::vector<Fixture> &fixtures) {
             const auto stale9=one_combat::advisor::importSilverRoot(later9);
             if(!stale9.ok || !(battleContextFromWire(stale9.wire)==battleContextFromWire(stale.wire)))
                 throw std::runtime_error("any combat-start game turn must import exactly like turn 0");
-            setenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX","0",1);
-            const auto legacy=one_combat::advisor::importSilverRoot(obs);
-            const auto legacyFresh=one_combat::advisor::importSilverRoot(fresh);
-            unsetenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX");
-            if(legacy.ok || legacy.reason!="silver_runic_dome_occupant_schema" || !legacyFresh.ok)
-                throw std::runtime_error("STS_IMPORTER_RUNIC_DOME_WIRE_FIX=0 must restore the legacy rejection");
             // A roll after the first execution keeps the strict global clock.
             auto later=boundDome("Dagger");auto &laterRow=later["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][0];
             later["silverRoot"]["playerTurn"]=2;later["silverRoot"]["combat"]["turn"]=2;
@@ -441,12 +425,8 @@ void runCardMiscAndRunicDomeChecks(const std::vector<Fixture> &fixtures) {
                 auto bad=obs;bad["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][0].erase("knownNextMove");
                 if(completed) rejectAcid(bad);
                 else {
-                    // Gson omits a null knownNextMove: absent reads as null, except under the legacy reading.
+                    // Gson omits a null knownNextMove: absent reads as null.
                     if(!one_combat::advisor::importSilverRoot(bad).ok) throw std::runtime_error("omitted null Acid proof refused");
-                    setenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX","0",1);
-                    const bool legacyOk=one_combat::advisor::importSilverRoot(bad).ok;
-                    unsetenv("STS_IMPORTER_RUNIC_DOME_WIRE_FIX");
-                    if(legacyOk) throw std::runtime_error("legacy reading accepted an omitted Acid proof");
                 }
                 if(completed) {
                     bad=obs;bad["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][0]["knownNextMove"]["move"]=history.back();rejectAcid(bad);
@@ -679,16 +659,12 @@ void runCardMiscAndRunicDomeChecks(const std::vector<Fixture> &fixtures) {
             auto &k=c["runicDomeKnowledge"]["monsters"][2];k["schemaVersion"]=3;k["totalRolls"]=completed+1;k["knownTransitions"]=2;
             k["generation"]=2*completed+3;k["publicMisc"]=1;k["rollHp"]=0;k["rollMaxHp"]=320;
             k["pendingMoveRolls"]=1;k["knownRollPredecessor"]=nullptr;k["knownNextMove"]=nullptr;
-            unsetenv("STS_IMPORTER_RUNIC_DOME_REBIRTH_ROLL");
             auto imported=one_combat::advisor::importSilverRoot(obs);
             if(!imported.ok) throw std::runtime_error("Dome Awakened post-Rebirth roll at HP 0: "+imported.reason);
             auto bc=battleContextFromWire(imported.wire);auto &boss=bc.monsters.arr[2];boss.materializePendingMove(bc);
             if(boss.moveHistory[0]!=MMID::AWAKENED_ONE_DARK_ECHO) throw std::runtime_error("post-Rebirth roll must be Dark Echo");
             auto earlier=obs;earlier["silverRoot"]["combat"]["runicDomeKnowledge"]["monsters"][2]["executedMoves"]=json::array({3,5});
             if(one_combat::advisor::importSilverRoot(earlier).ok) throw std::runtime_error("HP-0 roll accepted after a later move");
-            setenv("STS_IMPORTER_RUNIC_DOME_REBIRTH_ROLL","0",1);
-            if(one_combat::advisor::importSilverRoot(obs).ok) throw std::runtime_error("=0 must refuse the HP-0 rebirth roll");
-            unsetenv("STS_IMPORTER_RUNIC_DOME_REBIRTH_ROLL");
         }
         // Ordinary Act 2/3 lifecycles: no queued byte is supplied. Import
         // exactly public execution history, then compare deferred sampling

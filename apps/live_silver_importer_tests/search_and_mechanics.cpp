@@ -181,29 +181,27 @@ void runSearchSummaryAndMechanicsChecks(const std::vector<Fixture> &fixtures, co
         throw std::runtime_error("Pen Nib relic parity failed");
 
     // Problem 32 (live seed 111200414): the mod now exports Orange Pellets'
-    // played types; STS_IMPORTER_ORANGE_PELLETS_FIX=0 restores the old 0.
-    for (const char *flag : {"1", "0"}) {
+    // played types.
+    {
         auto pellets = genericObservation(fixtures[0], "orange-pellets-parity");
         pellets["silverRoot"]["combat"]["relics"].push_back(
             json{{"id", "OrangePellets"}, {"counter", -1}, {"usedUp", false}});
         pellets["silverRoot"]["combat"]["orangePelletsCardTypesPlayed"] = 5;
-        setenv("STS_IMPORTER_ORANGE_PELLETS_FIX", flag, 1);
         const auto pelletsImported = one_combat::advisor::importSilverRoot(pellets);
-        unsetenv("STS_IMPORTER_ORANGE_PELLETS_FIX");
         if (!pelletsImported.ok)
             throw std::runtime_error("Orange Pellets import failed: " + pelletsImported.reason);
         auto pelletsExpected = fixtures[0].wire;
         normalizeFirstObservationIdentity(pelletsExpected);
         pelletsExpected.player.relicBits0 |= 1ULL << static_cast<int>(RelicId::ORANGE_PELLETS);
-        pelletsExpected.player.orangePelletsCardTypesPlayed = std::string(flag) == "1" ? 5 : 0;
+        pelletsExpected.player.orangePelletsCardTypesPlayed = 5;
         pelletsExpected.isolatedSearchSeed = pelletsImported.wire.isolatedSearchSeed;
         if (!convertedStatesEqualForSearch(pelletsExpected, pelletsImported.wire))
-            throw std::runtime_error(std::string("Orange Pellets parity failed, flag=") + flag
-                + " imported=" + std::to_string(pelletsImported.wire.player.orangePelletsCardTypesPlayed));
+            throw std::runtime_error("Orange Pellets parity failed, imported="
+                + std::to_string(pelletsImported.wire.player.orangePelletsCardTypesPlayed));
     }
 
     // Relics with enum index >= 128 (Thread and Needle, Maw Bank) have no
-    // combat bit; the legacy importer aliased them onto index - 64.
+    // combat bit.
     auto highRelic = genericObservation(fixtures[0], "high-relic-parity");
     highRelic["silverRoot"]["combat"]["relics"].push_back(
         json{{"id", "Thread and Needle"}, {"counter", -1}, {"usedUp", false}});
@@ -211,20 +209,14 @@ void runSearchSummaryAndMechanicsChecks(const std::vector<Fixture> &fixtures, co
         json{{"id", "MawBank"}, {"counter", -1}, {"usedUp", false}});
     auto highRelicExpected = fixtures[0].wire;
     normalizeFirstObservationIdentity(highRelicExpected);
-    for (const char *flag : {"1", "0"}) {
-        setenv("STS_IMPORTER_HIGH_RELIC_FIX", flag, 1);
+    {
         auto imported = one_combat::advisor::importSilverRoot(highRelic);
         if (!imported.ok) throw std::runtime_error("high relic import failed: " + imported.reason);
         auto expected = highRelicExpected;
-        if (std::string(flag) == "0") {
-            expected.player.relicBits1 |= 1ULL << (static_cast<int>(RelicId::STRIKE_DUMMY) - 64);
-            expected.player.relicBits1 |= 1ULL << (static_cast<int>(RelicId::WRIST_BLADE) - 64);
-        }
         expected.isolatedSearchSeed = imported.wire.isolatedSearchSeed;
         if (!convertedStatesEqualForSearch(expected, imported.wire))
-            throw std::runtime_error(std::string("high relic parity failed, flag=") + flag);
+            throw std::runtime_error("high relic parity failed");
     }
-    unsetenv("STS_IMPORTER_HIGH_RELIC_FIX");
 
     // Centennial Puzzle: vanilla keeps the relic (usedUp false) after the
     // once-per-combat draw; native marks it used by clearing the bit.
@@ -236,25 +228,20 @@ void runSearchSummaryAndMechanicsChecks(const std::vector<Fixture> &fixtures, co
         obs["silverRoot"]["combat"]["relics"].push_back(relic);
         return obs;
     };
-    for (const char *flag : {"1", "0"}) {
-        setenv("STS_IMPORTER_CENTENNIAL_USED_FIX", flag, 1);
-        const bool fix = std::string(flag) == "1";
+    {
         for (const bool used : {false, true}) {
             auto imported = one_combat::advisor::importSilverRoot(
                 centennialObservation("centennial-parity", used));
             if (!imported.ok) throw std::runtime_error("Centennial import failed: " + imported.reason);
             const bool armed = (imported.wire.player.relicBits0 & centennialBit) != 0;
-            if (armed != (!fix || !used))
-                throw std::runtime_error(std::string("Centennial relic bit wrong, flag=") + flag
-                    + " used=" + (used ? "1" : "0"));
+            if (armed != !used)
+                throw std::runtime_error(std::string("Centennial relic bit wrong, used=") + (used ? "1" : "0"));
         }
         auto missing = one_combat::advisor::importSilverRoot(
             centennialObservation("centennial-missing", std::nullopt));
-        if (missing.ok == fix || (fix && missing.reason != "silver_unmapped_relic_state"))
-            throw std::runtime_error(std::string("Centennial without usedThisCombat, flag=") + flag
-                + ": " + missing.reason);
+        if (missing.ok || missing.reason != "silver_unmapped_relic_state")
+            throw std::runtime_error("Centennial without usedThisCombat: " + missing.reason);
     }
-    unsetenv("STS_IMPORTER_CENTENNIAL_USED_FIX");
 
     // Necronomicon (problem 96): vanilla's private activated is true while
     // the turn's copy is still available, i.e. not yet used this turn.
@@ -264,19 +251,28 @@ void runSearchSummaryAndMechanicsChecks(const std::vector<Fixture> &fixtures, co
             json{{"id", "Necronomicon"}, {"counter", -1}, {"usedUp", false}, {field, activated}});
         return obs;
     };
-    for (const char *flag : {"1", "0"}) {
-        setenv("STS_IMPORTER_NECRONOMICON_READY_FIX", flag, 1);
-        const bool fix = std::string(flag) == "1";
+    {
         for (const char *field : {"activated", "usedThisTurn"})
             for (const bool activated : {false, true}) {
                 auto imported = one_combat::advisor::importSilverRoot(necronomiconObservation(field, activated));
                 if (!imported.ok) throw std::runtime_error("Necronomicon import failed: " + imported.reason);
-                if (imported.wire.player.haveUsedNecronomiconThisTurn != (fix ? !activated : activated))
-                    throw std::runtime_error(std::string("Necronomicon used flag wrong, flag=") + flag
-                        + " field=" + field + " activated=" + (activated ? "1" : "0"));
+                if (imported.wire.player.haveUsedNecronomiconThisTurn != !activated)
+                    throw std::runtime_error(std::string("Necronomicon used flag wrong, field=") + field
+                        + " activated=" + (activated ? "1" : "0"));
             }
     }
-    unsetenv("STS_IMPORTER_NECRONOMICON_READY_FIX");
+
+    // The folded importer fix switches fail closed (removed 2026-11-30).
+    for (const char *removed : {"STS_IMPORTER_HIGH_RELIC_FIX", "STS_SILVER_VOID_ENERGY_QUEUE",
+            "STS_SELECTION_TOY_HEAL_FIX", "STS_LIVE_PASS_THROUGH_KEEPS_PLAN"}) {
+        setenv(removed, "1", 1);
+        std::string error;
+        try { (void)one_combat::advisor::importSilverRoot(highRelic); }
+        catch (const std::exception &e) { error = e.what(); }
+        unsetenv(removed);
+        if (error != std::string(removed) + " was removed 2026-11-30 (fix is unconditional); unset it")
+            throw std::runtime_error(std::string(removed) + " did not fail closed: " + error);
+    }
 
     // A recounted strikeCount skips exhausted Strikes (Java
     // PerfectedStrike.countCards reads hand, draw and discard only); the

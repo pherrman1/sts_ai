@@ -13,6 +13,7 @@
 #include "sim/search/GameAction.h"
 #include "sim/search/OocSemanticAction.h"
 #include "ooc_mcts_adapter.h"
+#include "live_removed_fix_flags.h"
 
 namespace one_combat::advisor {
 
@@ -33,23 +34,6 @@ bool liveRelicOfferPrior() {
     if (!value || !*value || std::string(value) == "1") return true;
     if (std::string(value) == "0") return false;
     throw std::runtime_error("STS_LIVE_RELIC_OFFER_PRIOR must be 0 or 1");
-}
-// STS_IMPORTER_ACT4_MAP_FIX: unset/1 (default) = import the fixed public
-// Act 4 map as Map::act4Map(); 0 restores VISIBLE_MAP_UNREPRESENTABLE:ACT_4.
-bool importerAct4MapFix() {
-    const char *value = std::getenv("STS_IMPORTER_ACT4_MAP_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_IMPORTER_ACT4_MAP_FIX must be 0 or 1");
-}
-// STS_IMPORTER_ACT4_BOSS_MAP_FIX: unset/1 (default) = map the live Act 4
-// "Boss!" choice to the Heart node's native option (x=3); 0 restores the
-// producer's act 1-3 option 0, which native rejects (OOC_ACTION_MAPPING).
-bool importerAct4BossMapFix() {
-    const char *value = std::getenv("STS_IMPORTER_ACT4_BOSS_MAP_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_IMPORTER_ACT4_BOSS_MAP_FIX must be 0 or 1");
 }
 int integerValue(const J &v, int lo, int hi, const std::string &key) {
     require(v.is_number_integer(), key + " must be an integer");
@@ -194,25 +178,6 @@ const std::map<Event,std::string> eventContinuePages{
     {Event::MINDBLOOM,"FIGHT"},{Event::SECRET_PORTAL,"ACCEPT"},
     {Event::MATCH_AND_KEEP,"INTRO|RULE_EXPLANATION"}
 };
-// STS_IMPORTER_MUSHROOMS_FIGHT_FIX: unset/1 (default) = Mushrooms' "Ambushed!"
-// page (screenNum 2 after Stomp, sole [Fight]) is a forced event_continue;
-// 0 restores the unqualified-transition refusal (live problem 57).
-bool importerMushroomsFightFix() {
-    const char *value = std::getenv("STS_IMPORTER_MUSHROOMS_FIGHT_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_IMPORTER_MUSHROOMS_FIGHT_FIX must be 0 or 1");
-}
-// STS_IMPORTER_JOUST_HALT_FIX: unset/1 (default) = The Joust's opening page
-// (TheJoust$CUR_SCREEN.HALT, sole [Continue]) is a forced event_continue;
-// 0 restores the old refusal (the table expected a nonexistent INTRO page;
-// live problem 69).
-bool importerJoustHaltFix() {
-    const char *value = std::getenv("STS_IMPORTER_JOUST_HALT_FIX");
-    if (!value || !*value || std::string(value) == "1") return true;
-    if (std::string(value) == "0") return false;
-    throw std::runtime_error("STS_IMPORTER_JOUST_HALT_FIX must be 0 or 1");
-}
 bool eventPage(const std::map<Event,std::string> &pages,Event e,const std::string &phase) {
     const auto it=pages.find(e);
     return it!=pages.end() && ("|"+it->second+"|").find("|"+phase+"|")!=std::string::npos;
@@ -745,6 +710,7 @@ LiveOocStateV1::LiveOocMctsRootV1 makeMctsRoot(const LiveOocStateV1 &source) {
 
 ImportResult importLiveOocStateV1(const J &observation, LiveOocStateV1 &out) {
     try {
+        requireNoRemovedLiveFixFlag();
         require(string(observation,"boundary") == "ooc", "OOC boundary required");
         const auto &o = observation.at("ooc");
         integer(o,"schemaVersion",1,1);
@@ -779,10 +745,8 @@ ImportResult importLiveOocStateV1(const J &observation, LiveOocStateV1 &out) {
                 "potionChance and cardRarityFactor must be sent together");
         require(hasPityCounters || !next.rewardPityHistoryComplete,
                 "rewardPityHistoryComplete requires the exact pity counters");
-        // STS_LIVE_OOC_EXACT_PITY=0 restores the public-belief prior even
-        // when the producer exports the exact counters (#636).
-        const char *exactPityFlag = std::getenv("STS_LIVE_OOC_EXACT_PITY");
-        next.exactRewardPity = hasPityCounters && !(exactPityFlag && std::string(exactPityFlag) == "0");
+        // The exact counters are used whenever the producer exports them (#636).
+        next.exactRewardPity = hasPityCounters;
         require(string(p,"character") == "IRONCLAD", "only Ironclad is representable");
         g.cc = CharacterClass::IRONCLAD;
         g.seed = 0; // Never used. No live RNG or hidden queue is imported.
@@ -867,7 +831,6 @@ ImportResult importLiveOocStateV1(const J &observation, LiveOocStateV1 &out) {
                     || (g.curMapNodeY == 15 && g.curMapNodeX == -1),
                 "invalid current map coordinate");
         if(g.act==4) {
-            if(!importerAct4MapFix()) return {false,"UNSUPPORTED","VISIBLE_MAP_UNREPRESENTABLE:ACT_4"};
             // Vanilla TheEnding.generateMap builds five 7-node rows: rest ->
             // shop -> elite -> boss in column 3 and an edgeless victory node
             // at (3,4). Native Map::act4Map is the same graph on rows 0-3.
@@ -985,7 +948,7 @@ ImportResult importLiveOocStateV1(const J &observation, LiveOocStateV1 &out) {
         // (option 0). Native Map::act4Map reaches the boss through the elite's
         // single edge, so its only map action is option 3. Remap exactly that
         // sole public choice; any other shape keeps the producer's mapping.
-        if (importerAct4BossMapFix() && g.screenState==ScreenState::MAP_SCREEN && g.act==4
+        if (g.screenState==ScreenState::MAP_SCREEN && g.act==4
                 && g.curMapNodeX==3 && g.curMapNodeY==2 && g.map->getNode(3,2).edgeCount==1
                 && g.map->getNode(3,2).edges[0]==3 && g.map->getNode(3,3).room==Room::BOSS
                 && o.contains("mcpState") && o.at("mcpState").is_object()
@@ -1274,9 +1237,8 @@ ImportResult importLiveOocStateV1(const J &observation, LiveOocStateV1 &out) {
                         && capturedId==J(g.curEvent).get<std::string>()
                         && ((transition=="event_leave" && eventPage(eventLeavePages,g.curEvent,phase))
                             || (transition=="event_continue" && (eventPage(eventContinuePages,g.curEvent,phase)
-                                || (g.curEvent==Event::HYPNOTIZING_COLORED_MUSHROOMS && phase=="2"
-                                    && importerMushroomsFightFix())
-                                || (g.curEvent==Event::THE_JOUST && phase=="HALT" && importerJoustHaltFix()))));
+                                || (g.curEvent==Event::HYPNOTIZING_COLORED_MUSHROOMS && phase=="2")
+                                || (g.curEvent==Event::THE_JOUST && phase=="HALT"))));
                 require(neow || goop || forge || writing || library || vanilla,"unqualified mechanical event transition");
                 const auto &options=array(eventCapture,"options",1);
                 require(options.size()==1 && integer(options.at(0),"index",0,0)==0

@@ -171,9 +171,6 @@ class LiveOocProtocol(unittest.TestCase):
         observation = json.loads((Path(__file__).parent / "fixtures/live_act4_entry.json").read_text())
         response, = self.run_rows([observation], model=False, policy="mcts")
         self.assertEqual(response["evaluators"][0]["reason"], "MODEL_UNAVAILABLE", response)
-        response, = self.run_rows([observation], model=False, policy="mcts",
-                                  extra_env={"STS_IMPORTER_ACT4_MAP_FIX": "0"})
-        self.assertEqual(response["evaluators"][0]["reason"], "VISIBLE_MAP_UNREPRESENTABLE:ACT_4", response)
         for defect in range(6):
             malformed = copy.deepcopy(observation)
             nodes = {(n["x"], n["y"]): n for n in malformed["ooc"]["publicState"]["map"]["nodes"]}
@@ -203,9 +200,6 @@ class LiveOocProtocol(unittest.TestCase):
         self.assertEqual(evaluator["status"], "OK", response)
         self.assertEqual(evaluator["valueSemantics"], "forced_no_search", response)
         self.assertEqual(evaluator["selectedLiveAction"], dict(kind="choose", choiceIndex=1))
-        response, = self.run_rows([observation], policy="mcts",
-                                  extra_env={"STS_IMPORTER_ACT4_BOSS_MAP_FIX": "0"})
-        self.assertEqual(response["code"], "OOC_ACTION_MAPPING", response)
         for defect in range(5):
             malformed = copy.deepcopy(observation)
             state = malformed["ooc"]["mcpState"]
@@ -238,9 +232,6 @@ class LiveOocProtocol(unittest.TestCase):
         self.assertEqual(evaluator["status"], "OK", response)
         self.assertEqual(evaluator["valueSemantics"], "forced_no_search", response)
         self.assertEqual(evaluator["selectedLiveAction"], dict(kind="choose", choiceIndex=1))
-        response, = self.run_rows([observation], model=False, floor_model=False, policy="mcts",
-                                  extra_env={"STS_IMPORTER_MUSHROOMS_FIGHT_FIX": "0"})
-        self.assertEqual(response["status"], "ERROR", response)
         for phase in ("1", "3"):
             variant = copy.deepcopy(observation)
             variant["ooc"]["event"]["phase"] = phase
@@ -268,9 +259,6 @@ class LiveOocProtocol(unittest.TestCase):
         self.assertEqual(evaluator["status"], "OK", response)
         self.assertEqual(evaluator["valueSemantics"], "forced_no_search")
         self.assertEqual(evaluator["selectedLiveAction"], dict(kind="choose", choiceIndex=1))
-        response, = self.run_rows([joust("HALT")], model=False,
-                                  extra_env={"STS_IMPORTER_JOUST_HALT_FIX": "0"})
-        self.assertEqual(response["status"], "ERROR", response)
         for observation in (joust("INTRO"), joust("EXPLANATION"), joust("HALT", options=2)):
             response, = self.run_rows([observation], model=False)
             self.assertEqual(response["status"], "ERROR", (observation["ooc"]["event"], response))
@@ -348,9 +336,6 @@ class LiveOocProtocol(unittest.TestCase):
         self.assertEqual(snapshot.ooc_evaluator(evaluator["policy"])["selectedLiveAction"], dict(kind="proceed"))
         _, searched = self.run_rows([grid, preview(other)], policy="mcts")
         self.assertEqual(searched["evaluators"][0]["mode"], "selector_preview_policy", searched)
-        _, legacy = self.run_rows([grid, preview(picked)], policy="mcts",
-                                  extra_env={"STS_LIVE_SELECTOR_PREVIEW_RETAIN": "0"})
-        self.assertEqual(legacy["evaluators"][0]["mode"], "selector_preview_policy", legacy)
 
     def test_searing_blow_upgrades_remain_supported(self):
         response, = self.run_rows([self.fixtures["upgraded_searing_blow"]],
@@ -683,10 +668,18 @@ class LiveOocProtocol(unittest.TestCase):
         rows = self.run_rows([source, continue_page, other], policy="mcts")
         self.assertNotIn("compoundPlan", rows[2]["evaluators"][0], rows[2])
         driver_accepts(rows)
-        # =0 restores dropping the plan at the Continue page.
-        rows = self.run_rows([source, continue_page, matching], policy="mcts",
-                             extra_env={"STS_LIVE_PASS_THROUGH_KEEPS_PLAN": "0"})
-        self.assertNotIn("compoundPlan", rows[2]["evaluators"][0], rows[2])
+
+    def test_removed_fix_switches_fail_closed(self):
+        # The live importer/advisor fix switches folded 2026-11-30 stop the
+        # advisor at startup instead of being ignored.
+        for name in ("STS_IMPORTER_ACT4_MAP_FIX", "STS_LIVE_PASS_THROUGH_KEEPS_PLAN",
+                     "STS_SILVER_HEX_DAZED_QUEUE"):
+            env = os.environ.copy()
+            env[name] = "0"
+            proc = subprocess.run([str(self.advisor)], input="", text=True, capture_output=True,
+                                  env=env, timeout=60)
+            self.assertEqual(proc.returncode, 2, (name, proc.stderr))
+            self.assertIn(f"{name} was removed 2026-11-30 (fix is unconditional); unset it", proc.stderr)
 
     def test_semantic_only_roots_use_uniform_prior_and_checkpoint_leaf(self):
         rows = self.run_rows([self.fixtures["remove_selector"]])

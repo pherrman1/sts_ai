@@ -1,6 +1,6 @@
 # Java/native differential correctness
 
-Last verified: 2026-11-03 for the out-of-combat relic and event rules section against its unit tests and the pinned-jar javap; 2026-11-02 for the lethal-heal, empty-pile and blocked-hit Thorns paragraph against its unit tests (Java semantics recalled, not re-read from bytecode); 2026-09-28 against the native adapter and a bounded live capture; parity probe section 2026-10-19 against its unit tests; Mayhem paragraph 2026-10-19 against the pinned bytecode; Magnetism paragraph 2026-10-20 against its unit test and the live verdicts (Java semantics recalled, not re-read from bytecode); unplayable-autoplay paragraph 2026-10-20 against the pinned-jar javap.
+Last verified: 2026-11-30 for the importer fix switches folded in refactor W4-P3; 2026-11-03 for the out-of-combat relic and event rules section against its unit tests and the pinned-jar javap; 2026-11-02 for the lethal-heal, empty-pile and blocked-hit Thorns paragraph against its unit tests (Java semantics recalled, not re-read from bytecode); 2026-09-28 against the native adapter and a bounded live capture; parity probe section 2026-10-19 against its unit tests; Mayhem paragraph 2026-10-19 against the pinned bytecode; Magnetism paragraph 2026-10-20 against its unit test and the live verdicts (Java semantics recalled, not re-read from bytecode); unplayable-autoplay paragraph 2026-10-20 against the pinned-jar javap.
 
 ## Purpose
 
@@ -223,8 +223,8 @@ Sacred Bark and 20% with it, the reverse of the game.
   an upgrade flag sits on another copy. Not Discovery: the old importer
   aliased Matryoshka onto Warped Tongs, which upgrades a random hand card with
   `shuffleRng` at the start of the turn. Re-running these steps with the
-  `STS_IMPORTER_HIGH_RELIC_FIX` probe (below) matches; with `=0` it
-  reproduces the mismatch.
+  high-relic importer fix (below) matches; the legacy importer reproduced
+  the mismatch.
 - The run stopped on a Headbutt selection with pending actions
   (`silver_selection_pending_actions`). Cause (javap of the pinned JAR):
   the Headbutt hit's monster reactions are still queued with `addToBot`
@@ -255,14 +255,14 @@ bits, but `importSilverRoot` shifted every relic id, so ids >= 128 set the bit
 of id - 64: Thread and Needle became Strike Dummy (+3 on Strikes), Maw Bank
 became Wrist Blade (+4 on 0-cost attacks). This affected the live advisor and the
 parity probe, not the simulator's own `GameContext` path.
-`STS_IMPORTER_HIGH_RELIC_FIX` (default on, `=0` restores) gives those relics no
-combat bit; no combat code reads them.
+The importer now gives those relics no combat bit (unconditional since
+2026-11-30, formerly `STS_IMPORTER_HIGH_RELIC_FIX`); no combat code reads them.
 The same importer also lacked the native leader victory rule: Java has no
 power for it (`GremlinLeader.die` makes the other monsters escape;
 `Reptomancer`, `TheCollector` and `BronzeAutomaton.die` kill them), so killing
 the Gremlin Leader with a minion alive returned `UNDECIDED` natively where the
-game returned victory. `STS_IMPORTER_MINION_LEADER_FIX` (default on, `=0`
-restores) sets native `MINION_LEADER` on those four monsters at import.
+game returned victory. The importer now sets native `MINION_LEADER` on those
+four monsters at import (formerly `STS_IMPORTER_MINION_LEADER_FIX`).
 The same night, on seed 111194455, player Thorns killed a Byrd partway
 through its Peck; the game skipped its remaining pecks and native landed them
 (46 vs 44 HP). `STS_DYING_ATTACKER_FIX` (default on, `=0` restores) cancels a
@@ -288,7 +288,7 @@ canary 2 carry-overs are fixed behind default-on flags (`=0` restores):
 `STS_SLIME_SPLIT_RNG_FIX` (native drew two extra `aiRng` rolls on a large
 slime split), `STS_MUGGER_DEATH_RNG_FIX` (the game draws `aiRng` for the
 Mugger's death sound), `STS_DEAD_MONSTER_BLOCK_FIX` (Curl Up block queued
-before a later hit killed the louse) and `STS_IMPORTER_THIEF_GOLD_FIX` (the
+before a later hit killed the louse) and the importer's thief-gold fix (the
 importer never set the native stolen-gold bit, so the probe reported
 `miscBits` 0 vs 1 in Two Thieves). After a split the game reports
 `lastTargetedMonster` 1 when the targeted slime is gone (the inspector's
@@ -302,8 +302,7 @@ Live parity problem 29 (seed 111200385, Two Thieves) stopped Silver with
 `AbstractMonster.escaped`, which Java sets only when the escape animation ends.
 In between, the importer kept the 14-HP Looter as a targetable live monster,
 while the live target list had already dropped it, so an action aimed at it had
-no live target. `STS_IMPORTER_ESCAPING_MONSTER_FIX` (default on, `=0` restores)
-imports a `dead` monster with HP left that is not half dead as escaping.
+no live target. The importer now imports a `dead` monster with HP left that is not half dead as escaping.
 **Inference:** the state cleared after a game restart because the reloaded
 combat no longer contains the fled monster.
 
@@ -432,8 +431,7 @@ jar sha256 cfad868a…1673), so the heal is still in `actionManager.actions`
 while the selection is open. The engine queues the same heal after the potion
 effect in `drinkPotion`. The inspector now carries it as the public pending
 action `HEAL_PLAYER` (amount 5, Toy Ornithopter only), and the importer
-accepts it under `STS_SELECTION_TOY_HEAL_FIX` (default on, `=0` restores the
-refusal). A refused pending queue now also names the blocking state and
+accepts it. A refused pending queue now also names the blocking state and
 action classes in `pendingActionsBlocker`.
 
 The Discovery mismatches from canary 2 were read from the pinned JAR with
@@ -464,10 +462,11 @@ the relic with `usedUp` false and records the once-per-combat draw in
 `usedThisCombat`; native clears the relic bit when it draws, so the engine
 semantics agree but the importer never saw the used state. Live Silver roots
 therefore expected another free 3-card draw on the next HP loss. The mod now
-emits `usedThisCombat` for Centennial Puzzle, and
-`STS_IMPORTER_CENTENNIAL_USED_FIX` (default on, `=0` restores) requires it and
+emits `usedThisCombat` for Centennial Puzzle, and the importer requires it and
 gives a used puzzle no combat bit. Traces recorded with an older mod lack the
-field and are rejected as `silver_unmapped_relic_state` unless run with `=0`.
+field and are rejected as `silver_unmapped_relic_state` (the former
+`STS_IMPORTER_CENTENNIAL_USED_FIX=0` escape was removed 2026-11-30; replay such
+traces on a commit before that date).
 
 A Darkling killed into half-dead kept its Vulnerable and Weak amounts
 natively (overnight, 9 diffs). Java `Darkling.damage` clears its powers;
@@ -514,8 +513,7 @@ Seed 111200445 (live problem 54): a Headbutt that moved Pen Nib's counter
 from 8 to 9 imported with the Pen Nib status bit already set, while native
 still held its `BuffPlayer<PEN_NIB>` behind the Headbutt grid. The importer
 turned the counter-9 sentinel into the bit even though the game's PenNibPower
-was only queued. `STS_IMPORTER_PEN_NIB_PENDING_FIX` (default on, `=0`
-restores) leaves the bit clear while a pending Pen Nib buff is queued and no
+was only queued. The importer now leaves the bit clear while a pending Pen Nib buff is queued and no
 Pen Nib power is present.
 
 Seed 111200436 (live problem 42): Fiend Fire grounded a Byrd at 1 HP, and

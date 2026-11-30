@@ -1,6 +1,6 @@
 # Live model inspector
 
-Last verified: 2026-10-23 for the half-dead Darkling Regrow window under Runic Dome (`STS_SILVER_DARKLING_DOME_REGROW_QUEUE`); 2026-10-23 for the A20 leaf calibration (M0, ADR-0057) in the research stack; 2026-10-22 for the Awakened One Rebirth pending item (`STS_SILVER_AWAKENED_REBIRTH_QUEUE`); 2026-10-22 for the `STS_SILVER_STASIS_RETURN_QUEUE` pending item and the half-dead Darkling `SetMoveAction` producer fix; 2026-10-20 for the Act 4 map import; 2026-10-19 for the Lagavulin sleep import, the driver's Smoke Bomb escape wait, in-combat potion discards and exhaust-pile display resets in the driver state identity; 2026-10-18 for unadvertised out-of-combat potion discards, the reloaded boss marker in `?`-room history and the ADR-0047 card-select student in the advisor; 2026-10-17 for the live-bridge audit fixes (keys, research search stack, X2-B leaf, 10k Silver, strict driver, Silver session retention); 2026-10-17 for explicit Arm C tree-prior loading, qualified A0/A20 CTM packaging and ascension dispatch; 2026-10-01 for the issue #368 power-ID, selector, history, chest, combat-offer and forced-transition projections; 2026-09-27 for the combat final-HP panel and OOC endpoint HP; 2026-09-26 for two-offer Neow capture/import; 2026-09-25 for the native Silver evaluator; 2026-09-23 otherwise. This page describes the private integration
+Last verified: 2026-11-30 for the folded importer / wire / advisor fix switches (refactor W4-P3: the fixed behaviour is unconditional and the old names fail closed; `STS_SILVER_CHAMPION_BELT_WEAK_QUEUE` and `STS_LIVE_RELIC_OFFER_PRIOR` stay); 2026-10-23 for the half-dead Darkling Regrow window under Runic Dome (`STS_SILVER_DARKLING_DOME_REGROW_QUEUE`); 2026-10-23 for the A20 leaf calibration (M0, ADR-0057) in the research stack; 2026-10-22 for the Awakened One Rebirth pending item (`STS_SILVER_AWAKENED_REBIRTH_QUEUE`); 2026-10-22 for the `STS_SILVER_STASIS_RETURN_QUEUE` pending item and the half-dead Darkling `SetMoveAction` producer fix; 2026-10-20 for the Act 4 map import; 2026-10-19 for the Lagavulin sleep import, the driver's Smoke Bomb escape wait, in-combat potion discards and exhaust-pile display resets in the driver state identity; 2026-10-18 for unadvertised out-of-combat potion discards, the reloaded boss marker in `?`-room history and the ADR-0047 card-select student in the advisor; 2026-10-17 for the live-bridge audit fixes (keys, research search stack, X2-B leaf, 10k Silver, strict driver, Silver session retention); 2026-10-17 for explicit Arm C tree-prior loading, qualified A0/A20 CTM packaging and ascension dispatch; 2026-10-01 for the issue #368 power-ID, selector, history, chest, combat-offer and forced-transition projections; 2026-09-27 for the combat final-HP panel and OOC endpoint HP; 2026-09-26 for two-offer Neow capture/import; 2026-09-25 for the native Silver evaluator; 2026-09-23 otherwise. This page describes the private integration
 boundary currently present in the repository; it is not a claim that every
 game boundary has a qualified live evaluator.
 
@@ -149,13 +149,13 @@ next matching selector must resolve the same physical card identity before a
 selector action is emitted. Missing, ambiguous, stale, or interrupted plans
 fail closed. The single-card selector's confirm screen then confirms the card
 the advisor's previous answer picked on that grid, with no new search
-(`STS_LIVE_SELECTOR_PREVIEW_RETAIN`, default on; `=0` restores the fresh
-confirm search; problem 92). Overnight, the fresh search over
+(problem 92; the former `STS_LIVE_SELECTOR_PREVIEW_RETAIN=0` fresh confirm
+search was removed 2026-11-30). Overnight, the fresh search over
 near-tied cards cancelled 106 of 119 retained removals and removed a different
 card (often a better one) instead of the planned Strike. A sole-choice event
 Continue between the source option and its selector (Offer Gold, Pray) keeps
-the pending plan (`STS_LIVE_PASS_THROUGH_KEEPS_PLAN`, default on; `=0` restores
-dropping it; problem 95).
+the pending plan (problem 95; the former `STS_LIVE_PASS_THROUGH_KEEPS_PLAN=0`
+was removed 2026-11-30).
 
 The Java frontend is under `mods/sts-model-inspector/`. It uses BaseMod
 post-update/render subscribers and captures detached Ironclad-compatible
@@ -248,7 +248,6 @@ rebirth, so surviving Cultists do not delay victory after its final death.
 Java Lagavulin has no sleep power; outside Runic Dome the importer sets native
 `ASLEEP` exactly when its public intent is IDLE (move byte 5), which it rolls
 only while asleep (waking sets OPEN 4 or ATTACK 3).
-`STS_IMPORTER_LAGAVULIN_SLEEP_FIX=0` restores the legacy import without `ASLEEP`.
 Combat capture includes
 `energyPerTurn` from Java `energyMaster`; the importer adds Berserk's power
 amount to this base/relic energy for native future turns. IntangiblePlayer
@@ -265,7 +264,7 @@ is similarly serialized from known runtime trackers or omitted so the importer
 fails closed. Orange Pellets' played card types come from the relic's private
 static `ATTACK`/`SKILL`/`POWER` flags (not a power; before live parity
 problem 32 the mod looked for a power and never wrote the field); a missing
-field imports as 0 (`STS_IMPORTER_ORANGE_PELLETS_FIX`). Bronze Orb Stasis uses the runtime `StasisPower.card` object to
+field imports as 0. Bronze Orb Stasis uses the runtime `StasisPower.card` object to
 preserve the exact physical card UUID and state, rejecting only the active-
 Stasis snapshot when that field is unavailable.
 The observer's post-`AbstractPlayer.damage()` patch records finalized damage
@@ -301,14 +300,14 @@ Gambling Chip, Warped Tongs, bounded player powers, public all-enemy debuff
 batches, Champion Belt's Weak 1 on the monster a player Vulnerable hit
 (`DEBUFF_ENEMY` with `slot`, `STS_SILVER_CHAMPION_BELT_WEAK_QUEUE`; only
 without Red Mask; e.g. Bag of Marbles before Gambling Chip), Mark of Pain's two shuffled Wounds, Hex's shuffled Dazed for a played
-non-Attack (`SHUFFLE_DAZED`, amount 1, `STS_SILVER_HEX_DAZED_QUEUE`; e.g. a
+non-Attack (`SHUFFLE_DAZED`, amount 1; e.g. a
 Discovery choice under Hex), Void's energy loss (`LOSE_ENERGY`, amount 1, from
 `actions.unique.LoseEnergyAction.energyLoss`; e.g. Warcry drawing Void under
 Evolve), and the owning card's cleanup. The importer folds `LOSE_ENERGY` into
 the imported energy, as native `CardManager::draw` applies Void at the draw,
-and refuses it behind a pending energy gain (`STS_SILVER_VOID_ENERGY_QUEUE`).
+and refuses it behind a pending energy gain.
 A potion's Discovery offer with Toy Ornithopter's heal queued behind it uses
-continuation `public_actions` (`STS_SILVER_CARD_REWARD_PUBLIC_ACTIONS`); an
+continuation `public_actions`; an
 offer refused for pending actions carries a diagnostic `pendingActionsBlocker`.
 When the public pending-action projection itself refused, the blocker ends in
 `;refusal=<queue index>:<check>` (e.g. `3:batch_power_fields`), naming the
@@ -327,8 +326,7 @@ player's `TalkAction`) is cosmetic and omitted as a pair; any other pending
 behind Headbutt's put-on-top choice was exported as 0, so energy was 1 short).
 Necronomicon carries vanilla's private `activated` (true while this turn's copy
 is still available); the importer turns it into native's
-`haveUsedNecronomiconThisTurn = !activated` (`STS_IMPORTER_NECRONOMICON_READY_FIX`,
-default on; problem 96). Producers before this fix sent the same value as
+`haveUsedNecronomiconThisTurn = !activated` (problem 96). Producers before this fix sent the same value as
 `usedThisTurn`, which the importer still accepts.
 Pen Nib's pending power gain/removal and Orange Pellets' player debuff removal
 are qualified by their exact vanilla relic, action and recipient.
@@ -366,14 +364,12 @@ restart), while the importer's global clock puts that roll at native turn 0. Its
 snapshot is serialized with a default `Gson`, which omits null members such as
 `knownNextMove` and `knownRollPredecessor`. The importer reads the first roll of
 an unexecuted initial occupant as global turn 0 and a missing nullable member as
-null (`STS_IMPORTER_RUNIC_DOME_WIRE_FIX`, default on; `=0` restores the strict
-reading, which refused every first-turn Dome root).
+null (the old strict reading refused every first-turn Dome root).
 Awakened One's Rebirth turn queues `ChangeStateAction("REBIRTH")`, whose heal
 lands behind takeTurn's `RollMoveAction`. So the roll right after Rebirth sees
 HP 0 of 320. The tracker accepts that one roll (Awakened One, `publicMisc` 1,
 last executed move 3), and the importer accepts its `rollHp` 0
-(`STS_IMPORTER_RUNIC_DOME_REBIRTH_ROLL`, default on; `=0` restores the
-refusal). Phase two's first move, Dark Echo, does not depend on HP. Problem 91
+Phase two's first move, Dark Echo, does not depend on HP. Problem 91
 (seed 111200541) refused with `silver_runic_dome_incomplete_history`.
 The combat fingerprint includes the payload, so successive decisions are not
 collapsed into one observation. A battle-start hook can precede encounter
@@ -808,7 +804,7 @@ read-only screen and choice converters. The observation contains:
 - `publicState`: Ironclad class, ascension, act/floor, HP/max HP, gold, keys,
   potion capacity and five exact slots, physical deck instances with bottle
   binding, relic data, visible boss, the complete visible 15-by-7 map and edges
-  (Act 4: the fixed 5-by-7 map, imported as native `Map::act4Map()`, `STS_IMPORTER_ACT4_MAP_FIX`; the elite's sole `Boss!` choice, sent as option 0, is remapped to the native Heart node option 3, `STS_IMPORTER_ACT4_BOSS_MAP_FIX`),
+  (Act 4: the fixed 5-by-7 map, imported as native `Map::act4Map()`; the elite's sole `Boss!` choice, sent as option 0, is remapped to the native Heart node option 3),
   current/burning-elite coordinates, exact whole-run and current-act path
   counts, completed combat floors and observed combat classes, acquired/lost relic identities, prior event
   identities, and the publicly recorded number of paid shop removals. A
@@ -990,8 +986,9 @@ exactly (#636): `publicState.potionChance` is vanilla
 drops since the act start, card rarities since the last rare), so exporting
 them is perfect memory of public history rather than hidden information
 (Philipp chose this over a public-history reconstruction, 2026-10-18).
-`STS_LIVE_OOC_EXACT_PITY=0` makes the importer ignore them and restores the
-public-belief prior below. The exact counters change only the root counters,
+Without them the importer uses the public-belief prior below (the former
+`STS_LIVE_OOC_EXACT_PITY=0`, which ignored exported counters, was removed
+2026-11-30). The exact counters change only the root counters,
 root-particle sampling and the v_win leaf: the producer leaves
 `rewardPityHistoryComplete` unset, so direct V4 still fails closed and the
 MCTS prior at nodes Arm C does not cover stays the equal public prior. Install
@@ -1009,8 +1006,8 @@ initial page with `DIFFERENTIAL_HIDDEN_REWARD_PITY_UNREPRESENTABLE`.
 Mushrooms and Mysterious Sphere use the same counters for combat rewards. Their native leave effects match installed vanilla: Mushrooms heals
 and adds Parasite; Sphere leaves without granting gold. Mushrooms' Stomp opens the "Ambushed!" page (`screenNum`
 2) whose sole [Fight] starts the fight; the mod marks it a vanilla `event_continue` and the importer passes it through
-(`STS_IMPORTER_MUSHROOMS_FIGHT_FIX`, live problem 57). The Joust opens on `HALT` (sole [Continue], no `INTRO` page in
-`TheJoust$CUR_SCREEN`), also a vanilla `event_continue` (`STS_IMPORTER_JOUST_HALT_FIX`, live problem 69). Event repairs also
+(live problem 57). The Joust opens on `HALT` (sole [Continue], no `INTRO` page in
+`TheJoust$CUR_SCREEN`), also a vanilla `event_continue` (live problem 69). Event repairs also
 preserve Designer's fee and continuation, Scrap Ooze's increasing damage,
 Mausoleum's random relic, and Golden Idol's minimum max-HP loss.
 With exact counters, MCTS keeps them at every root particle and the v_win
@@ -1444,20 +1441,17 @@ first three become native `MonsterGainBlock`/`ReactiveRollMove`/`DamagePlayer` q
 into the imported monster because native applies them at the hit. A reduction
 that would remove the power with a side effect (Shelled Parasite stun) stays unsupported; a living Byrd's
 grounding at Flight 1 folds in as native applies it at the hit (Flight removed, a deferred Runic Dome roll cancelled,
-Stunned next; `STS_SILVER_BYRD_GROUNDING_QUEUE`);
-removing Plated Armor 1 from another monster (Donu, Deca) folds in (`STS_SILVER_PLATED_ARMOR_REMOVAL_QUEUE`). A lethal hit
-still queues the reduction; it folds into the dead monster (`STS_SILVER_LETHAL_REACTION_QUEUE`). Also unsupported is
-any other queued monster action. A Headbutt that kills a Darkling to half-dead leaves `SetMoveAction(Darkling, 4, UNKNOWN)` queued; the producer emits `MONSTER_SET_MOVE {move:4, slot}`, imported as native `SetMonsterMove(Regrow)` (`STS_SILVER_HALF_DEAD_SET_MOVE_QUEUE`); the producer checks only `isDying`/`isEscaping`/`escaped` for that Darkling, since `isDeadOrEscaped()` is true for every half-dead monster and refused the item (`half_dead_set_move`, problem 89, 2026-10-22). A Headbutt that kills a Bronze Orb holding a Stasis card leaves `MakeTempCardInHandAction(card, false, true)` queued (`StasisPower.onDeath`, hand under 10 cards); the producer emits `STASIS_RETURN {slot}` (orb slot 0 or 2 as Stasis slot 0 or 1; refused unless the card's uuid is that dead orb's Stasis card), and the importer moves the card to hand as native does at the death (`STS_SILVER_STASIS_RETURN_QUEUE`). A Headbutt that kills Awakened One's first form leaves `ShoutAction` + `SetMoveAction(3, UNKNOWN)` queued; the producer emits `MONSTER_SET_MOVE {move:3, slot}` for that pair (refused unless the shout and the setter name the half-dead first form and `nextMove` is 3), imported as native `SetMonsterMove(Rebirth)` (`STS_SILVER_AWAKENED_REBIRTH_QUEUE`). Under Runic Dome the tracker reports that window as complete with one known transition, and the importer accepts it only with the queued item. The half-dead Darkling's Regrow window under Runic Dome is reported the same way, with an odd known-transition count (problem 104, `STS_SILVER_DARKLING_DOME_REGROW_QUEUE`). A `ShoutAction` that is neither this pair nor the Gremlin Leader's escape run now reports `refusal=…:leader_escape` in `pendingActionsBlocker` (problem 90 had no refusal tag). A Headbutt that takes a large slime or the Slime Boss to half HP leaves `TextAboveCreatureAction` + `SetMoveAction(3)` queued (the split is already the current move); the producer emits `MONSTER_SPLIT_SET_MOVE {slot}`, and the importer writes the split as the previous move too (`STS_SILVER_SLIME_SPLIT_QUEUE`). A Headbutt that kills the Gremlin Leader leaves a `ShoutAction` then an `EscapeAction` per surviving minion queued; the producer emits `MINION_LEADER_ESCAPE {slots}` (refused unless the shouts and escapes name the same creatures in order and those are exactly the surviving gremlins), and the advisor answers the grid with `choose 1` as a forced pass-through, since native already ended the combat at the kill (`STS_SILVER_LEADER_ESCAPE_PASS_THROUGH`). A Headbutt that wakes a sleeping Lagavulin leaves `ChangeStateAction("OPEN")` queued (OPEN is already set); the producer emits `MONSTER_LAGAVULIN_OPEN {amount, slot:0}` with the unreduced Metallicize, and the importer folds the wake's Metallicize reduction by native's rule (`STS_SILVER_LAGAVULIN_OPEN_QUEUE`). In the wire, a pending action's JSON now carries `monster` (native
+Stunned next);
+removing Plated Armor 1 from another monster (Donu, Deca) folds in. A lethal hit
+still queues the reduction; it folds into the dead monster. Also unsupported is
+any other queued monster action. A Headbutt that kills a Darkling to half-dead leaves `SetMoveAction(Darkling, 4, UNKNOWN)` queued; the producer emits `MONSTER_SET_MOVE {move:4, slot}`, imported as native `SetMonsterMove(Regrow)`; the producer checks only `isDying`/`isEscaping`/`escaped` for that Darkling, since `isDeadOrEscaped()` is true for every half-dead monster and refused the item (`half_dead_set_move`, problem 89, 2026-10-22). A Headbutt that kills a Bronze Orb holding a Stasis card leaves `MakeTempCardInHandAction(card, false, true)` queued (`StasisPower.onDeath`, hand under 10 cards); the producer emits `STASIS_RETURN {slot}` (orb slot 0 or 2 as Stasis slot 0 or 1; refused unless the card's uuid is that dead orb's Stasis card), and the importer moves the card to hand as native does at the death. A Headbutt that kills Awakened One's first form leaves `ShoutAction` + `SetMoveAction(3, UNKNOWN)` queued; the producer emits `MONSTER_SET_MOVE {move:3, slot}` for that pair (refused unless the shout and the setter name the half-dead first form and `nextMove` is 3), imported as native `SetMonsterMove(Rebirth)`. Under Runic Dome the tracker reports that window as complete with one known transition, and the importer accepts it only with the queued item. The half-dead Darkling's Regrow window under Runic Dome is reported the same way, with an odd known-transition count (problem 104). A `ShoutAction` that is neither this pair nor the Gremlin Leader's escape run now reports `refusal=…:leader_escape` in `pendingActionsBlocker` (problem 90 had no refusal tag). A Headbutt that takes a large slime or the Slime Boss to half HP leaves `TextAboveCreatureAction` + `SetMoveAction(3)` queued (the split is already the current move); the producer emits `MONSTER_SPLIT_SET_MOVE {slot}`, and the importer writes the split as the previous move too. A Headbutt that kills the Gremlin Leader leaves a `ShoutAction` then an `EscapeAction` per surviving minion queued; the producer emits `MINION_LEADER_ESCAPE {slots}` (refused unless the shouts and escapes name the same creatures in order and those are exactly the surviving gremlins), and the advisor answers the grid with `choose 1` as a forced pass-through, since native already ended the combat at the kill. A Headbutt that wakes a sleeping Lagavulin leaves `ChangeStateAction("OPEN")` queued (OPEN is already set); the producer emits `MONSTER_LAGAVULIN_OPEN {amount, slot:0}` with the unreduced Metallicize, and the importer folds the wake's Metallicize reduction by native's rule. In the wire, a pending action's JSON now carries `monster` (native
 index, `0` when absent). Native
-conversions capture the same two queue items as an exact tail
-(`STS_SILVER_MONSTER_REACTION_QUEUE`, default on; `=0` restores the legacy
-unobserved tail and its card-replay fallback).
+conversions capture the same two queue items as an exact tail.
 Under Runic Dome the folded Reactive count is accepted for Writhing Mass when the
 queue carries its `REACTIVE_ROLL_MOVE` (live seed 111200416): the mod's history has
 not counted the queued reroll, and native defers it under hidden intents with the
 inputs of the moment it runs, as Java's `RollMoveAction` rolls then
-(`STS_IMPORTER_RUNIC_DOME_REACTIVE_FIX`, default on; `=0` restores the refusal
-`silver_runic_dome_monster_power_domain`).
+(before that fix it was refused as `silver_runic_dome_monster_power_domain`).
 
 Runic Dome also covers Act 4 (THE_HEART and SHIELD_AND_SPEAR). The Java moves
 there follow a public `moveCount` cycle: the Heart opens with Debilitate (a roll
@@ -1469,8 +1463,8 @@ monsters only in act 4, patches their `takeTurn`, and exports every roll the
 executed history determines as a known next move of kind `act4_public_cycle`;
 only the coin flips stay pending hidden rolls. The importer recomputes the cycle
 from `completedTurns` and the last executed move and refuses a missing, extra or
-wrong proof (`STS_IMPORTER_RUNIC_DOME_ACT4`, default on; `=0` restores the
-refusal `silver_runic_dome_encounter_domain`). No live Dome run has reached Act 4
+wrong proof (before Act 4 support it refused with
+`silver_runic_dome_encounter_domain`). No live Dome run has reached Act 4
 yet; the Java cycles come from the canary's `javap` of CorruptHeart, SpireShield
 and SpireSpear.
 
@@ -1478,8 +1472,7 @@ A split- or summon-born occupant's birth roll may carry `aliveCount` 0 (live see
 111200458 s546, problem 63): Java rolls the child's first move in `init()` before
 `SpawnMonsterAction` adds it to the group, so the first Slime Boss child sees only the
 dead boss. The importer accepts 0 only when `rollGlobalTurn == birthGlobalTurn` on a
-non-initial row (`STS_IMPORTER_RUNIC_DOME_NEWBORN_ALIVE_FIX`, default on; `=0` restores
-the refusal `silver_runic_dome_history_schema`).
+non-initial row.
 
 Liquid Memories qualifies its exact owning action and one- or two-card count.
 The two-card native decision preserves selection order, including the case
