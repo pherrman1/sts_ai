@@ -3297,6 +3297,18 @@ bool oocMctsFullBudgetRoot(std::uint64_t seed, std::uint64_t index, double fract
     return double(bits) * 0x1p-53 < fraction;
 }
 void configureLiveOocMcts() {
+    // Closed research arms removed 2026-11-30 (§680, §727, §712, §515/§522, §504, §663, §709): fail closed instead of
+    // running without them while liveOocMctsSpecification still records the setting.
+    for (const char *removed : {"STS_OOC_MCTS_SEARCH_MODE", "STS_OOC_MCTS_PARTICLES", "STS_OOC_MCTS_BEAM",
+            "STS_OOC_MCTS_SEARCH_TRACE", "STS_OOC_MCTS_SEARCH_COMPARE", "STS_OOC_VALUE_CHOOSER",
+            "STS_OOC_VALUE_CHOOSER_SCREENS", "STS_OOC_VALUE_CHOOSER_ACTS", "STS_OOC_VALUE_CHOOSER_TOP",
+            "STS_OOC_VALUE_CHOOSER_LOG", "STS_OOC_MCTS_CARD_RULE", "STS_OOC_MCTS_CARD_RULE_HEART1_VALUE",
+            "STS_OOC_MCTS_CARD_RULE_SIMS", "STS_OOC_MCTS_CARD_RULE_BOSS_EDGE", "STS_OOC_MCTS_LEAF_HEART_MODEL",
+            "STS_OOC_MCTS_LEAF_STUDENT", "STS_OOC_MCTS_LEAF_COMPARE", "STS_OOC_MCTS_LEAF_COMPARE_ARMS",
+            "STS_OOC_MCTS_LEAF_COMPARE_REFEREE", "STS_OOC_CTM_AUDIT", "STS_OOC_CTM_AUDIT_N", "STS_OOC_CTM_AUDIT_EVERY",
+            "STS_OOC_CTM_AUDIT_TOP", "STS_OOC_CTM_AUDIT_SILVER_SIMS"})
+        if (std::getenv(removed))
+            throw std::runtime_error(std::string(removed) + " was removed 2026-11-30 (closed research arm); unset it");
     liveSamplerA20.reset();
     liveFallbackSampler.reset();
     liveFallbackSamplerA20.reset();
