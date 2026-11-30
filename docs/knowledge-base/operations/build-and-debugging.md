@@ -1,6 +1,6 @@
 # Build and debugging
 
-Last verified: 2026-11-30 for removed-code pointers (ADR-0019); 2026-10-08 for the actual CI trigger and label selection. Older scopes: git history.
+Last verified: 2026-11-30 for removed-code pointers (ADR-0019) and CTest labels; 2026-10-08 for the actual CI trigger and label selection. Older scopes: git history.
 
 ## Purpose
 
@@ -118,24 +118,30 @@ of all targets takes about 30 minutes there because of `-flto`.
 CTest labels provide focused local verification tiers. The current CI gate
 selects `core|smoke`; the other labels remain available for affected interfaces:
 
-```bash
-ctest --preset linux-gcc-test -L smoke
-ctest --preset linux-gcc-test -L core
-ctest --preset linux-gcc-test -L integration
-ctest --preset linux-gcc-test -L tooling
-ctest --preset linux-gcc-test -L research-repro
-```
+| Label | Covers | Run |
+|---|---|---|
+| `smoke` | quickest cross-cutting subset | `ctest --preset linux-gcc-test -L smoke` |
+| `core` | deterministic simulator regressions | `ctest --preset linux-gcc-test -L core` |
+| `integration` | search, Silver, model, CTM and native parity boundaries | `ctest --preset linux-gcc-test -L integration` |
+| `tooling` | maintained operational utilities, seed-guard rejections | `ctest --preset linux-gcc-test -L tooling` |
+| `research-repro` | analyzer, CTM research and evidence contracts | `ctest --preset linux-gcc-test -L research-repro` |
+| `az-fast` | Gen-2 (Amber) stack without real self-play: every `az_*` / `amber_*` entry, including the `az_py_*` Python modules | `ctest --preset linux-gcc-test -L az-fast` |
+| `needs-ml-python` | modifier: imports torch, xgboost, scipy or sklearn | exclude with `-LE needs-ml-python` |
 
-`smoke` is the quickest cross-cutting subset; `core` covers deterministic
-simulator regressions; `integration` covers search, Silver, model, and native
-parity boundaries; `tooling` covers maintained operational utilities; and
-`research-repro` preserves analyzer and evidence contracts. Tests may carry
-more than one label. The unfiltered `linux-gcc-test` preset remains the full
-CTest suite. Tests that import torch, xgboost, scipy or sklearn also carry
-`needs-ml-python` (list at the end of `CMakeLists.txt`). Cloud containers lack
-those packages, so run `ctest -LE needs-ml-python` there; a remaining failure
-is then real. In a Release build `cardqueue_overflow` still fails by design
-(it needs assertions).
+Every entry carries at least one of the five tier labels; configure warns about
+one that does not. Tests may carry more than one label. The unfiltered
+`linux-gcc-test` preset remains the full CTest suite. The CI gate
+`core|smoke` holds 248 entries (2026-11-30); `az-fast` adds no entry to it.
+The `az_py_*` entries run `tests/test_selfplay_{replay,targets,report,dashboard}.py`
+(need torch), `tests/test_az_run_driver_py.py` (needs a built
+`build/*/az_bench_native*.so`; an optimized one is preferred, which may be
+stale after a C++ change), `tests/test_sp_profile.py` and
+`tests/agent/test_baseline_build.py`; a missing prerequisite exits 77 and CTest
+reports the entry as skipped (`SKIP_RETURN_CODE`), not passed. Real self-play
+(`tests/test_selfplay.py`, `test_selfplay_search.py`, `test_selfplay_ops.py`)
+has no CTest entry. Cloud containers lack the ML packages, so run
+`ctest -LE needs-ml-python` there; a remaining failure is then real. In a
+Release build `cardqueue_overflow` still fails by design (it needs assertions).
 
 The following complete `tests/agent` discovery is available for changes to
 agent tooling. It was a historical CI step; the current workflow does not run it:
