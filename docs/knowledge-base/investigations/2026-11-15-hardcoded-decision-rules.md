@@ -142,8 +142,8 @@ and quoted bytecode in `~/Documents/sts/javap-1055/` on the PC.
 ## Relevant code
 
 - `apps/one_combat/run_driver.cpp` — `realOocChainStepBody`, `runFullRunOocPolicyStep`.
-- `apps/one_combat/heart1_policy.cpp` — `ppoStep`, `ppoFallback`, `buildChoice`, `takeFreeRewards`,
-  `eventFixedAction`.
+- `apps/one_combat/heart1_runtime.cpp` — `ppoStep`, `ppoFallback`; `apps/one_combat/heart1_features.cpp` — `buildChoice`,
+  `takeFreeRewards`, `eventFixedAction`.
 - `apps/one_combat/ooc_tree_rules.cpp` — `treasureChestRuleAction`, `rewardRelicRuleAction`, `oocTreeRuleAction`.
 - `src/sim/search/RunGoal.cpp` — `heartKeyAction`, `heartKeyActionAllowed`.
 - `src/sim/search/GameAction.cpp` — `getAllActionsInState` and the per-screen enumerations, `isValidPotionAction`.

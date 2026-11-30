@@ -42,7 +42,11 @@ if(Python_Development.Module_FOUND)
         apps/one_combat/live_ooc_importer.cpp
         apps/one_combat/differential_state.cpp
         apps/one_combat/live_ooc_policy.cpp
-        apps/one_combat/heart1_policy.cpp
+        apps/one_combat/heart1_features.cpp
+        apps/one_combat/heart1_kernels.cpp
+        apps/one_combat/heart1_net.cpp
+        apps/one_combat/heart1_runtime.cpp
+        apps/one_combat/heart1_commands.cpp
         apps/one_combat/heart_leaf.cpp
         apps/one_combat/ooc_v4_encoding.cpp
         apps/one_combat/run_features.cpp

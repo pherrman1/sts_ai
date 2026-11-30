@@ -46,7 +46,11 @@ add_executable(one_combat apps/one_combat.cpp apps/combat_model_diagnostics.cpp
     apps/one_combat/ooc_tree_rules.cpp
     apps/one_combat/heart_outcome_capture.cpp
     apps/one_combat/expert_replay.cpp
-    apps/one_combat/heart1_policy.cpp
+    apps/one_combat/heart1_features.cpp
+    apps/one_combat/heart1_kernels.cpp
+    apps/one_combat/heart1_net.cpp
+    apps/one_combat/heart1_runtime.cpp
+    apps/one_combat/heart1_commands.cpp
     apps/one_combat/silver_price_table.cpp
     apps/one_combat/heart1_record_invariance.cpp
     apps/one_combat/rollout_student.cpp
@@ -135,7 +139,11 @@ target_sources(one_combat_advisor PRIVATE
     apps/one_combat/live_ooc_state.cpp
     apps/one_combat/differential_state.cpp
     apps/one_combat/live_ooc_policy.cpp
-    apps/one_combat/heart1_policy.cpp
+    apps/one_combat/heart1_features.cpp
+    apps/one_combat/heart1_kernels.cpp
+    apps/one_combat/heart1_net.cpp
+    apps/one_combat/heart1_runtime.cpp
+    apps/one_combat/heart1_commands.cpp
     apps/one_combat/heart_leaf.cpp
     apps/one_combat/ooc_v4_encoding.cpp
     apps/one_combat/run_features.cpp
@@ -160,7 +168,8 @@ target_link_options(one_combat_advisor PRIVATE -Wl,--gc-sections)
 target_compile_definitions(one_combat_advisor PRIVATE STS_LIVE_ADVISOR=1)
 
 add_executable(test_live_ooc_policy apps/test_live_ooc_policy.cpp
-    apps/one_combat/heart1_policy.cpp apps/one_combat/heart_leaf.cpp
+    apps/one_combat/heart1_features.cpp apps/one_combat/heart1_kernels.cpp apps/one_combat/heart1_net.cpp
+    apps/one_combat/heart1_runtime.cpp apps/one_combat/heart1_commands.cpp apps/one_combat/heart_leaf.cpp
     apps/one_combat/live_ooc_policy.cpp apps/one_combat/ooc_v4_encoding.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
     apps/one_combat/run_features.cpp apps/one_combat/ooc_mcts_adapter.cpp apps/one_combat/ooc_tree_rules.cpp
@@ -178,7 +187,8 @@ link_ctm_crypto(test_live_ooc_policy)
 target_compile_definitions(test_live_ooc_policy PRIVATE STS_LIVE_ADVISOR=1)
 
 add_executable(live_ooc_parity_test apps/live_ooc_parity_test.cpp
-    apps/one_combat/heart1_policy.cpp apps/one_combat/heart_leaf.cpp
+    apps/one_combat/heart1_features.cpp apps/one_combat/heart1_kernels.cpp apps/one_combat/heart1_net.cpp
+    apps/one_combat/heart1_runtime.cpp apps/one_combat/heart1_commands.cpp apps/one_combat/heart_leaf.cpp
     apps/one_combat/live_ooc_state.cpp apps/one_combat/live_ooc_policy.cpp
     apps/one_combat/ooc_checkpoint_policy.cpp
     apps/one_combat/ooc_v4_encoding.cpp apps/one_combat/run_features.cpp
