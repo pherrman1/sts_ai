@@ -488,7 +488,7 @@ in act 2 and 7.7× in act 3. Offline on §644's capture:
 
 ## Heart leaf (opt-in) — §515 VALIDATION and CONFIRM gates FAIL
 
-`STS_OOC_MCTS_LEAF_HEART_MODEL=<manifest>` (default off, issue #605) values rollout3 leaf ends
+`STS_OOC_MCTS_LEAF_HEART_MODEL=<manifest>` (default off, issue #605; removed 2026-11-30) values rollout3 leaf ends
 with a residual on the public X2-B margin, trained by fitted TD on rollout3 tails from §503 MAP
 root snapshots and anchored on real Heart outcomes; it sees Act 4 boss distance, keys and key
 reachability, Ritual Dagger damage and Searing Blow level. Key value comes only from the Heart
@@ -566,7 +566,7 @@ Playing strength is not measured
 
 ## §494 student as a native OOC MCTS leaf (opt-in) — loses to rollout3 at A20 (§504)
 
-`STS_OOC_MCTS_LEAF_STUDENT=<weights.bin>` (default off) scores non-terminal OOC
+`STS_OOC_MCTS_LEAF_STUDENT=<weights.bin>` (default off; removed 2026-11-30) scores non-terminal OOC
 MCTS leaves with the §494 rollout-target student instead of rollout3
 (`apps/one_combat/rollout_student.{h,cpp}`; weights exported from the §494
 `selected.pt` by `tools/rollout_student_export.py`, not vendored). Native scores

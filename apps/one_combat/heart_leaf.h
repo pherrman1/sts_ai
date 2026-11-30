@@ -3,7 +3,8 @@
 // for the end of OOC MCTS rollouts. value = sigmoid(slope * margin(X2-B) +
 // residual(heart features)), where the residual is a margin tree model
 // (tools/heart_leaf_fit.py) over the rich run vector plus the state X2-B
-// cannot see. Loaded only through STS_OOC_MCTS_LEAF_HEART_MODEL=<manifest>.
+// cannot see. Its OOC MCTS leaf flag (STS_OOC_MCTS_LEAF_HEART_MODEL) was removed
+// 2026-11-30; HeartLeafModel now serves only heart_leaf_test and the tail modes.
 #include <memory>
 #include <string>
 #include <unordered_map>

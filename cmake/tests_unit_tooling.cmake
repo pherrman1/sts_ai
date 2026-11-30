@@ -6,8 +6,6 @@ add_test(NAME ooc_tok_net_fast COMMAND $<TARGET_FILE:ooc_tok_net_fast_test>
 set_tests_properties(ooc_tok_net_fast PROPERTIES LABELS "integration;smoke")
 add_test(NAME ooc_mcts COMMAND $<TARGET_FILE:ooc-mcts-test>)
 set_tests_properties(ooc_mcts PROPERTIES LABELS "core")
-add_test(NAME ooc_particle_planner COMMAND $<TARGET_FILE:ooc-particle-planner-test>)
-set_tests_properties(ooc_particle_planner PROPERTIES LABELS "core")
 
 # CTest entries below cover checks that do not depend on apps/test.cpp
 # subcommands (apps/test.cpp is a manual command dispatcher; its subcommands

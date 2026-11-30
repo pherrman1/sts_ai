@@ -1,5 +1,4 @@
 #include "sim/search/RunGoal.h"
-#include "sim/search/OocParticlePlanner.h"
 #include "sim/search/OocHiddenFuture.h"
 #include <ctime>
 #include <map>
@@ -36,7 +35,6 @@
 #include "run_driver.h"
 #include "heart1_policy.h"
 #include "screen_leaf_snapshot.h"
-#include "rollout_student.h"
 #include "heart_leaf.h"
 #include "ooc_checkpoint_policy.h"
 #include "ooc_native_fallback.h"
@@ -1696,17 +1694,6 @@ sts::search::OocLeafEvaluation OocGameContextModel::evaluateLeafWithOutcome(
     const double value = evaluateLeafImpl(id, rng, terminal, endpoint);
     return {value, terminal, endpoint};
 }
-unsigned OocGameContextModel::edgeCombats(sts::search::OocStateId id) const {
-    return states.at(id).combatPrediction.used ? 1 : 0;
-}
-sts::search::OocLeafEvaluation OocGameContextModel::evaluateLeafAfterCombats(sts::search::OocStateId id,
-        std::mt19937_64 &rng, unsigned spentCombats) {
-    if (!options.leafCombats || options.refereeRollout || !spentCombats) return evaluateLeafWithOutcome(id, rng);
-    const unsigned saved = options.leafCombats;
-    struct Restore { unsigned &field; unsigned value; ~Restore() { field = value; } } restore{options.leafCombats, saved};
-    options.leafCombats = saved - std::min(saved, spentCombats);
-    return evaluateLeafWithOutcome(id, rng);
-}
 std::optional<double> OocGameContextModel::screenLeafValue(const GameContext &gc, const PathHistory &path) {
 #ifdef STS_LIVE_ADVISOR
     (void)gc; (void)path; throw std::runtime_error("screen leaf is unavailable in the live advisor");
@@ -1756,10 +1743,6 @@ double OocGameContextModel::anchorValue(const GameContext &gc, const PathHistory
     if (options.screenLeafGbm && options.screenLeafGbm->hasAnchor()) {
         OocProfileScope predict(OocProfileBucket::LeafPredict);
         return options.screenLeafGbm->anchor(richFeatureVec(gc, path));
-    }
-    if (options.heartLeaf) {
-        OocProfileScope predict(OocProfileBucket::LeafPredict);
-        return options.heartLeaf->value(gc, path);
     }
     if (options.leafWinNet) {
         OocProfileScope predict(OocProfileBucket::LeafPredict);
@@ -2352,22 +2335,6 @@ double OocGameContextModel::evaluateLeafUnobserved(sts::search::OocStateId id,
             t_decisionLog->rollout = &t_decisionLog->sampleRollouts.back();
         }
     }
-#ifndef STS_LIVE_ADVISOR
-    if (options.rolloutStudent && !terminal) {
-        // Same record and anchor as the §494 sibling capture that trained the student.
-        const auto &leaf = state(id);
-        std::optional<double> value;
-        try {
-            nlohmann::json record;
-            if (leaf.outcome == sts::GameOutcome::UNDECIDED && one_combat::heart1::buildPublicLeafRecord(leaf, record)) {
-                OocProfileScope inference(OocProfileBucket::LeafValue);
-                value = options.rolloutStudent->predict(record, anchorValue(leaf, pathHistory(id)));
-            }
-        } catch (const std::exception &) {}
-        if (value) { ++continuation_.studentLeafEvaluations; return *value; }
-        ++continuation_.studentLeafFallbacks;
-    }
-#endif
     if (id != 0 && state(id).screenState == sts::ScreenState::MAP_SCREEN
             && options.stopAtMapCheckpoint)
         return leafValue(id);
@@ -2734,15 +2701,6 @@ unsigned liveCampfirePriceTop = 0;
 // start and act-end states (act-by-act value labels). STS_OOC_CAMPFIRE_PRICE_ACT_END_ONLY=1 (research, default off):
 // skip the leaf rollouts.
 bool liveCampfirePriceRecords = false, liveCampfirePriceActEndOnly = false;
-// STS_OOC_CTM_AUDIT=PATH (research, default off; #884), with _N (1..256, default 16), _EVERY (default 1) and
-// _SILVER_SIMS (default 10000): see the CTM-audit block in oocMctsPolicyStep.
-std::string liveCtmAuditPath;
-unsigned liveCtmAuditN = 16;
-std::uint64_t liveCtmAuditEvery = 1, liveCtmAuditRoots = 0;
-std::size_t liveCtmAuditTop = 3;
-// (seed, decision index) of complete rows already in the output: a restarted replay skips them (resume).
-std::set<std::pair<std::uint64_t, std::uint64_t>> liveCtmAuditDone;
-int liveCtmAuditSilverSims = 10000;
 // STS_OOC_ROOT_PROBE=PATH, STS_OOC_ROOT_PROBE_INDICES=I,J,..., STS_OOC_ROOT_PROBE_DEEP=N (research, #882, default off):
 // see observeOocRootProbe.
 std::string liveRootProbePath;
@@ -2758,31 +2716,12 @@ std::uint64_t liveRootProbeGridSims = 16384;
 std::shared_ptr<const one_combat::heart1::Net> liveRootProbeGridNet;
 std::string liveRootProbeGridNetPath, liveRootProbeGridNetSha256;
 bool liveRootProbeExit = false;
-// Search-architecture pilot (research, default mcts): STS_OOC_MCTS_SEARCH_MODE=mcts|particle|particle_beam picks the
-// planner of every searched (non-singleton) root; STS_OOC_MCTS_PARTICLES=P (default 64) and
-// STS_OOC_MCTS_BEAM=WIDTH:K:DEPTH (default 8:2:3) configure OocParticlePlanner. STS_OOC_MCTS_SEARCH_TRACE=PATH appends
-// one JSONL row per searched root; STS_OOC_MCTS_SEARCH_COMPARE=1 also runs the other two planners on fresh models
-// there (rows only; the played action and the run are unchanged).
 // Map-only search screen (#854): STS_OOC_MCTS_SCREENS=all|none|LIST, LIST a comma list of
 // map,event,rewards,boss_relic,card_select,treasure,rest,shop. Real roots on an unlisted screen skip the search after
 // the rule chain and student_sel decides them (liveOocMctsScreenExcluded); imagined decisions are unchanged.
 // ADR-TBD (§683): unset, with the heart1 prior and outside the live advisor, real roots at ascension 20 search only
 // map screens, each at the full budget (liveSearchScreensA20Default); STS_OOC_MCTS_SCREENS=all restores every screen.
 std::uint32_t liveSearchScreens = ~0u;
-// Card-reward rule (research, default unset): STS_OOC_MCTS_CARD_RULE=value|search decides every real root on a
-// card-reward screen after the rule chain. value: argmax over the root actions of the leaf anchor of each successor
-// state, no rollout (needs STS_OOC_MCTS_CARD_RULE_HEART1_VALUE). search: STS_OOC_MCTS_CARD_RULE_SIMS (default 8192)
-// simulations split evenly over every root action (uniform Gumbel root, no stops), the rest of the tree as the live
-// search, then the action with the best mean Q. STS_OOC_MCTS_CARD_RULE_HEART1_VALUE=<weights> replaces the leaf
-// anchor by that value head alone (no calibration) in these roots only; STS_OOC_MCTS_CARD_RULE_BOSS_EDGE=1 lets
-// these trees walk into the act boss (OocAdapterOptions::bossEdge). Other roots are unchanged.
-enum class LiveCardRule { Off, Value, Search };
-LiveCardRule liveCardRule = LiveCardRule::Off;
-std::shared_ptr<const one_combat::heart1::Net> liveCardRuleNet;
-std::string liveCardRulePath, liveCardRuleSha256;
-std::uint64_t liveCardRuleSims = 8192;
-bool liveCardRuleBossEdge = false;
-thread_local bool t_cardRuleRoot = false;
 bool liveSearchScreensSet = false;
 bool liveSearchScreensA20Default = false;
 bool liveMapOnlyA20(const GameContext &gc) {
@@ -2797,38 +2736,6 @@ double livePriorShareFor(const GameContext &gc) {
     if (livePriorShareStopExplicit) return livePriorShareStop;
     return livePriorShareA20Default() && liveMapOnlyA20(gc) ? kA20PriorShareStop : 0;
 }
-enum class LiveSearchMode { Mcts, Particle, ParticleBeam };
-LiveSearchMode liveSearchMode = LiveSearchMode::Mcts;
-sts::search::OocParticleConfig liveParticleConfig;
-std::string liveSearchTracePath;
-bool liveSearchCompare = false;
-const char *searchModeName(LiveSearchMode mode) {
-    return mode == LiveSearchMode::Particle ? "particle" : mode == LiveSearchMode::ParticleBeam ? "particle_beam" : "mcts";
-}
-// STS_OOC_MCTS_LEAF_COMPARE=PATH (research, value-head plan stage 2): at every searched root, after the real search,
-// the same search (seed, budget, stops) runs once per STS_OOC_MCTS_LEAF_COMPARE_ARMS leaf on a fresh model, then
-// STS_OOC_MCTS_LEAF_COMPARE_REFEREE referee rollouts run from the played action and from every arm's differing pick.
-// One JSONL row per root; the played action and the run are unchanged.
-struct LiveLeafCompareArm {
-    std::string name;
-    std::vector<double> calibration;
-    std::shared_ptr<const one_combat::heart1::Net> heart1Value;
-    std::string heart1ValuePath, heart1ValueSha256;
-    double heart1Weight = 1;
-    std::shared_ptr<const RolloutStudent> student;
-    std::string studentPath;
-    std::shared_ptr<const HeartLeafModel> heartLeaf;
-    std::string heartLeafPath;
-    // Nonzero: the arm searches with seed splitMix64(seed ^ seedSalt). With no leaf change it is the null arm, which
-    // measures the flips that search noise alone produces.
-    std::uint64_t seedSalt = 0;
-};
-struct LiveLeafCompare {
-    std::string path;
-    std::vector<LiveLeafCompareArm> arms;
-    unsigned referee = 16;
-};
-std::optional<LiveLeafCompare> liveLeafCompare;
 int livePlaySampleFloor = -1;
 double livePlaySampleTemperature = 1;
 // Learned stop (STS_OOC_MCTS_LEARNED_STOP=PATH:TAU, research, opt-in): a logistic CompactTreeNet of
@@ -2877,7 +2784,7 @@ std::string liveTrace, liveRootLockTrace, liveCheckpointTrace, liveRootTrace;
 // planner seed comes from the same RNG. A Silver stall or failure returns
 // UNSUPPORTED.
 CombatRuntimeSample playImaginedCombatWithSilver(const GameContext &source, std::mt19937_64 &rng,
-                                                 int simulations, bool rootPrior, bool production = false) {
+                                                 int simulations, bool rootPrior) {
     GameContext gc = detachedCopy(source);
     gc.seed = rng();
     for (auto stream : {&gc.aiRng, &gc.cardRandomRng, &gc.miscRng, &gc.monsterHpRng,
@@ -2905,21 +2812,13 @@ CombatRuntimeSample playImaginedCombatWithSilver(const GameContext &source, std:
     } scope;
     S::g_disallowImaginedCombat = false;
     S::g_nativeSilverPlannerSeedOverride = plannerSeed;
-    if (production) {
-        // STS_OOC_CTM_AUDIT: the real-fight policy of the process (its budget policy, root prior and playouts)
-        // at a base budget of `simulations`; rootPrior is ignored.
-        S::g_nativeSilverRootPriorOverride.reset();
-        S::g_nativeSilverBudgetOverride.reset();
-        S::g_nativeSilverRolloutOverride.reset();
-    } else {
-        S::g_nativeSilverRootPriorOverride = rootPrior;
-        S::g_nativeSilverBudgetOverride = S::NativeSilverBudgetOverride{};
-        // Imagined fights keep greedy playouts: STS_SILVER_ROLLOUT_PRIOR is for real fights only.
-        S::SilverSearcher::RolloutConfig rollout = S::g_nativeSilverRolloutOverride
-            ? *S::g_nativeSilverRolloutOverride : S::SilverSearcher::envRolloutConfig();
-        rollout.prior = false;
-        S::g_nativeSilverRolloutOverride = rollout;
-    }
+    S::g_nativeSilverRootPriorOverride = rootPrior;
+    S::g_nativeSilverBudgetOverride = S::NativeSilverBudgetOverride{};
+    // Imagined fights keep greedy playouts: STS_SILVER_ROLLOUT_PRIOR is for real fights only.
+    S::SilverSearcher::RolloutConfig rollout = S::g_nativeSilverRolloutOverride
+        ? *S::g_nativeSilverRolloutOverride : S::SilverSearcher::envRolloutConfig();
+    rollout.prior = false;
+    S::g_nativeSilverRolloutOverride = rollout;
     std::optional<CombatTransitionPersistentState> rawPost;
     sts::g_onBattleExitRaw = [&](const sts::BattleContext &, GameContext &g) {
         if (!rawPost) rawPost = captureCombatTransitionState(g);
@@ -2956,125 +2855,6 @@ public:
     CombatRuntimeSample sample(const GameContext &source, const CombatPredictorInputV1 &,
                                std::mt19937_64 &rng) const override {
         return playImaginedCombatWithSilver(source, rng, simulations_, true);
-    }
-};
-// Research only (STS_OOC_CTM_AUDIT, #884): wraps the search's own sampler. In the "ctm" arm every imagined combat
-// is the wrapped sampler's draw; in the "silver" arm production Silver (playImaginedCombatWithSilver, production)
-// plays it instead, on the same planner RNG. Either way one row per combat records the CTM's forecast of that entry
-// (expectation of the CTM stack under the wrapper) next to the drawn outcome. Single-threaded: used in a forked child.
-class CtmAuditCombatTransitionSampler final : public CombatTransitionSampler {
-    std::shared_ptr<const CombatTransitionSampler> inner_;
-    int silverSims_;
-    nlohmann::json forecast(const GameContext &gc, const CombatPredictorInputV1 &input,
-                            const CombatRuntimeSupport &support) const {
-        nlohmann::json row = {{"arm", silver ? "silver" : "ctm"}, {"action", action}, {"repeat", repeat},
-            {"combat", combat++}, {"encounter", input.globals.encounter}, {"act", gc.act}, {"floor", gc.floorNum},
-            {"room", int(gc.curRoom)}, {"hp", gc.curHp}, {"maxHp", gc.maxHp}, {"gold", gc.gold},
-            {"potions", gc.potionCount}, {"deck", gc.deck.size()}, {"supported", support.supported}};
-        if (!support.supported) row["reason"] = support.reason;
-        try {
-            const auto e = inner_->expectation(gc, input);
-            row["ctmSupported"] = e.supported;
-            if (e.supported) {
-                double mass = 0, mean = 0, square = 0;
-                for (std::size_t i = 0; i < e.winningHpHistogram.size(); ++i) {
-                    const double hp = e.winningHpMin + int(i), p = e.winningHpHistogram[i];
-                    mass += p; mean += hp * p; square += hp * hp * p;
-                }
-                row["pDeath"] = e.death;
-                row["hpWinMean"] = mass > 0 ? mean / mass : 0.0;
-                row["hpWinSd"] = mass > 0 ? std::sqrt(std::max(0.0, square / mass - (mean / mass) * (mean / mass))) : 0.0;
-                row["hpMin"] = e.winningHpMin;
-                row["hist"] = e.winningHpHistogram;
-            }
-        } catch (const std::exception &failure) { row["ctmError"] = failure.what(); }
-        return row;
-    }
-    void record(nlohmann::json row, const CombatRuntimeSample &drawn) const {
-        static const char *names[] = {"unsupported", "death", "victory", "escape"};
-        row["outcome"] = names[int(drawn.outcome)];
-        if (drawn.outcome == CombatRuntimeSample::Outcome::VICTORY || drawn.outcome == CombatRuntimeSample::Outcome::ESCAPE) {
-            row["postHp"] = drawn.rawPost.curHp; row["postMaxHp"] = drawn.rawPost.maxHp;
-            row["postGold"] = drawn.rawPost.gold; row["postPotions"] = drawn.rawPost.potionCount;
-        }
-        // The CTM's probability of the drawn HP given a win, and its PIT P(HP < drawn) + P(HP = drawn) / 2.
-        if (row.contains("hist")) {
-            if (drawn.outcome == CombatRuntimeSample::Outcome::VICTORY) {
-                const auto hist = row["hist"].get<std::vector<double>>();
-                double mass = 0, below = 0, at = 0;
-                for (std::size_t i = 0; i < hist.size(); ++i) {
-                    const int hp = row["hpMin"].get<int>() + int(i);
-                    mass += hist[i];
-                    if (hp < drawn.rawPost.curHp) below += hist[i];
-                    else if (hp == drawn.rawPost.curHp) at = hist[i];
-                }
-                if (mass > 0) { row["hpP"] = at / mass; row["hpPit"] = (below + at / 2) / mass; }
-            }
-            row.erase("hist");
-        }
-        log.push_back(std::move(row));
-    }
-    class Prepared final : public PreparedCombatTransition {
-        const CtmAuditCombatTransitionSampler &owner_;
-        std::unique_ptr<PreparedCombatTransition> inner_;
-        GameContext gc_;
-        nlohmann::json row_;
-        CombatRuntimeSupport support_;
-    public:
-        Prepared(const CtmAuditCombatTransitionSampler &owner, std::unique_ptr<PreparedCombatTransition> inner,
-                 const GameContext &gc, nlohmann::json row)
-            : owner_(owner), inner_(std::move(inner)), gc_(detachedCopy(gc)), row_(std::move(row)),
-              support_(owner.silver ? CombatRuntimeSupport{true, {}} : inner_->support()) {}
-        const CombatRuntimeSupport &support() const override { return support_; }
-        CombatRuntimeSample sample(std::mt19937_64 &rng) const override {
-            auto drawn = owner_.silver ? playImaginedCombatWithSilver(gc_, rng, owner_.silverSims_, false, true)
-                                       : inner_->sample(rng);
-            owner_.record(row_, drawn);
-            return drawn;
-        }
-        CombatRuntimeSample sampleConditionedVictory(std::mt19937_64 &rng) const override {
-            if (owner_.silver) return {};
-            auto drawn = inner_->sampleConditionedVictory(rng);
-            auto row = row_;
-            row["conditionedVictory"] = true;
-            owner_.record(std::move(row), drawn);
-            return drawn;
-        }
-    };
-public:
-    // The arm and the rollout this combat belongs to; set by the caller before each rollout.
-    mutable bool silver = false;
-    mutable long long action = -1;
-    mutable unsigned repeat = 0, combat = 0;
-    mutable nlohmann::json log = nlohmann::json::array();
-    CtmAuditCombatTransitionSampler(std::shared_ptr<const CombatTransitionSampler> inner, int silverSims)
-        : inner_(std::move(inner)), silverSims_(silverSims) {}
-    std::unique_ptr<PreparedCombatTransition> prepare(const GameContext &gc,
-            const CombatPredictorInputV1 &input) const override {
-        auto prepared = inner_->prepare(gc, input);
-        auto row = forecast(gc, input, prepared->support());
-        return std::make_unique<Prepared>(*this, std::move(prepared), gc, std::move(row));
-    }
-    CombatRuntimeSupport support(const GameContext &gc, const CombatPredictorInputV1 &input) const override {
-        return silver ? CombatRuntimeSupport{true, {}} : inner_->support(gc, input);
-    }
-    CombatRuntimeSupport forecastSupport(const CombatPredictorInputV1 &input) const override {
-        return inner_->forecastSupport(input);
-    }
-    CombatTransitionExpectation forecastExpectation(const CombatPredictorInputV1 &input) const override {
-        return inner_->forecastExpectation(input);
-    }
-    CombatTransitionExpectation expectation(const GameContext &gc, const CombatPredictorInputV1 &input) const override {
-        return inner_->expectation(gc, input);
-    }
-    bool modelsSmokeBombEscape() const override { return silver || inner_->modelsSmokeBombEscape(); }
-    CombatRuntimeSample sample(const GameContext &gc, const CombatPredictorInputV1 &input,
-                               std::mt19937_64 &rng) const override {
-        auto row = forecast(gc, input, inner_->support(gc, input));
-        auto drawn = silver ? playImaginedCombatWithSilver(gc, rng, silverSims_, false, true)
-                            : inner_->sample(gc, input, rng);
-        record(std::move(row), drawn);
-        return drawn;
     }
 };
 // Opt-in (STS_OOC_MCTS_UNSUPPORTED_SILVER_SIMS=N): keeps the CTM for every
@@ -3275,96 +3055,6 @@ std::optional<std::vector<double>> parseLeafCalibration(const std::string &value
     if (!ok || numbers.size() != 5 || !(numbers[4] > 0)) return std::nullopt;
     return numbers;
 }
-#ifndef STS_LIVE_ADVISOR
-// STS_OOC_MCTS_LEAF_COMPARE_ARMS: "NAME@key=value;key=value|NAME@...", 1 to 8 arms. Keys: calibration
-// (a1,a2,a3,a4:b), heart1_value (heart1 weights), heart1_weight (0, 1], student (§494 student weights),
-// heart_model (Heart leaf manifest), seed_salt (1..2^63; a different search seed). An arm has one leaf model or a
-// calibration (the calibration combines only with heart1_value, as in the live options), or only a seed salt.
-std::vector<LiveLeafCompareArm> parseLeafCompareArms(const std::string &spec) {
-    const auto fail = [](const std::string &why) { return std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE_ARMS: " + why); };
-    std::vector<LiveLeafCompareArm> arms;
-    for (std::size_t pos = 0; pos <= spec.size();) {
-        const auto bar = std::min(spec.find('|', pos), spec.size());
-        const std::string item = spec.substr(pos, bar - pos);
-        pos = bar + 1;
-        const auto at = item.find('@');
-        if (at == std::string::npos || at == 0 || at + 1 == item.size()) throw fail("arm '" + item + "' must be NAME@key=value");
-        LiveLeafCompareArm arm;
-        arm.name = item.substr(0, at);
-        if (arm.name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != std::string::npos)
-            throw fail("arm name '" + arm.name + "' must be [A-Za-z0-9_]");
-        for (const auto &other : arms) if (other.name == arm.name) throw fail("duplicate arm " + arm.name);
-        bool weightSet = false;
-        for (std::size_t kp = at + 1; kp <= item.size();) {
-            const auto semi = std::min(item.find(';', kp), item.size());
-            const std::string kv = item.substr(kp, semi - kp);
-            kp = semi + 1;
-            const auto eq = kv.find('=');
-            if (eq == std::string::npos || eq == 0 || eq + 1 == kv.size()) throw fail("item '" + kv + "' must be key=value");
-            const std::string key = kv.substr(0, eq), value = kv.substr(eq + 1);
-            if (key == "calibration") {
-                const auto parsed = parseLeafCalibration(value);
-                if (!parsed || !arm.calibration.empty()) throw fail("calibration '" + value + "' must be a1,a2,a3,a4:b, once");
-                arm.calibration = *parsed;
-            } else if (key == "heart1_value") {
-                if (arm.heart1Value) throw fail("duplicate heart1_value");
-                auto net = std::make_shared<one_combat::heart1::Net>();
-                std::string error;
-                if (!net->load(value, &error)) throw fail("heart1_value " + value + ": " + error);
-                arm.heart1Value = std::move(net);
-                arm.heart1ValuePath = value;
-                arm.heart1ValueSha256 = fileSha256Hex(value);
-            } else if (key == "heart1_weight") {
-                char *end = nullptr;
-                const double w = std::strtod(value.c_str(), &end);
-                if (weightSet || end != value.c_str() + value.size() || !(w > 0 && w <= 1))
-                    throw fail("heart1_weight '" + value + "' must be in (0, 1], once");
-                arm.heart1Weight = w;
-                weightSet = true;
-            } else if (key == "student") {
-                if (arm.student) throw fail("duplicate student");
-                arm.student = std::make_shared<const RolloutStudent>(value);
-                arm.studentPath = value;
-            } else if (key == "heart_model") {
-                if (arm.heartLeaf) throw fail("duplicate heart_model");
-                arm.heartLeaf = std::make_shared<const HeartLeafModel>(value);
-                arm.heartLeafPath = value;
-            } else if (key == "seed_salt") {
-                if (arm.seedSalt || value.size() > 19 || value.find_first_not_of("0123456789") != std::string::npos
-                        || std::stoull(value) == 0 || std::stoull(value) > (std::uint64_t(1) << 63))
-                    throw fail("seed_salt '" + value + "' must be 1..2^63, once");
-                arm.seedSalt = std::stoull(value);
-            } else throw fail("unknown key '" + key + "'");
-            if (semi == item.size()) break;
-        }
-        const int models = int(bool(arm.heart1Value)) + int(bool(arm.student)) + int(bool(arm.heartLeaf));
-        if (models > 1 || (models == 0 && arm.calibration.empty() && !arm.seedSalt) || (weightSet && !arm.heart1Value)
-                || (!arm.calibration.empty() && (arm.student || arm.heartLeaf)))
-            throw fail("arm " + arm.name + " needs one leaf model, a calibration (with heart1_value at most) or a seed salt");
-        arms.push_back(std::move(arm));
-        if (bar == spec.size()) break;
-    }
-    if (arms.empty() || arms.size() > 8) throw fail("needs 1 to 8 arms");
-    return arms;
-}
-// The run's own options with one arm's leaf in place of the plain X2-B leaf; no prior trace.
-OocAdapterOptions leafCompareOptions(const OocAdapterOptions &base, const LiveLeafCompareArm &arm) {
-    auto o = base;
-    o.priorTracePath.clear();
-    o.siblingCapture.reset();
-    o.leafObserver = {};
-    o.leafCalibration = arm.calibration;
-    o.heart1ValueNet = arm.heart1Value;
-    o.heart1ValuePath = arm.heart1ValuePath;
-    o.heart1ValueSha256 = arm.heart1ValueSha256;
-    o.heart1ValueWeight = arm.heart1Weight;
-    o.rolloutStudent = arm.student;
-    o.rolloutStudentPath = arm.studentPath;
-    o.heartLeaf = arm.heartLeaf;
-    o.heartLeafPath = arm.heartLeafPath;
-    return o;
-}
-#endif
 std::string leafCalibrationText(const std::vector<double> &values, const char *slopeSeparator) {
     std::ostringstream out;
     out << std::setprecision(17);
@@ -3561,10 +3251,6 @@ bool liveOocMctsScreenExcluded(const GameContext &gc) {
     if (liveMapOnlyA20(gc)) return gc.screenState != sts::ScreenState::MAP_SCREEN;
     return liveEnabled && liveSearchScreensSet && !(liveSearchScreens & (1u << int(gc.screenState)));
 }
-bool liveOocCardRuleApplies(const GameContext &gc) {
-    return liveEnabled && liveCardRule != LiveCardRule::Off && gc.screenState == sts::ScreenState::REWARDS
-        && gc.info.rewardsContainer.cardRewardCount > 0;
-}
 bool liveOocMctsHeart1Fallback(const GameContext &gc) {
     return liveEnabled && liveOptions.heart1Coverage && heart1FullScreen(gc);
 }
@@ -3611,6 +3297,18 @@ bool oocMctsFullBudgetRoot(std::uint64_t seed, std::uint64_t index, double fract
     return double(bits) * 0x1p-53 < fraction;
 }
 void configureLiveOocMcts() {
+    // Closed research arms removed 2026-11-30 (§680, §727, §712, §515/§522, §504, §663, §709): fail closed instead of
+    // running without them while liveOocMctsSpecification still records the setting.
+    for (const char *removed : {"STS_OOC_MCTS_SEARCH_MODE", "STS_OOC_MCTS_PARTICLES", "STS_OOC_MCTS_BEAM",
+            "STS_OOC_MCTS_SEARCH_TRACE", "STS_OOC_MCTS_SEARCH_COMPARE", "STS_OOC_VALUE_CHOOSER",
+            "STS_OOC_VALUE_CHOOSER_SCREENS", "STS_OOC_VALUE_CHOOSER_ACTS", "STS_OOC_VALUE_CHOOSER_TOP",
+            "STS_OOC_VALUE_CHOOSER_LOG", "STS_OOC_MCTS_CARD_RULE", "STS_OOC_MCTS_CARD_RULE_HEART1_VALUE",
+            "STS_OOC_MCTS_CARD_RULE_SIMS", "STS_OOC_MCTS_CARD_RULE_BOSS_EDGE", "STS_OOC_MCTS_LEAF_HEART_MODEL",
+            "STS_OOC_MCTS_LEAF_STUDENT", "STS_OOC_MCTS_LEAF_COMPARE", "STS_OOC_MCTS_LEAF_COMPARE_ARMS",
+            "STS_OOC_MCTS_LEAF_COMPARE_REFEREE", "STS_OOC_CTM_AUDIT", "STS_OOC_CTM_AUDIT_N", "STS_OOC_CTM_AUDIT_EVERY",
+            "STS_OOC_CTM_AUDIT_TOP", "STS_OOC_CTM_AUDIT_SILVER_SIMS"})
+        if (std::getenv(removed))
+            throw std::runtime_error(std::string(removed) + " was removed 2026-11-30 (closed research arm); unset it");
     liveSamplerA20.reset();
     liveFallbackSampler.reset();
     liveFallbackSamplerA20.reset();
@@ -3799,8 +3497,6 @@ void configureLiveOocMcts() {
     liveGumbelRootActions = 0; liveGumbelRootScale = 1; liveGumbelQCap = 0; liveRootComparePath.clear();
     liveCampfirePricePath.clear(); liveCampfirePriceN = 16;
     liveCampfirePriceScreens = 1u << int(sts::ScreenState::REST_ROOM); liveCampfirePriceTop = 0;
-    liveCtmAuditPath.clear(); liveCtmAuditN = 16; liveCtmAuditEvery = 1; liveCtmAuditRoots = 0; liveCtmAuditTop = 3;
-    liveCtmAuditSilverSims = 10000;
     liveRootProbePath.clear(); liveRootProbeIndices.clear(); liveRootProbeDeep = 32768;
     liveRootProbeGrid.clear(); liveRootProbeGridSeeds = 4; liveRootProbeGridSims = 16384; liveRootProbeGridNet.reset();
     liveRootProbeGridNetPath.clear(); liveRootProbeGridNetSha256.clear(); liveRootProbeExit = false;
@@ -3892,34 +3588,6 @@ void configureLiveOocMcts() {
                || std::getenv("STS_OOC_CAMPFIRE_PRICE_ACT_END_ONLY"))
         throw std::runtime_error("STS_OOC_CAMPFIRE_PRICE_N, _SCREENS, _TOP, _RECORDS and _ACT_END_ONLY require "
                                  "STS_OOC_CAMPFIRE_PRICE");
-    if (const char *audit = std::getenv("STS_OOC_CTM_AUDIT"); audit && *audit) {
-        liveCtmAuditPath = audit;
-        liveCtmAuditDone.clear();
-        {
-            std::ifstream in(liveCtmAuditPath);
-            for (std::string line; std::getline(in, line);) {
-                const auto row = nlohmann::json::parse(line, nullptr, false);   // a cut last line is not complete
-                if (!row.is_discarded() && row.contains("audit"))
-                    liveCtmAuditDone.emplace(row.at("seed").get<std::uint64_t>(), row.at("decisionIndex").get<std::uint64_t>());
-            }
-        }
-        if (!std::ofstream(liveCtmAuditPath, std::ios::app)) throw std::runtime_error("STS_OOC_CTM_AUDIT cannot open output");
-        const auto count = [](const char *name, unsigned long long low, unsigned long long high, auto &target) {
-            const char *raw = std::getenv(name);
-            if (!raw) return;
-            const std::string value(raw);
-            if (value.empty() || value.size() > 9 || value.find_first_not_of("0123456789") != std::string::npos
-                    || std::stoull(value) < low || std::stoull(value) > high)
-                throw std::runtime_error(std::string(name) + " must be " + std::to_string(low) + ".." + std::to_string(high));
-            target = static_cast<std::decay_t<decltype(target)>>(std::stoull(value));
-        };
-        count("STS_OOC_CTM_AUDIT_N", 1, 256, liveCtmAuditN);
-        count("STS_OOC_CTM_AUDIT_EVERY", 1, 1000000, liveCtmAuditEvery);
-        count("STS_OOC_CTM_AUDIT_SILVER_SIMS", 1, 999999, liveCtmAuditSilverSims);
-        count("STS_OOC_CTM_AUDIT_TOP", 2, 64, liveCtmAuditTop);
-    } else if (std::getenv("STS_OOC_CTM_AUDIT_N") || std::getenv("STS_OOC_CTM_AUDIT_EVERY")
-               || std::getenv("STS_OOC_CTM_AUDIT_SILVER_SIMS") || std::getenv("STS_OOC_CTM_AUDIT_TOP"))
-        throw std::runtime_error("STS_OOC_CTM_AUDIT_N, _EVERY, _SILVER_SIMS and _TOP require STS_OOC_CTM_AUDIT");
     if (const char *probe = std::getenv("STS_OOC_ROOT_PROBE"); probe && *probe) {
         liveRootProbePath = probe;
         if (!std::ofstream(liveRootProbePath, std::ios::app))
@@ -4078,30 +3746,11 @@ void configureLiveOocMcts() {
         liveOptions.leafWinNet = std::move(net);
         liveOptions.leafWinPath = model;
     }
-    if (const char *model = std::getenv("STS_OOC_MCTS_LEAF_HEART_MODEL"); model && *model) {
-        const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
-        if (!leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet)
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_HEART_MODEL requires STS_OOC_MCTS_LEAF_VALUE=native and no STS_OOC_MCTS_LEAF_WIN_MODEL");
-        liveOptions.heartLeaf = std::make_shared<const HeartLeafModel>(model);
-        liveOptions.heartLeafPath = model;
-    }
-    if (const char *student = std::getenv("STS_OOC_MCTS_LEAF_STUDENT"); student && *student) {
-        // The §494 student learned rollout values on the native leaf anchor; sibling
-        // capture's repeat rollouts would be replaced by the student itself.
-        const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
-        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet || liveOptions.heartLeaf)
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_STUDENT requires STS_OOC_MCTS=1 and STS_OOC_MCTS_LEAF_VALUE=native");
-        if (std::getenv("STS_OOC_SIBLING_CAPTURE") || std::getenv("STS_OOC_MCTS_LEAF_CAPTURE"))
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_STUDENT excludes leaf and sibling capture");
-        liveOptions.rolloutStudent = std::make_shared<const RolloutStudent>(student);
-        liveOptions.rolloutStudentPath = student;
-    }
     if (const char *weights = std::getenv("STS_OOC_MCTS_LEAF_HEART1_VALUE"); weights && *weights) {
         // Replaces only the native X2-B anchor; the screen leaves use it as a residual base and
         // sibling/leaf capture records it as "x2b".
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
-        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet
-                || liveOptions.heartLeaf || liveOptions.rolloutStudent)
+        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet)
             throw std::runtime_error("STS_OOC_MCTS_LEAF_HEART1_VALUE requires STS_OOC_MCTS=1, STS_OOC_MCTS_LEAF_VALUE=native "
                                      "and no other leaf model");
         if (std::getenv("STS_OOC_SIBLING_CAPTURE") || std::getenv("STS_OOC_MCTS_LEAF_CAPTURE"))
@@ -4129,8 +3778,7 @@ void configureLiveOocMcts() {
     if (const char *raw = leafCalibrationEnv; raw && *raw && std::string(raw) != "0") {
         // "a1,a2,a3,a4:b" (value-head plan M0). Captures record the raw anchor as "x2b", so they stay off.
         const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
-        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet
-                || liveOptions.heartLeaf || liveOptions.rolloutStudent)
+        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet)
             throw std::runtime_error("STS_OOC_MCTS_LEAF_CALIBRATION requires STS_OOC_MCTS=1, STS_OOC_MCTS_LEAF_VALUE=native "
                                      "and no leaf model other than STS_OOC_MCTS_LEAF_HEART1_VALUE");
         if (std::getenv("STS_OOC_SIBLING_CAPTURE") || std::getenv("STS_OOC_MCTS_LEAF_CAPTURE"))
@@ -4143,49 +3791,18 @@ void configureLiveOocMcts() {
     // Referee rollouts must end only in a death or a Heart kill: plain checkpoint rollouts, no early leaf.
     if (liveSibling && liveSibling->refereeRepeats
             && (!liveOptions.checkpointLeaves || liveOptions.directLeaf || liveOptions.screenLeaf || liveOptions.bossLeaf
-                || liveOptions.bossRollout || liveOptions.constantLeaf || liveOptions.stopAtMapCheckpoint
-                || liveOptions.rolloutStudent))
-        throw std::runtime_error("STS_OOC_SIBLING_REFEREE requires checkpoint rollouts without a direct, screen, boss, "
-                                 "constant or student leaf");
-    if (const char *path = std::getenv("STS_OOC_MCTS_LEAF_COMPARE"); path && *path) {
-        // The incumbent is the plain native X2-B leaf with checkpoint rollouts; captures and the root compare would
-        // also see the extra searches.
-        const char *leafMode = std::getenv("STS_OOC_MCTS_LEAF_VALUE");
-        if (!liveEnabled || !leafMode || std::string(leafMode) != "native" || liveOptions.leafWinNet
-                || liveOptions.heartLeaf || liveOptions.rolloutStudent || liveOptions.heart1ValueNet
-                || !liveOptions.leafCalibration.empty() || !liveOptions.checkpointLeaves || liveOptions.directLeaf
-                || liveOptions.screenLeaf || liveOptions.bossLeaf || liveOptions.bossRollout || liveOptions.constantLeaf
-                || liveOptions.stopAtMapCheckpoint)
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE requires STS_OOC_MCTS=1 and the plain native leaf");
-        if (std::getenv("STS_OOC_SIBLING_CAPTURE") || std::getenv("STS_OOC_MCTS_LEAF_CAPTURE") || !liveRootComparePath.empty())
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE excludes leaf and sibling capture and the root compare");
-        const char *arms = std::getenv("STS_OOC_MCTS_LEAF_COMPARE_ARMS");
-        if (!arms || !*arms) throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE requires STS_OOC_MCTS_LEAF_COMPARE_ARMS");
-        LiveLeafCompare compare;
-        compare.path = path;
-        compare.arms = parseLeafCompareArms(arms);
-        if (const char *raw = std::getenv("STS_OOC_MCTS_LEAF_COMPARE_REFEREE")) {
-            const std::string value(raw);
-            if (value.empty() || value.size() > 3 || value.find_first_not_of("0123456789") != std::string::npos
-                    || std::stoul(value) > 256)
-                throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE_REFEREE must be 0..256");
-            compare.referee = unsigned(std::stoul(value));
-        }
-        if (!std::ofstream(path, std::ios::app)) throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE cannot open output");
-        liveLeafCompare = std::move(compare);
-    } else if (std::getenv("STS_OOC_MCTS_LEAF_COMPARE_ARMS") || std::getenv("STS_OOC_MCTS_LEAF_COMPARE_REFEREE"))
-        throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE_ARMS and _REFEREE require STS_OOC_MCTS_LEAF_COMPARE");
+                || liveOptions.bossRollout || liveOptions.constantLeaf || liveOptions.stopAtMapCheckpoint))
+        throw std::runtime_error("STS_OOC_SIBLING_REFEREE requires checkpoint rollouts without a direct, screen, boss "
+                                 "or constant leaf");
     if (const char *raw = std::getenv("STS_OOC_REFEREE_ACT_END")) {
         // The act-end value reads the native X2-B (the leaf-value dependency) whatever the run's own leaf.
-        if (!(liveSibling && liveSibling->refereeRepeats) && !(liveLeafCompare && liveLeafCompare->referee)
-                && liveCampfirePricePath.empty())
-            throw std::runtime_error("STS_OOC_REFEREE_ACT_END requires STS_OOC_SIBLING_REFEREE or "
-                                     "STS_OOC_MCTS_LEAF_COMPARE_REFEREE above 0, or STS_OOC_CAMPFIRE_PRICE");
+        if (!(liveSibling && liveSibling->refereeRepeats) && liveCampfirePricePath.empty())
+            throw std::runtime_error("STS_OOC_REFEREE_ACT_END requires STS_OOC_SIBLING_REFEREE above 0 or "
+                                     "STS_OOC_CAMPFIRE_PRICE");
         const auto numbers = parseLeafCalibration(raw);
         if (!numbers) throw std::runtime_error("STS_OOC_REFEREE_ACT_END must be a1,a2,a3,a4:b with b > 0");
         liveOptions.refereeActEndCalibration = *numbers;
     }
-    liveSearchMode = LiveSearchMode::Mcts; liveParticleConfig = {}; liveSearchTracePath.clear(); liveSearchCompare = false;
     liveSearchScreens = ~0u; liveSearchScreensSet = false; liveSearchScreensA20Default = false;
     const char *screensEnv = std::getenv("STS_OOC_MCTS_SCREENS");
 #ifndef STS_LIVE_ADVISOR
@@ -4213,88 +3830,9 @@ void configureLiveOocMcts() {
             throw std::runtime_error("STS_OOC_MCTS_SCREENS needs STS_OOC_MCTS=1 with a heart1 prior (student_sel "
                 "decides the unlisted screens)");
     }
-    liveCardRule = LiveCardRule::Off; liveCardRuleNet.reset(); liveCardRulePath.clear(); liveCardRuleSha256.clear();
-    liveCardRuleSims = 8192; liveCardRuleBossEdge = false;
-    if (const char *rule = std::getenv("STS_OOC_MCTS_CARD_RULE"); rule && *rule) {
-        const std::string value(rule);
-        if (value == "value") liveCardRule = LiveCardRule::Value;
-        else if (value == "search") liveCardRule = LiveCardRule::Search;
-        else throw std::runtime_error("STS_OOC_MCTS_CARD_RULE must be value or search");
-        if (!liveEnabled || !liveOptions.heart1Prior || liveSearchMode != LiveSearchMode::Mcts)
-            throw std::runtime_error("STS_OOC_MCTS_CARD_RULE needs STS_OOC_MCTS=1 with a heart1 prior and the mcts planner");
-        if (const char *weights = std::getenv("STS_OOC_MCTS_CARD_RULE_HEART1_VALUE"); weights && *weights) {
-            auto net = std::make_shared<one_combat::heart1::Net>();
-            std::string error;
-            if (!net->load(weights, &error)) throw std::runtime_error("STS_OOC_MCTS_CARD_RULE_HEART1_VALUE: " + error);
-            liveCardRuleNet = std::move(net);
-            liveCardRulePath = weights;
-            liveCardRuleSha256 = fileSha256Hex(weights);
-        } else if (liveCardRule == LiveCardRule::Value)
-            throw std::runtime_error("STS_OOC_MCTS_CARD_RULE=value requires STS_OOC_MCTS_CARD_RULE_HEART1_VALUE");
-        if (const char *raw = std::getenv("STS_OOC_MCTS_CARD_RULE_SIMS"); raw && *raw) {
-            const std::string sims(raw);
-            if (liveCardRule != LiveCardRule::Search || sims.size() > 7
-                    || sims.find_first_not_of("0123456789") != std::string::npos || std::stoull(sims) < 2)
-                throw std::runtime_error("STS_OOC_MCTS_CARD_RULE_SIMS must be 2..9999999 with STS_OOC_MCTS_CARD_RULE=search");
-            liveCardRuleSims = std::stoull(sims);
-        }
-        if (const char *raw = std::getenv("STS_OOC_MCTS_CARD_RULE_BOSS_EDGE"); raw && *raw) {
-            if (std::string(raw) != "1" || liveCardRule != LiveCardRule::Search)
-                throw std::runtime_error("STS_OOC_MCTS_CARD_RULE_BOSS_EDGE must be 1 with STS_OOC_MCTS_CARD_RULE=search");
-            liveCardRuleBossEdge = true;
-        }
-    } else for (const char *key : {"STS_OOC_MCTS_CARD_RULE_HEART1_VALUE", "STS_OOC_MCTS_CARD_RULE_SIMS",
-                                   "STS_OOC_MCTS_CARD_RULE_BOSS_EDGE"})
-        if (const char *v = std::getenv(key); v && *v)
-            throw std::runtime_error(std::string(key) + " requires STS_OOC_MCTS_CARD_RULE");
-    if (const char *mode = std::getenv("STS_OOC_MCTS_SEARCH_MODE"); mode && *mode) {
-        const std::string value(mode);
-        if (value == "particle") liveSearchMode = LiveSearchMode::Particle;
-        else if (value == "particle_beam") liveSearchMode = LiveSearchMode::ParticleBeam;
-        else if (value != "mcts") throw std::runtime_error("STS_OOC_MCTS_SEARCH_MODE must be mcts, particle or particle_beam");
-    }
-    if (const char *raw = std::getenv("STS_OOC_MCTS_PARTICLES"); raw && *raw) {
-        const std::string value(raw);
-        if (value.size() > 5 || value.find_first_not_of("0123456789") != std::string::npos
-                || std::stoul(value) == 0 || std::stoul(value) > 4096)
-            throw std::runtime_error("STS_OOC_MCTS_PARTICLES must be 1..4096");
-        liveParticleConfig.particles = std::uint32_t(std::stoul(value));
-    }
-    liveParticleConfig.beamWidth = 8; liveParticleConfig.branchK = 2; liveParticleConfig.depth = 3;
-    if (const char *raw = std::getenv("STS_OOC_MCTS_BEAM"); raw && *raw) {
-        unsigned w = 0, k = 0, d = 0;
-        char tail = 0;
-        if (std::sscanf(raw, "%u:%u:%u%c", &w, &k, &d, &tail) != 3 || w < 1 || w > 256 || k < 1 || k > 16 || d > 16)
-            throw std::runtime_error("STS_OOC_MCTS_BEAM must be WIDTH:K:DEPTH with WIDTH 1..256, K 1..16, DEPTH 0..16");
-        liveParticleConfig.beamWidth = w; liveParticleConfig.branchK = k; liveParticleConfig.depth = d;
-    }
-    if (const char *trace = std::getenv("STS_OOC_MCTS_SEARCH_TRACE"); trace && *trace) {
-        liveSearchTracePath = trace;
-        if (!std::ofstream(liveSearchTracePath, std::ios::app))
-            throw std::runtime_error("STS_OOC_MCTS_SEARCH_TRACE cannot open output");
-    }
-    if (const char *compare = std::getenv("STS_OOC_MCTS_SEARCH_COMPARE"); compare && *compare) {
-        const std::string value(compare);
-        if (value != "0" && value != "1") throw std::runtime_error("STS_OOC_MCTS_SEARCH_COMPARE must be 0 or 1");
-        liveSearchCompare = value == "1";
-        if (liveSearchCompare && liveSearchTracePath.empty())
-            throw std::runtime_error("STS_OOC_MCTS_SEARCH_COMPARE requires STS_OOC_MCTS_SEARCH_TRACE");
-    }
-    if (liveSearchMode != LiveSearchMode::Mcts || liveSearchCompare) {
-        // The particle planners replace the whole root search: options that read or reshape a PUCT tree, or that
-        // observe its leaves, have no meaning there and fail closed.
-        if (!liveEnabled || !liveOptions.checkpointLeaves || liveOptions.cpuBudgetSeconds > 0 || liveLeafCompare
-                || liveSibling || std::getenv("STS_OOC_MCTS_LEAF_CAPTURE") || !liveRootComparePath.empty()
-                || liveGumbelRootActions || liveRootNoiseFraction > 0 || livePlaySampleFloor >= 0)
-            throw std::runtime_error("STS_OOC_MCTS_SEARCH_MODE/_SEARCH_COMPARE need STS_OOC_MCTS=1 with checkpoint "
-                "leaves and exclude the CPU budget, leaf/sibling capture, leaf and root compares, Gumbel roots, root "
-                "noise and play sampling");
-        // The beam's horizon is the rollout's: combats after the root edge count against the leaf's combats.
-        liveParticleConfig.horizonCombats = liveOptions.leafCombats;
-    }
     // ADR-0057 (Philipp 2026-10-23, value-level A/B M0 +2.15 pp): unset, the plain rollout3 X2-B leaf is calibrated
     // with M0 on states at ascension 20, when the process win model is the pinned public X2-B M0 was fit on. Other
-    // win models, leaves and leaf counts, captures and the leaf compare keep the raw anchor, as does
+    // win models, leaves and leaf counts and captures keep the raw anchor, as does
     // STS_OOC_MCTS_LEAF_CALIBRATION=0. The #886 mono capture keeps the default (its rows carry both values), so its
     // games replay the uncaptured ones.
     if (!leafCalibrationEnv || !*leafCalibrationEnv) {
@@ -4302,8 +3840,8 @@ void configureLiveOocMcts() {
         if (liveEnabled && leafMode && std::string(leafMode) == "native" && liveOptions.leafCombats == 3
                 && liveOptions.checkpointLeaves && !liveOptions.stopAtMapCheckpoint && !liveOptions.directLeaf
                 && !liveOptions.screenLeaf && !liveOptions.bossLeaf && !liveOptions.bossRollout && !liveOptions.constantLeaf
-                && !liveOptions.leafWinNet && !liveOptions.heartLeaf && !liveOptions.rolloutStudent
-                && !liveOptions.heart1ValueNet && !liveLeafCompare && (!liveSibling || liveSibling->mono)
+                && !liveOptions.leafWinNet
+                && !liveOptions.heart1ValueNet && (!liveSibling || liveSibling->mono)
                 && !std::getenv("STS_OOC_MCTS_LEAF_CAPTURE")
                 && fileSha256Hex(g_winNet.path) == kHeartLeafAnchorSha256) {
             liveOptions.leafCalibration = a20LeafCalibration();
@@ -4500,7 +4038,7 @@ void configureLiveOocMcts() {
             identity = native->runtime().identity();
         std::vector<std::pair<std::string, std::string>> files = {
             {"ctm", artifact}, {"brewFallbackCtm", brewFallbackArtifact},
-            {"leafWinOverride", liveOptions.leafWinPath}, {"leafHeartModel", liveOptions.heartLeafPath}};
+            {"leafWinOverride", liveOptions.leafWinPath}};
         if (const char *manifest = std::getenv("STS_CTM_RESEARCH_CANDIDATE_MANIFEST"))
             files.emplace_back("ctmManifest", manifest);
         auto provenance = oocLeafCaptureProvenance(identity, files);
@@ -4537,8 +4075,6 @@ void configureLiveOocMcts() {
         << (liveOptions.greedyRolloutShop ? " rollout_shop=greedy" : "")
         << (liveOptions.targetPrior ? " target_prior=1" : "") << (liveOptions.heart1LeafSelects ? " leaf_selects=heart1" : "")
         << (liveOptions.leafWinNet ? " leaf_win_model=" + liveOptions.leafWinPath : std::string{})
-        << (liveOptions.rolloutStudent ? " leaf_student=" + liveOptions.rolloutStudentPath : std::string{})
-        << (liveOptions.heartLeaf ? " leaf_heart_model=" + liveOptions.heartLeafPath : std::string{})
         << (liveOptions.heart1ValueNet ? " leaf_heart1_value=" + liveOptions.heart1ValuePath : std::string{})
         << (liveOptions.heart1ValueWeight < 1 ? " leaf_heart1_value_weight=" + std::to_string(liveOptions.heart1ValueWeight) : std::string{})
         << (!liveOptions.leafCalibration.empty() ? " leaf_calibration=" + leafCalibrationText(liveOptions.leafCalibration, ":") : std::string{})
@@ -4553,27 +4089,11 @@ void configureLiveOocMcts() {
             + std::to_string(liveGumbelRootScale) : std::string{})
         << (liveGumbelQCap > 0 ? " gumbel_qcap=" + std::to_string(liveGumbelQCap) : std::string{})
         << (!liveRootComparePath.empty() ? " root_compare=1" : "")
-        << (liveLeafCompare ? " leaf_compare=" + liveLeafCompare->path + " leaf_compare_arms=" + [] {
-                std::string names;
-                for (const auto &arm : liveLeafCompare->arms) names += (names.empty() ? "" : ",") + arm.name;
-                return names;
-            }() + " leaf_compare_referee=" + std::to_string(liveLeafCompare->referee) : std::string{})
         << (!liveOptions.refereeActEndCalibration.empty() ? " referee_act_end="
             + leafCalibrationText(liveOptions.refereeActEndCalibration, ":") : std::string{})
         << (livePlaySampleFloor >= 0 ? " play_sample=" + std::to_string(livePlaySampleFloor) + ":"
             + std::to_string(livePlaySampleTemperature) : std::string{})
-        << (liveSearchMode != LiveSearchMode::Mcts ? std::string(" search_mode=") + searchModeName(liveSearchMode)
-            + " particles=" + std::to_string(liveParticleConfig.particles)
-            + (liveSearchMode == LiveSearchMode::ParticleBeam ? " beam=" + std::to_string(liveParticleConfig.beamWidth)
-                + ":" + std::to_string(liveParticleConfig.branchK) + ":" + std::to_string(liveParticleConfig.depth)
-                : std::string{})
-            + " horizon_combats=" + std::to_string(liveParticleConfig.horizonCombats) : std::string{})
-        << (liveSearchCompare ? " search_compare=1" : "")
         << (liveSearchScreensSet ? " screens=" + std::string(std::getenv("STS_OOC_MCTS_SCREENS")) : std::string{})
-        << (liveCardRule == LiveCardRule::Off ? std::string{} : std::string(" card_rule=")
-            + (liveCardRule == LiveCardRule::Value ? "value" : "search:" + std::to_string(liveCardRuleSims))
-            + (liveCardRuleNet ? " card_rule_heart1_value=" + liveCardRulePath + " sha256=" + liveCardRuleSha256 : "")
-            + (liveCardRuleBossEdge ? " card_rule_boss_edge=1" : ""))
         << (liveSearchScreensA20Default ? " screens_a20_default=map_full_budget" : std::string{})
         << (liveSearchScreensA20Default && !liveFullRootSimsExplicit && liveFullBudgetFraction > 0
             ? " map_root_sims_a20_default=" + std::to_string(kA20MapRootSims) : std::string{})
@@ -4607,9 +4127,6 @@ void configureLiveOocMcts() {
         << (!brewFallbackArtifact.empty() ? "precombat_entropic_brew_to_standard" : "single_artifact")
         << "\",\"activeLizardCorrection\":" << (activeLizardEnabled?"true":"false")
         << ",\"priorTrace\":\"" << liveOptions.priorTracePath << "\""
-        << (liveOptions.rolloutStudent ? ",\"leafStudent\":\"" + liveOptions.rolloutStudentPath + "\"" : std::string{})
-        << (liveOptions.heartLeaf ? ",\"leafHeartModel\":\"" + liveOptions.heartLeafPath + "\",\"leafHeartModelSha256\":\""
-            + liveOptions.heartLeaf->manifestSha256() + "\"" : std::string{})
         << (liveOptions.heart1ValueNet ? ",\"leafHeart1Value\":\"" + liveOptions.heart1ValuePath + "\",\"leafHeart1ValueSha256\":\""
             + liveOptions.heart1ValueSha256 + "\"" : std::string{})
         << (liveOptions.heart1ValueWeight < 1 ? ",\"leafHeart1ValueWeight\":" + std::to_string(liveOptions.heart1ValueWeight) : std::string{})
@@ -4620,21 +4137,6 @@ void configureLiveOocMcts() {
         << (liveSearchScreensA20Default && !liveFullRootSimsExplicit && liveFullBudgetFraction > 0
             ? ",\"mapRootSimsA20Default\":" + std::to_string(kA20MapRootSims) : std::string{})
         << (livePriorShareA20Default() ? ",\"priorShareStopA20Default\":" + std::to_string(kA20PriorShareStop) : std::string{})
-        << (liveLeafCompare ? ",\"leafCompare\":" + [] {
-                nlohmann::json arms = nlohmann::json::array();
-                for (const auto &arm : liveLeafCompare->arms) {
-                    nlohmann::json a = {{"name", arm.name}};
-                    if (!arm.calibration.empty()) a["calibration"] = arm.calibration;
-                    if (arm.heart1Value) a["heart1Value"] = {{"path", arm.heart1ValuePath}, {"sha256", arm.heart1ValueSha256},
-                                                             {"weight", arm.heart1Weight}};
-                    if (arm.student) a["student"] = arm.studentPath;
-                    if (arm.heartLeaf) a["heartModel"] = {{"path", arm.heartLeafPath}, {"sha256", arm.heartLeaf->manifestSha256()}};
-                    if (arm.seedSalt) a["seedSalt"] = arm.seedSalt;
-                    arms.push_back(std::move(a));
-                }
-                return nlohmann::json{{"path", liveLeafCompare->path}, {"arms", arms},
-                                      {"referee", liveLeafCompare->referee}}.dump();
-            }() : std::string{})
         << (!liveOptions.refereeActEndCalibration.empty() ? ",\"refereeActEnd\":["
             + leafCalibrationText(liveOptions.refereeActEndCalibration, ",") + "]" : std::string{})
         << "}\n";
@@ -5146,73 +4648,6 @@ nlohmann::json takeOocPolicyTarget() {
     t_policyTargetArmed = false;
     return std::exchange(t_policyTargetRow, nullptr);
 }
-namespace {
-sts::search::OocParticleResult runLiveParticlePlanner(OocGameContextModel &model, std::uint64_t seed, LiveSearchMode mode) {
-    auto config = liveParticleConfig;
-    config.seed = seed;
-    if (mode == LiveSearchMode::Particle) config.depth = 0;
-    return sts::search::OocParticlePlanner(config).search(model, 0);
-}
-// The particle result in the PUCT result's shape: visits are the particles each root action was evaluated on, q its
-// selection score (particle mean, or the best final-beam plan with that root action).
-sts::search::OocMctsResult particleAsMctsResult(const sts::search::OocParticleResult &r) {
-    sts::search::OocMctsResult out;
-    out.selectedAction = r.selectedAction;
-    out.aborted = r.aborted;
-    out.abortReason = r.abortReason;
-    for (const auto &a : r.actions)
-        out.rootActions.push_back({a.id, a.prior, a.rootParticles, a.finalScore, a.pruned});
-    out.metrics.transitionSamples = r.transitions;
-    out.metrics.leafEvaluations = r.evaluations;
-    out.metrics.simulations = r.evaluations + r.terminalParticles;
-    out.metrics.simulationAttempts = out.metrics.simulations;
-    return out;
-}
-// Chosen minus best other action by the planner's own selection score; null with fewer than two scored actions.
-nlohmann::json selectionMargin(const std::vector<std::pair<sts::search::OocActionId, double>> &scores,
-                               std::optional<sts::search::OocActionId> selected) {
-    if (!selected || scores.size() < 2) return nullptr;
-    std::optional<double> chosen, runnerUp;
-    for (const auto &[id, score] : scores) {
-        if (id == *selected) chosen = score;
-        else if (!runnerUp || score > *runnerUp) runnerUp = score;
-    }
-    return chosen && runnerUp ? nlohmann::json(*chosen - *runnerUp) : nlohmann::json(nullptr);
-}
-nlohmann::json mctsSummary(const sts::search::OocMctsResult &r, double cpuSeconds) {
-    nlohmann::json actions = nlohmann::json::array();
-    std::vector<std::pair<sts::search::OocActionId, double>> q, visits;
-    for (const auto &a : r.rootActions) {
-        actions.push_back({{"id", a.id}, {"visits", a.visits}, {"q", a.q}, {"pruned", a.pruned}});
-        if (!a.pruned && a.visits) q.emplace_back(a.id, a.q);
-        if (!a.pruned) visits.emplace_back(a.id, double(a.visits) / double(std::max<std::uint64_t>(1, r.metrics.simulations)));
-    }
-    return {{"selected", r.selectedAction ? nlohmann::json(*r.selectedAction) : nlohmann::json(nullptr)},
-        {"aborted", r.aborted}, {"abortReason", r.abortReason}, {"simulations", r.metrics.simulations},
-        {"transitions", r.metrics.transitionSamples}, {"evaluations", r.metrics.leafEvaluations},
-        {"cpuSeconds", cpuSeconds}, {"qMargin", selectionMargin(q, r.selectedAction)},
-        {"visitShareMargin", selectionMargin(visits, r.selectedAction)}, {"actions", actions}};
-}
-nlohmann::json particleSummary(const sts::search::OocParticleResult &r, double cpuSeconds) {
-    nlohmann::json actions = nlohmann::json::array(), beam = nlohmann::json::array();
-    std::vector<std::pair<sts::search::OocActionId, double>> rootScores, finalScores;
-    for (const auto &a : r.actions) {
-        actions.push_back({{"id", a.id}, {"mean", a.rootMean}, {"stdErr", a.rootStdErr}, {"particles", a.rootParticles},
-            {"final", a.finalScore}, {"inFinalBeam", a.inFinalBeam}, {"evaluations", a.evaluations},
-            {"values", a.particleValues},
-            {"pruned", a.pruned}, {"pruneReason", a.pruneReason}});
-        if (!a.pruned) { rootScores.emplace_back(a.id, a.rootMean); finalScores.emplace_back(a.id, a.finalScore); }
-    }
-    for (const auto &p : r.finalBeam) beam.push_back({{"root", p.root}, {"ranks", p.ranks}, {"score", p.score}});
-    return {{"selected", r.selectedAction ? nlohmann::json(*r.selectedAction) : nlohmann::json(nullptr)},
-        {"rootStage", r.rootStageAction ? nlohmann::json(*r.rootStageAction) : nlohmann::json(nullptr)},
-        {"aborted", r.aborted}, {"abortReason", r.abortReason}, {"transitions", r.transitions},
-        {"evaluations", r.evaluations}, {"terminalParticles", r.terminalParticles},
-        {"branchedPlans", r.branchedPlans}, {"droppedPlans", r.droppedPlans}, {"levels", r.levelsExpanded},
-        {"cpuSeconds", cpuSeconds}, {"rootMargin", selectionMargin(rootScores, r.rootStageAction)},
-        {"finalMargin", selectionMargin(finalScores, r.selectedAction)}, {"actions", actions}, {"finalBeam", beam}};
-}
-}
 sts::search::OocMctsResult selectOocMctsAction(const GameContext &gc, const PathHistory &path,
     std::uint64_t seed, std::uint64_t index, std::uint64_t simulations,
     std::shared_ptr<const CombatTransitionSampler> sampler, std::uint64_t &samples,
@@ -5258,17 +4693,6 @@ sts::search::OocMctsResult selectOocMctsAction(const GameContext &gc, const Path
         config.rootNoiseSeed = splitMix64(config.seed ^ 0x524f4f544e4f4953ULL);   // "ROOTNOIS"
     }
     auto options = liveOptions;
-    const bool cardRule = t_cardRuleRoot;
-    if (cardRule) {
-        if (liveCardRuleNet) {
-            options.heart1ValueNet = liveCardRuleNet;
-            options.heart1ValuePath = liveCardRulePath;
-            options.heart1ValueSha256 = liveCardRuleSha256;
-            options.heart1ValueWeight = 1;
-            options.leafCalibration.clear();
-        }
-        options.bossEdge = liveCardRuleBossEdge;
-    }
     auto capture = liveLeafCapture ? liveLeafCapture->begin(seed, index, config.seed,
         simulations, options.leafCombats) : nullptr;
     if (capture) {
@@ -5300,8 +4724,6 @@ sts::search::OocMctsResult selectOocMctsAction(const GameContext &gc, const Path
         options.priorTraceDecisionIndex = index;
         options.priorTraceSearchSeed = config.seed;
     }
-    const auto compareSampler = liveLeafCompare || liveSearchCompare ? sampler : std::shared_ptr<const CombatTransitionSampler>{};
-    const auto searchCompareOptions = liveSearchCompare ? std::optional(options) : std::nullopt;
     OocGameContextModel model(gc, path, std::move(sampler), std::move(options));
     samples = 0;
     if (selected) selected->reset();
@@ -5393,149 +4815,10 @@ sts::search::OocMctsResult selectOocMctsAction(const GameContext &gc, const Path
         explicit DecisionLogScope(OocDecisionLog *log) { t_decisionLog = log; }
         ~DecisionLogScope() { t_decisionLog = nullptr; }
     };
-#ifndef STS_LIVE_ADVISOR
-    // The leaf compare's side searches start from the thread's OOC policy state as the real search found it.
-    const auto policyBeforeSearch = liveLeafCompare ? std::optional(captureOocPolicyThreadState()) : std::nullopt;
-#endif
-#ifndef STS_LIVE_ADVISOR
-    const auto policyBeforePlanner = liveSearchCompare ? std::optional(captureOocPolicyThreadState()) : std::nullopt;
-#endif
-    const double plannerCpuStart = threadCpuSeconds();
-    std::optional<sts::search::OocParticleResult> particleResult;
     auto result = [&] {
         DecisionLogScope logScope(decisionLog ? &*decisionLog : nullptr);
-        if (cardRule && !sole && liveCardRule == LiveCardRule::Value) {
-            sts::search::OocMctsResult r;
-            std::mt19937_64 rng(config.seed);
-            double best = 0;
-            for (const auto &a : model.legalActions(0)) {
-                const double v = model.leafAnchor(model.sampleSuccessor(0, a.id, rng));
-                r.rootActions.push_back({a.id, a.prior, 0, v, false});
-                if (!r.selectedAction || v > best) { best = v; r.selectedAction = a.id; }
-            }
-            return r;
-        }
-        if (cardRule && !sole) {
-            auto c = config;
-            c.allowUnqualifiedRootStop = false; c.stopAt512VisitGap20 = false; c.gapStopFraction = 0;
-            c.learnedStop = {}; c.learnedStopSimulations.clear();
-            gumbelConfig(c, 64, 0.0);
-            c.gumbelUniform = true;
-            auto r = searchWithSoleRootShortcut(model, c, sole, liveCardRuleSims);
-            // The evenly split root picks by mean Q (the Gumbel score would add log prior).
-            const sts::search::OocRootActionStats *best = nullptr;
-            for (const auto &a : r.rootActions)
-                if (!a.pruned && a.visits && (!best || a.q > best->q)) best = &a;
-            r.selectedAction = best ? std::optional(best->id) : std::nullopt;
-            return r;
-        }
-        if (liveSearchMode != LiveSearchMode::Mcts && !sole) {
-            particleResult = runLiveParticlePlanner(model, config.seed, liveSearchMode);
-            return particleAsMctsResult(*particleResult);
-        }
         return searchWithSoleRootShortcut(model, config, sole, simulations);
     }();
-    const double plannerCpu = threadCpuSeconds() - plannerCpuStart;
-    if (!liveSearchTracePath.empty() && !sole) {
-        // Research rows only: the compare's planners run on fresh models from the thread's pre-search policy state,
-        // and the real run continues from the state the real planner left.
-        nlohmann::json candidates = nlohmann::json::array();
-        std::optional<sts::search::OocActionId> priorArgmax;
-        double bestPrior = -1;
-        for (const auto &a : model.legalActions(0)) {
-            candidates.push_back({{"id", a.id}, {"key", model.candidate(0, a.id).key},
-                {"label", candidateLabel(gc, model.candidate(0, a.id))}, {"prior", a.prior}});
-            if (a.prior > bestPrior) { bestPrior = a.prior; priorArgmax = a.id; }
-        }
-        nlohmann::json row = {{"schema", "ooc-search-trace-v1"}, {"seed", seed}, {"decisionIndex", index},
-            {"act", gc.act}, {"floor", gc.floorNum}, {"screen", int(gc.screenState)}, {"hp", gc.curHp},
-            {"maxHp", gc.maxHp}, {"gold", gc.gold}, {"searchSeed", config.seed}, {"mode", searchModeName(liveSearchMode)},
-            {"candidates", candidates}, {"priorArgmax", priorArgmax ? nlohmann::json(*priorArgmax) : nlohmann::json(nullptr)},
-            {"fullBudget", fullBudget}, {"budget", simulations}};
-        row["planners"][searchModeName(liveSearchMode)] = particleResult
-            ? particleSummary(*particleResult, plannerCpu) : mctsSummary(result, plannerCpu);
-#ifndef STS_LIVE_ADVISOR
-        if (liveSearchCompare && !result.aborted) {
-            const auto policyAfterPlanner = captureOocPolicyThreadState();
-            for (const auto mode : {LiveSearchMode::Mcts, LiveSearchMode::Particle, LiveSearchMode::ParticleBeam}) {
-                if (mode == liveSearchMode) continue;
-                restoreOocPolicyThreadState(*policyBeforePlanner);
-                const double t0 = threadCpuSeconds();
-                try {
-                    OocGameContextModel other(gc, path, compareSampler, *searchCompareOptions);
-                    if (mode == LiveSearchMode::Mcts)
-                        row["planners"][searchModeName(mode)] = mctsSummary(
-                            searchWithSoleRootShortcut(other, config, sole, simulations), threadCpuSeconds() - t0);
-                    else {
-                        const auto r = runLiveParticlePlanner(other, config.seed, mode);
-                        row["planners"][searchModeName(mode)] = particleSummary(r, threadCpuSeconds() - t0);
-                    }
-                } catch (const std::exception &e) {
-                    row["planners"][searchModeName(mode)] = {{"error", e.what()}, {"cpuSeconds", threadCpuSeconds() - t0}};
-                }
-            }
-            // Fairness checks at this real root, each on fresh models from the pre-search policy state.
-            nlohmann::json &checks = row["checks"];
-            const auto fresh = [&](const GameContext &root) {
-                restoreOocPolicyThreadState(*policyBeforePlanner);
-                return std::make_unique<OocGameContextModel>(root, path, compareSampler, *searchCompareOptions);
-            };
-            try {
-                // Hidden information: two hidden worlds of this public root expose the same candidates and prior,
-                // so every planner's decision here (and the beam's rank choices) is the same in both.
-                auto worldA = detachedCopy(gc), worldB = detachedCopy(gc);
-                std::mt19937_64 ra(splitMix64(config.seed ^ 0x4849444431ULL)), rb(splitMix64(config.seed ^ 0x4849444432ULL));
-                sampleNoncombatFuture(worldA, ra);
-                sampleNoncombatFuture(worldB, rb);
-                checks["hiddenWorldsDiffer"] = sts::test::oocStateFingerprint(worldA) != sts::test::oocStateFingerprint(worldB);
-                const auto ma = fresh(worldA);
-                const auto la = ma->legalActions(0);
-                const auto mb = fresh(worldB);
-                const auto lb = mb->legalActions(0);
-                bool same = la.size() == lb.size();
-                for (std::size_t i = 0; same && i < la.size(); ++i)
-                    same = la[i].id == lb[i].id && la[i].prior == lb[i].prior
-                        && ma->candidate(0, la[i].id).key == mb->candidate(0, lb[i].id).key;
-                checks["hiddenInvariantPrior"] = same;
-            } catch (const std::exception &e) { checks["hiddenError"] = e.what(); }
-            try {
-                // P = 1 is the single continuation of particle 0's streams.
-                auto one = liveParticleConfig;
-                one.seed = config.seed; one.depth = 0; one.particles = 1;
-                const auto m1 = fresh(gc);
-                const auto r1 = sts::search::OocParticlePlanner(one).search(*m1, 0);
-                const auto m2 = fresh(gc);
-                auto ids = m2->legalActions(0);
-                std::sort(ids.begin(), ids.end(), [](const auto &x, const auto &y) { return x.id < y.id; });
-                double worst = 0;
-                for (std::size_t i = 0; i < ids.size(); ++i) {
-                    if (r1.actions.at(i).pruned) continue;
-                    auto t = sts::search::OocParticlePlanner::transitionStream(config.seed, 0);
-                    const auto next = m2->sampleSuccessor(0, ids[i].id, t);
-                    auto leaf = sts::search::OocParticlePlanner::leafStream(config.seed, 0);
-                    const auto terminal = m2->terminalValue(next);
-                    const double v = terminal ? *terminal : m2->evaluateLeafAfterCombats(next, leaf, 0).value;
-                    worst = std::max(worst, std::abs(v - r1.actions[i].rootMean));
-                }
-                checks["p1MaxAbsDiff"] = worst;
-            } catch (const std::exception &e) { checks["p1Error"] = e.what(); }
-            try {
-                // beam(1, 1) keeps the particle search's choice.
-                auto narrow = liveParticleConfig;
-                narrow.seed = config.seed; narrow.beamWidth = 1; narrow.branchK = 1;
-                const auto m = fresh(gc);
-                const auto r = sts::search::OocParticlePlanner(narrow).search(*m, 0);
-                checks["beam11Selected"] = r.selectedAction ? nlohmann::json(*r.selectedAction) : nlohmann::json(nullptr);
-                checks["beam11Levels"] = r.levelsExpanded;
-            } catch (const std::exception &e) { checks["beam11Error"] = e.what(); }
-            restoreOocPolicyThreadState(policyAfterPlanner);
-        }
-#endif
-        std::lock_guard<std::mutex> lock(liveTraceMutex);
-        std::ofstream out(liveSearchTracePath, std::ios::app);
-        if (!out || !(out << row.dump() << '\n'))
-            throw std::runtime_error("STS_OOC_MCTS_SEARCH_TRACE write failed");
-    }
     if (rootCompare && !result.aborted && !result.rootActions.empty()) {
         // Research only: extra searches on the same model after the real one, with their own seeds.
         const auto stats = [](const sts::search::OocMctsResult &r) {
@@ -5597,133 +4880,6 @@ sts::search::OocMctsResult selectOocMctsAction(const GameContext &gc, const Path
         if (!out || !(out << row.dump() << '\n'))
             throw std::runtime_error("STS_OOC_MCTS_ROOT_COMPARE write failed");
     }
-#ifndef STS_LIVE_ADVISOR
-    if (!liveCtmAuditPath.empty() && explore && !sole && !result.aborted
-            && std::count_if(result.rootActions.begin(), result.rootActions.end(), [](const auto &a) { return !a.pruned; }) > 1
-            && liveCtmAuditRoots++ % liveCtmAuditEvery == 0 && !liveCtmAuditDone.count({seed, index})) {
-        // Research only (#884): in a forked child, N rollouts of the search's own leaf from every root action, once
-        // with the search's CTM stack resolving each imagined combat and once with production Silver; stream r is
-        // shared by the actions and the arms (common random numbers up to each rollout's first combat). Every combat
-        // also logs the CTM's forecast of its entry. The played action and the run are unchanged.
-        nlohmann::json actions = nlohmann::json::array();
-        for (const auto &a : result.rootActions)
-            actions.push_back({{"id", a.id}, {"prior", a.prior}, {"visits", a.visits}, {"q", a.q}, {"pruned", a.pruned},
-                               {"label", candidateLabel(gc, model.candidate(0, a.id))}});
-        nlohmann::json row = {{"schema", "ctm-audit-v1"}, {"seed", seed}, {"decisionIndex", index},
-            {"ascension", gc.ascension}, {"act", gc.act}, {"floor", gc.floorNum}, {"screen", int(gc.screenState)},
-            {"hp", gc.curHp}, {"maxHp", gc.maxHp}, {"gold", gc.gold}, {"searchSeed", config.seed},
-            {"simulations", result.metrics.simulations},
-            {"selectedId", result.selectedAction ? nlohmann::json(*result.selectedAction) : nlohmann::json(nullptr)},
-            {"n", liveCtmAuditN}, {"silverSims", liveCtmAuditSilverSims}, {"actions", actions}};
-        // The _TOP most-visited unpruned root actions (ties: higher prior, then lower id).
-        std::vector<const sts::search::OocRootActionStats *> ranked;
-        for (const auto &a : result.rootActions) if (!a.pruned) ranked.push_back(&a);
-        std::sort(ranked.begin(), ranked.end(), [](const auto *x, const auto *y) {
-            return x->visits != y->visits ? x->visits > y->visits : x->prior != y->prior ? x->prior > y->prior : x->id < y->id;
-        });
-        std::vector<sts::search::OocActionId> audited;
-        for (const auto *a : ranked) if (audited.size() < liveCtmAuditTop) audited.push_back(a->id);
-        row["audited"] = audited;
-        row["top"] = liveCtmAuditTop;
-        const auto auditSeed = splitMix64(config.seed ^ 0x43544d4155444954ULL);   // "CTMAUDIT"
-        const unsigned seconds = 600 + 120 * liveCtmAuditN * unsigned(audited.size());
-        const auto wallStart = std::chrono::steady_clock::now();
-        try {
-            row["audit"] = forkLeafReplay([&] {
-                nlohmann::json out = {{"arms", nlohmann::json::object()}};
-                try {
-                    ImaginedScope scope;
-                    auto wrapper = std::make_shared<CtmAuditCombatTransitionSampler>(liveSamplerFor(gc),
-                                                                                     liveCtmAuditSilverSims);
-                    const auto policyBefore = captureOocPolicyThreadState();
-                    for (const bool silver : {false, true}) {
-                        wrapper->silver = silver;
-                        wrapper->log = nlohmann::json::array();
-                        const double t0 = threadCpuSeconds();
-                        OocGameContextModel audit(gc, path, wrapper, liveOptions);
-                        nlohmann::json values = nlohmann::json::object();
-                        for (const auto &a : result.rootActions) {
-                            if (std::find(audited.begin(), audited.end(), a.id) == audited.end()) continue;
-                            auto &list = values[std::to_string(a.id)] = nlohmann::json::array();
-                            for (unsigned r = 0; r < liveCtmAuditN; ++r) {
-                                restoreOocPolicyThreadState(policyBefore);
-                                wrapper->action = a.id; wrapper->repeat = r; wrapper->combat = 0;
-                                std::seed_seq seq{auditSeed, std::uint64_t(r), std::uint64_t(7)};
-                                std::mt19937_64 stream(seq);
-                                try {
-                                    const auto child = audit.sampleSuccessor(0, a.id, stream);
-                                    const auto e = audit.evaluateLeafWithOutcome(child, stream);
-                                    list.push_back({{"value", e.value}, {"terminal", e.terminal},
-                                                    {"endFloor", e.endpoint ? e.endpoint->floor : -1},
-                                                    {"combats", wrapper->combat}});
-                                } catch (const std::exception &failure) {
-                                    list.push_back({{"error", failure.what()}, {"combats", wrapper->combat}});
-                                }
-                            }
-                        }
-                        out["arms"][silver ? "silver" : "ctm"] = {{"values", std::move(values)},
-                            {"combats", std::move(wrapper->log)}, {"cpuSeconds", threadCpuSeconds() - t0}};
-                    }
-                } catch (const std::exception &e) { out["error"] = e.what(); }
-                return out;
-            }, int(seconds) * 1000, int(seconds), std::size_t(1) << 27);
-        } catch (const std::exception &e) { row["auditError"] = e.what(); }
-        row["wallSeconds"] = std::chrono::duration<double>(std::chrono::steady_clock::now() - wallStart).count();
-        std::lock_guard<std::mutex> lock(liveTraceMutex);
-        std::ofstream out(liveCtmAuditPath, std::ios::app);
-        if (!out || !(out << row.dump() << '\n')) throw std::runtime_error("STS_OOC_CTM_AUDIT write failed");
-    }
-    if (liveLeafCompare && explore && !sole && !result.aborted && result.selectedAction && !result.rootActions.empty()) {
-        // Research only (value-head plan stage 2): each arm's leaf on a fresh model with this root's config, seed and
-        // budget, then referee rollouts from the played action and from every differing pick.
-        const auto stats = [](const sts::search::OocMctsResult &r) {
-            nlohmann::json actions = nlohmann::json::array();
-            for (const auto &a : r.rootActions) actions.push_back({a.id, a.visits, a.q, a.pruned});
-            return nlohmann::json{{"simulations", r.metrics.simulations}, {"aborted", r.aborted},
-                {"selectedId", r.selectedAction ? nlohmann::json(*r.selectedAction) : nlohmann::json(nullptr)},
-                {"actions", actions}};
-        };
-        std::vector<sts::search::OocActionId> picks{*result.selectedAction};
-        nlohmann::json arms = nlohmann::json::object();
-        // Thread-local policy state (the Match and Keep cache among it) is not part of the model: every arm starts
-        // from the state the real search started from, and the real run continues from the state it left.
-        const auto policyAfterSearch = captureOocPolicyThreadState();
-        for (const auto &arm : liveLeafCompare->arms) {
-            restoreOocPolicyThreadState(*policyBeforeSearch);
-            const double t0 = threadCpuSeconds();
-            try {
-                OocGameContextModel armModel(gc, path, compareSampler, leafCompareOptions(liveOptions, arm));
-                auto armConfig = config;
-                if (arm.seedSalt) armConfig.seed = splitMix64(config.seed ^ arm.seedSalt);
-                const auto r = searchWithSoleRootShortcut(armModel, armConfig, sole, simulations);
-                auto row = stats(r);
-                row["cpuSeconds"] = threadCpuSeconds() - t0;
-                arms[arm.name] = std::move(row);
-                if (!r.aborted && r.selectedAction
-                        && std::find(picks.begin(), picks.end(), *r.selectedAction) == picks.end())
-                    picks.push_back(*r.selectedAction);
-            } catch (const std::exception &e) {
-                // An arm's leaf that fails here leaves the real run alone; the row says so.
-                arms[arm.name] = {{"error", e.what()}, {"cpuSeconds", threadCpuSeconds() - t0}};
-            }
-        }
-        restoreOocPolicyThreadState(policyAfterSearch);
-        nlohmann::json candidates = nlohmann::json::array();
-        for (const auto &a : result.rootActions)
-            candidates.push_back({{"id", a.id}, {"prior", a.prior}, {"label", candidateLabel(gc, model.candidate(0, a.id))}});
-        nlohmann::json row = {{"schema", 1}, {"seed", seed}, {"decisionIndex", index}, {"act", gc.act},
-            {"floor", gc.floorNum}, {"screen", int(gc.screenState)}, {"searchSeed", config.seed},
-            {"fullBudget", fullBudget}, {"budget", simulations}, {"candidates", candidates}, {"main", stats(result)},
-            {"arms", arms}};
-        if (liveLeafCompare->referee)
-            row["referee"] = model.refereeRootActions(picks, liveLeafCompare->referee,
-                                                      splitMix64(config.seed ^ 0x5245464c45414631ULL));   // "REFLEAF1"
-        std::lock_guard<std::mutex> lock(liveTraceMutex);
-        std::ofstream out(liveLeafCompare->path, std::ios::app);
-        if (!out || !(out << row.dump() << '\n'))
-            throw std::runtime_error("STS_OOC_MCTS_LEAF_COMPARE write failed");
-    }
-#endif
     // STS_OOC_MCTS_PLAY_SAMPLE: replace the most-visited action by a visit-proportional draw from a salted
     // hash of the search seed (no game or search RNG stream). Pruned and unvisited actions never play.
     const auto searchSelected = result.selectedAction;
@@ -5964,7 +5120,7 @@ nlohmann::json liveRootLeafTails(const GameContext &gc, const PathHistory &path,
     if (!liveEnabled) throw std::runtime_error("liveRootLeafTails requires STS_OOC_MCTS=1");
     // The end-state hook sits on the native leaf dependency; every other leaf skips it.
     if (liveOptions.screenLeaf || liveOptions.bossLeaf || liveOptions.bossRollout || liveOptions.constantLeaf
-            || liveOptions.directLeaf || liveOptions.leafWinNet || liveOptions.heartLeaf || liveOptions.rolloutStudent
+            || liveOptions.directLeaf || liveOptions.leafWinNet
             || liveOptions.heart1ValueNet || !liveOptions.leafCombats)
         throw std::runtime_error("liveRootLeafTails requires the native rollout leaf (STS_OOC_MCTS_LEAF_VALUE=native)");
     static const CompactTreeNet anchor = [] {
@@ -6071,11 +5227,6 @@ bool oocHypotheticalCardTaken(const GameContext &gc, const PathHistory &path, co
     sts::search::g_disallowImaginedCombat = scope.disallowed;
     step(offer);
     return offer.deck.size() > before;
-}
-bool oocCardRulePolicyStep(GameContext &gc, const PathHistory &path, std::uint64_t seed,
-    std::uint64_t index, LiveOocMctsMetrics &metrics) {
-    struct Scope { Scope() { t_cardRuleRoot = true; } ~Scope() { t_cardRuleRoot = false; } } scope;
-    return oocMctsPolicyStep(gc, path, seed, index, metrics);
 }
 void observeOocCampfirePrice(const GameContext &gc, const PathHistory &path, std::uint64_t seed, std::uint64_t index) {
     if (liveCampfirePricePath.empty() || !liveEnabled || !(liveCampfirePriceScreens & (1u << int(gc.screenState)))
@@ -6371,192 +5522,6 @@ bool executeOocRootKey(GameContext &gc, const PathHistory &path, const std::stri
     }
     if (!found) { error = "forced_key_not_a_root_candidate"; return false; }
     return executeOocMctsRoot(gc, *found, error);
-}
-namespace {
-struct ValueChooserConfig {
-    std::string command, logPath;
-    unsigned screens = 0, acts = 0, top = 3;
-};
-const std::optional<ValueChooserConfig> &valueChooserConfig() {
-    static const auto config = [] () -> std::optional<ValueChooserConfig> {
-        const char *command = std::getenv("STS_OOC_VALUE_CHOOSER");
-        if (!command || !*command) {
-            for (const char *key : {"STS_OOC_VALUE_CHOOSER_SCREENS", "STS_OOC_VALUE_CHOOSER_ACTS",
-                                    "STS_OOC_VALUE_CHOOSER_TOP", "STS_OOC_VALUE_CHOOSER_LOG"})
-                if (std::getenv(key)) throw std::runtime_error(std::string(key) + " requires STS_OOC_VALUE_CHOOSER");
-            return std::nullopt;
-        }
-        ValueChooserConfig c;
-        c.command = command;
-        const auto list = [](const char *key, const char *fallback) {
-            const char *raw = std::getenv(key);
-            std::vector<std::string> out;
-            std::stringstream in(raw && *raw ? raw : fallback);
-            for (std::string item; std::getline(in, item, ',');) out.push_back(item);
-            return out;
-        };
-        const std::map<std::string, sts::ScreenState> names{{"event", sts::ScreenState::EVENT_SCREEN},
-            {"rewards", sts::ScreenState::REWARDS}, {"boss_relic", sts::ScreenState::BOSS_RELIC_REWARDS},
-            {"card_select", sts::ScreenState::CARD_SELECT}, {"treasure", sts::ScreenState::TREASURE_ROOM},
-            {"rest", sts::ScreenState::REST_ROOM}, {"shop", sts::ScreenState::SHOP_ROOM}};
-        for (const auto &name : list("STS_OOC_VALUE_CHOOSER_SCREENS", "rewards,boss_relic,card_select")) {
-            const auto at = names.find(name);
-            if (at == names.end())
-                throw std::runtime_error("STS_OOC_VALUE_CHOOSER_SCREENS: unknown screen " + name
-                                         + " (event, rewards, boss_relic, card_select, treasure, rest, shop)");
-            c.screens |= 1u << int(at->second);
-        }
-        for (const auto &act : list("STS_OOC_VALUE_CHOOSER_ACTS", "1,2")) {
-            if (act != "1" && act != "2" && act != "3") throw std::runtime_error("STS_OOC_VALUE_CHOOSER_ACTS must list 1, 2, 3");
-            c.acts |= 1u << std::stoi(act);
-        }
-        if (const char *raw = std::getenv("STS_OOC_VALUE_CHOOSER_TOP")) {
-            const std::string t(raw);
-            if (t.empty() || t.size() > 2 || t.find_first_not_of("0123456789") != std::string::npos
-                    || std::stoi(t) < 2 || std::stoi(t) > 16)
-                throw std::runtime_error("STS_OOC_VALUE_CHOOSER_TOP must be 2..16");
-            c.top = unsigned(std::stoi(t));
-        }
-        if (const char *log = std::getenv("STS_OOC_VALUE_CHOOSER_LOG")) c.logPath = log;
-        return c;
-    }();
-    return config;
-}
-
-// The scorer process: started on first use, JSON lines over two pipes, one request at a time.
-class ValueChooserServer {
-public:
-    explicit ValueChooserServer(const std::string &command) {
-        int toChild[2], fromChild[2];
-        if (pipe(toChild) != 0) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: pipe failed");
-        if (pipe(fromChild) != 0) { close(toChild[0]); close(toChild[1]); throw std::runtime_error("STS_OOC_VALUE_CHOOSER: pipe failed"); }
-        std::fflush(nullptr);
-        pid_ = fork();
-        if (pid_ < 0) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: fork failed");
-        if (pid_ == 0) {
-            dup2(toChild[0], 0); dup2(fromChild[1], 1);
-            close(toChild[0]); close(toChild[1]); close(fromChild[0]); close(fromChild[1]);
-            execl("/bin/sh", "sh", "-c", command.c_str(), static_cast<char *>(nullptr));
-            _exit(127);
-        }
-        close(toChild[0]); close(fromChild[1]);
-        write_ = toChild[1]; read_ = fromChild[0];
-        fcntl(write_, F_SETFD, FD_CLOEXEC); fcntl(read_, F_SETFD, FD_CLOEXEC);
-    }
-    ~ValueChooserServer() {
-        if (write_ >= 0) close(write_);
-        if (read_ >= 0) close(read_);
-        if (pid_ > 0) waitpid(pid_, nullptr, 0);
-    }
-    nlohmann::json ask(const nlohmann::json &request) {
-        const auto line = request.dump() + '\n';
-        for (std::size_t at = 0; at < line.size();) {
-            const ssize_t n = write(write_, line.data() + at, line.size() - at);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: scorer write failed");
-            at += std::size_t(n);
-        }
-        for (;;) {
-            const auto end = buffer_.find('\n');
-            if (end != std::string::npos) {
-                const auto reply = nlohmann::json::parse(buffer_.substr(0, end));
-                buffer_.erase(0, end + 1);
-                return reply;
-            }
-            char chunk[65536];
-            const ssize_t n = read(read_, chunk, sizeof chunk);
-            if (n < 0 && errno == EINTR) continue;
-            if (n <= 0) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: scorer exited");
-            buffer_.append(chunk, std::size_t(n));
-        }
-    }
-private:
-    pid_t pid_ = -1;
-    int write_ = -1, read_ = -1;
-    std::string buffer_;
-};
-std::mutex valueChooserMutex;
-}
-
-bool valueChooserStep(GameContext &gc, const PathHistory &path, std::uint64_t seed, std::uint64_t index) {
-    const auto &config = valueChooserConfig();
-    if (!config || !(config->screens & (1u << int(gc.screenState))) || !(config->acts & (1u << gc.act))
-            || gc.outcome != sts::GameOutcome::UNDECIDED)
-        return false;
-    if (!liveEnabled) throw std::runtime_error("STS_OOC_VALUE_CHOOSER requires live OOC MCTS (STS_OOC_MCTS=1)");
-    // Candidates and successor records in a forked child: building the model scores priors, sampling may draw.
-    const auto options0 = liveOptions;
-    auto found = forkLeafReplay([&] {
-        try {
-            ImaginedScope scope;
-            auto options = options0;
-            options.siblingCapture.reset();
-            options.leafObserver = {};
-            options.priorTracePath.clear();
-            OocGameContextModel model(gc, path, liveSamplerFor(gc), std::move(options));
-            nlohmann::json out = {{"actions", nlohmann::json::array()}, {"legal", 0}};
-            if (model.terminalValue(0) || model.isLeafBoundary(0)) return out;
-            auto actions = model.legalActions(0);
-            out["legal"] = actions.size();
-            if (actions.size() < 2) return out;
-            std::stable_sort(actions.begin(), actions.end(), [](const auto &a, const auto &b) { return a.prior > b.prior; });
-            if (gc.screenState == sts::ScreenState::REWARDS) {
-                // Card rewards only: take a card (effect 5) or skip it (effect 12), when the prior's top is one of
-                // them. Keys, relics, potions and leaving stay with production.
-                const auto card = [&](const auto &a) {
-                    const auto &key = model.candidate(0, a.id).key;
-                    return key.rfind("ooc:v1:effect=5:", 0) == 0 || key.rfind("ooc:v1:effect=12:", 0) == 0;
-                };
-                if (!card(actions.front())) return out;
-                actions.erase(std::remove_if(actions.begin(), actions.end(), [&](const auto &a) { return !card(a); }),
-                              actions.end());
-                if (actions.size() < 2) return out;
-            }
-            if (actions.size() > config->top) actions.resize(config->top);
-            std::mt19937_64 stream(splitMix64(oocMctsSearchSeed(seed, index) ^ 0x56414c5545434855ULL));   // "VALUECHU"
-            for (const auto &a : actions) {
-                const auto &c = model.candidate(0, a.id);
-                const auto child = model.sampleSuccessor(0, a.id, stream);
-                nlohmann::json record;
-                if (!heart1::buildPublicLeafRecord(model.state(child), record))
-                    return nlohmann::json{{"error", "no_public_record"}, {"key", c.key}};
-                out["actions"].push_back({{"key", c.key}, {"prior", a.prior}, {"label", candidateLabel(model.state(0), c)},
-                                          {"record", std::move(record)}});
-            }
-            return out;
-        } catch (const std::exception &e) { return nlohmann::json{{"error", e.what()}}; }
-    }, 120000, 120, std::size_t(1) << 24);
-    if (found.contains("error")) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: " + found.dump());
-    auto &actions = found["actions"];
-    if (actions.size() < 2) return false;
-    nlohmann::json request = {{"act", gc.act}, {"floor", gc.floorNum}, {"records", nlohmann::json::array()}};
-    for (auto &a : actions) request["records"].push_back(std::move(a["record"]));
-    nlohmann::json reply;
-    {
-        std::lock_guard<std::mutex> lock(valueChooserMutex);
-        static ValueChooserServer server(config->command);
-        reply = server.ask(request);
-    }
-    if (!reply.contains("values") || reply["values"].size() != actions.size())
-        throw std::runtime_error("STS_OOC_VALUE_CHOOSER: bad scorer reply " + reply.dump().substr(0, 300));
-    std::size_t best = 0;
-    for (std::size_t i = 1; i < actions.size(); ++i)   // candidates are in prior order: ties keep the higher prior
-        if (reply["values"][i].get<double>() > reply["values"][best].get<double>()) best = i;
-    const auto key = actions[best]["key"].get<std::string>();
-    if (!config->logPath.empty()) {
-        nlohmann::json row = {{"schema", "value-chooser-v1"}, {"seed", seed}, {"decisionIndex", index}, {"act", gc.act},
-            {"floor", gc.floorNum}, {"screen", int(gc.screenState)}, {"legal", found["legal"]}, {"chosen", best},
-            {"candidates", nlohmann::json::array()}};
-        for (std::size_t i = 0; i < actions.size(); ++i)
-            row["candidates"].push_back({{"key", actions[i]["key"]}, {"label", actions[i]["label"]},
-                                         {"prior", actions[i]["prior"]}, {"value", reply["values"][i]}});
-        std::lock_guard<std::mutex> lock(liveTraceMutex);
-        std::ofstream out(config->logPath, std::ios::app);
-        if (!out || !(out << row.dump() << '\n')) throw std::runtime_error("STS_OOC_VALUE_CHOOSER_LOG write failed");
-    }
-    std::string error;
-    if (!executeOocRootKey(gc, path, key, error)) throw std::runtime_error("STS_OOC_VALUE_CHOOSER: " + error);
-    return true;
 }
 bool oocMctsPolicyStep(GameContext &gc, const PathHistory &path, std::uint64_t seed,
     std::uint64_t index, LiveOocMctsMetrics &metrics) {
@@ -9217,24 +8182,8 @@ void oocMctsAdapterSelfTest() {
                  <<" floor="<<(won.endpoint ? won.endpoint->floor : -1)<<'\n';
         require(won.terminal && (won.value == 0 || won.value == 1) && winning->calls > 5,
             "referee rollout plays past the combat horizon to a terminal");
-        // STS_OOC_MCTS_LEAF_COMPARE: the arms parser, and the root referee (forked, so the model keeps its states and
-        // the parent's sampler is never called; a plain model's horizon and constant leaf are ignored).
-        const auto compareArms = parseLeafCompareArms(
-            "M0@calibration=-2.5,-2.9,-3.6,-3.7:1.05|flat_1@calibration=0,0,0,0:1|null@seed_salt=7");
-        require(compareArms.size() == 3 && compareArms[0].name == "M0" && compareArms[0].calibration.size() == 5
-            && compareArms[1].name == "flat_1" && compareArms[1].calibration[4] == 1 && !compareArms[0].heart1Value
-            && !compareArms[0].student && !compareArms[0].heartLeaf && compareArms[0].heart1Weight == 1
-            && !compareArms[0].seedSalt && compareArms[2].seedSalt == 7 && compareArms[2].calibration.empty(),
-            "leaf compare arms parse");
-        const auto compareOptions = leafCompareOptions(opts, compareArms[0]);
-        require(compareOptions.leafCalibration == compareArms[0].calibration && !compareOptions.heart1ValueNet
-            && compareOptions.priorTracePath.empty() && !compareOptions.siblingCapture, "leaf compare arm options");
-        for (const std::string bad : {"", "M0", "@calibration=0,0,0,0:1", "M0@", "M0@calibration=0,0,0:1",
-                "M0@calibration=0,0,0,0:0", "M0@heart1_weight=0.5", "M0@foo=1", "M-0@calibration=0,0,0,0:1",
-                "A@calibration=0,0,0,0:1|A@calibration=0,0,0,0:1", "A@calibration=0,0,0,0:1;calibration=0,0,0,0:1",
-                "A@calibration=0,0,0,0:1|", "A@calibration=0,0,0,0:1;heart1_weight=1", "A@seed_salt=0", "A@seed_salt=x",
-                "A@seed_salt=1;seed_salt=2"})
-            rejects([&] { (void)parseLeafCompareArms(bad); });
+        // The root referee (forked, so the model keeps its states and the parent's sampler is never called; a plain
+        // model's horizon and constant leaf are ignored).
         OocAdapterOptions plain{true}; plain.leafCombats = 3; plain.constantLeaf = true; plain.uniformLeafPolicy = true;
         auto rootDeaths = std::make_shared<DeathSampler>();
         OocGameContextModel deathRoot(refereeRoot,path,rootDeaths,plain);
