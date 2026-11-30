@@ -1,6 +1,6 @@
 # Investigations
 
-Last verified: 2026-08-11 against the current working tree.
+Last verified: 2026-11-30 for the index and relevant code (historical pages moved to research/historical/). Older scopes: git history.
 
 This directory is for reproducible, unresolved technical investigations. An
 investigation is evidence collection, not a decision or a speculative design.
@@ -13,19 +13,11 @@ investigation is evidence collection, not a decision or a speculative design.
 
 - [Silver retained-search queue-item audit (2026-09-21)](2026-09-21-silver-retained-search-audit.md) — bounded opportunity and native boundary audit for `curCardQueueItem`-only retained-state merging; narrow candidate remains unqualified and no search behavior changed.
 
-- [Stale implementation audit (2026-08-11)](2026-08-11-stale-implementation-audit.md) —
-  ranked cleanup candidates from a reachability + scientific-status map of
-  `apps/`, `src/`, `include/`, `bindings/`. Identified 14 high-confidence
-  dead CLI modes, 2 load-only dead flags, and ~20 superseded-connected items.
-  Recommends 6 sequential cleanup batches plus deferred items. **Phase 6
-  Batch 1 completed 2026-08-12:** the four server-dependent benchmark modes
-  (`restbench`, `shopbench`, `allbench`, `skipbench`) and their wrappers were
-  removed; 10 high-confidence dead CLI modes remain for Batch 2. Corrected
-  2026-08-11 to fix classification errors (datagen caller, S3_UNION_EXPAND
-  behavior, ENDTURN_MARGINALIZE behavior, missing reuse flags).
-
-The resolved Searcher3 reuse investigation was distilled into
-[`decisions/s3-obs-stable-reuse-promotion.md`](../decisions/s3-obs-stable-reuse-promotion.md).
+Historical records moved to [research/historical/](../research/historical/README.md):
+the [stale implementation audit (2026-08-11)](../research/historical/2026-08-11-stale-implementation-audit.md),
+many of whose Searcher2/Searcher3 and self-play findings were overtaken by ADR-0019 and
+ADR-0020, and the resolved Searcher3 reuse investigation, distilled into
+[`s3-obs-stable-reuse-promotion.md`](../research/historical/s3-obs-stable-reuse-promotion.md).
 The historical PVNet headline investigation remains in this directory as a
 closed reproducibility record, not an active task.
 
@@ -39,8 +31,7 @@ obsolete if the reproduction disappears.
 
 ## Relevant code
 
-- `src/sim/search/BattleScumSearcher3.cpp` — current search/RNG candidates.
-- `src/sim/search/ScumSearchAgent2.cpp` — Searcher3 construction and fair execution.
+- `src/sim/search/ScumSearchAgent2.cpp` — whole-run playout driver (combat backend dispatch, OOC steps).
 - `apps/one_combat.cpp` — reproducibility and CSV producer paths.
 - `paired_analysis.py` — current CSV consumer.
 - `CMakeLists.txt` and `.gitmodules` — bootstrap discrepancy.
