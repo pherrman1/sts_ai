@@ -112,7 +112,6 @@ J stats(const S::OocMctsResult &r, const OocGameContextModel &model) {
             {"depthSum", m.depthSum}, {"maxDepth", m.maxDepthReached}, {"combatSamples", model.combatSamples()}}}};
 }
 }
-nlohmann::json selectiveAuditSourcePolicy() { SourceScope scope; return effectiveOocPolicySpecification(); }
 int selectiveSilverAccountingSelfTest(const AuditFork &fork) {
     const double before = usage(RUSAGE_CHILDREN);
     const auto digest = fileSha256(g_mainBinaryPath);
