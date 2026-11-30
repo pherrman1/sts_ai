@@ -64,7 +64,8 @@ differences per copy against L0 and against C256; 95 % intervals by run-clustere
 ## Decision rule (fixed before any run)
 
 - **PASS** (mix helps): L50 - L0 HP lost <= -1.0 with the interval's upper end < 0, AND L50 - C256 upper end < 0,
-  AND death rate L50 - L0 upper end <= +0.1 pp. Next: whole-run bench of L50 vs L0 (1,000 fixed seeds), only on
+  AND death rate L50 - L0 upper end <= +0.25 pp (margin changed from +0.1 pp by Philipp 2026-11-30 before
+  any run, after review K showed +0.1 pp misses a real HP gain at equal deaths in ~1 of 4 cases). Next: whole-run bench of L50 vs L0 (1,000 fixed seeds), only on
   Philipp's typed go.
 - **NOT_SHOWN** (line closed, ledger entry): L50 - L0 > -0.5 HP (point estimate) and neither L25 nor L100 reaches
   <= -1.0 HP with upper end < 0, or L50's death interval lies above 0.

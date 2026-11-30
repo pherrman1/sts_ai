@@ -77,7 +77,7 @@ p50, c50 = P.get("L50-L0"), P.get("L50-C256")
 verdict = "incomplete"
 if p50 and c50:
     strong = lambda p: p and p["hp_diff"] <= -1.0 and p["hp_diff_ci"][1] < 0
-    if strong(p50) and c50["hp_diff_ci"][1] < 0 and p50["death_diff_pp_ci"][1] <= 0.1:
+    if strong(p50) and c50["hp_diff_ci"][1] < 0 and p50["death_diff_pp_ci"][1] <= 0.25:
         verdict = "PASS"
     elif (p50["hp_diff"] > -0.5 and not strong(P.get("L25-L0")) and not strong(P.get("L100-L0"))) \
             or p50["death_diff_pp_ci"][0] > 0:
