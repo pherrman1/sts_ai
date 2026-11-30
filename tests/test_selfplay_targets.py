@@ -316,8 +316,10 @@ class AuxFightsTest(unittest.TestCase):
         self.assertEqual(sorted(sd4["state"]), list(range(n_main + n_aux)))
         self.assertEqual(sd4["param_groups"][2]["lr_scale"], 0.01)
         self.assertTrue(torch.equal(sd4["state"][n_main]["exp_avg"], o2.state_dict()["state"][n_main]["exp_avg"]))
-        # a net without the head loads a checkpoint with it
-        n0.load_state_dict(n1.state_dict())
+        # a net without the head loads a checkpoint with it only on request (fails closed otherwise)
+        with self.assertRaises(ValueError):
+            n0.load_state_dict(n1.state_dict())
+        n0.load_state_dict(n1.state_dict(), strip_optional=True)
         with self.assertRaises(RuntimeError):
             n1.load_state_dict(n0.state_dict())   # strict: the head is missing
         n1.load_state_dict(n0.state_dict(), strict=False)

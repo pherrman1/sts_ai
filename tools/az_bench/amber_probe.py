@@ -45,8 +45,30 @@ LIVE_SEARCH = dict(full_sims=64, fast_sims=16, full_candidates=8, fast_candidate
                    force_potions=True, rng_fix=True, ooc_canon=True, parallel_nodes=4, search_ema_lambda=0.5,
                    search_ema_hp=True)
 
+# Driver options the checkpoint's run was trained with (its saved selfplay.py args): input options of the native
+# encoder (--enemy-tokens, --consequences) and the run's Gumbel candidate counts. LIVE_SEARCH predates them
+# (advisor audit 2026-11-30: frozen 11-21, before the 11-24..26 input options); --map-tokens reaches the encoder
+# through STS_AZ_MAP_TOKENS (amber_net.input_options_from_ckpt), --intent-emb / --select-many-bits through the net.
+CKPT_DRIVER_FLAGS = ("enemy_tokens", "consequences")
+CKPT_SEARCH_ARGS = ("full_candidates", "fast_candidates")
+
+
+def driver_flags(net):
+    """RunDriver keyword arguments from the checkpoint args explain.load_net kept on net (net.ckpt_args); {} for
+    a net without them. Raises when the native encoder's map-token limit differs from the saved --map-tokens."""
+    a = getattr(net, "ckpt_args", None) or {}
+    out = {k: True for k in CKPT_DRIVER_FLAGS if a.get(k)}
+    out.update({k: int(a[k]) for k in CKPT_SEARCH_ARGS if a.get(k) is not None})
+    want = str(int(a.get("map_tokens") or 32))
+    have = os.environ.get("STS_AZ_MAP_TOKENS") or "32"
+    if a and have != want:
+        raise ValueError(f"STS_AZ_MAP_TOKENS={have}, the checkpoint was trained with --map-tokens {want}")
+    return out
+
+
 ROW_BUCKETS = [1, 2, 4, 8, 16, 32, 64]
-TOK_BUCKETS = [32, 40, 48, 56, 64, 80, 96, 128, MAX_TOKENS]
+# the last bucket holds the longest row (AmberTokens.h kAmberMaxTokens 239: encounter tokens and 48 map tokens)
+TOK_BUCKETS = [32, 40, 48, 56, 64, 80, 96, 128, MAX_TOKENS, 240]
 ACT_BUCKETS = [16, 32, 64, MAX_ACTIONS]
 
 
@@ -108,8 +130,10 @@ def serve(drv, net, total, timeout_s=600.0, max_rows=64):
 
 
 def probe_states(native, net, states, workers=1, games=4, search_seed=0, noise=False, timeout_s=600.0, **flags):
-    """Searches each state's decision once (LIVE_SEARCH, overridden by flags); results in the states' order."""
+    """Searches each state's decision once (LIVE_SEARCH, then the checkpoint's driver_flags(net), then flags);
+    results in the states' order."""
     cfg = dict(LIVE_SEARCH)
+    cfg.update(driver_flags(net))
     cfg.update(flags)
     drv = native.RunDriver(workers=workers, games=games, probe_roots=list(states), probe_noise=noise,
                            search_seed=search_seed, keep_full=0.0, keep_fast=0.0, ascension=20, **cfg)

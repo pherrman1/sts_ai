@@ -1260,7 +1260,7 @@ def enemy_gate_check(train_net, infer, replay, args, dev, hp_floors):
     d, layers = train_net.type_emb.weight.shape[1], len(train_net.trunk.layers)
     base = amber_net.AmberNet(d=d, layers=layers, hp_floors=hp_floors, soft_policy=train_net.pol_soft is not None,
                               aux_slots=AUX_SLOTS if train_net.aux_fight is not None else 0).to(dev)
-    base.load_state_dict(train_net.state_dict())
+    base.load_state_dict(train_net.state_dict(), strip_optional=True)   # the gate-free reference
     base.sdpa = True
     base.run_log_slots = train_net.run_log_slots
     base_inf = copy.deepcopy(base).eval()
@@ -2002,7 +2002,7 @@ def main(argv=None):
         fresh = [k for k in train_net.state_dict() if k not in ck["net"]]
         if any(not extra_param(k) for k in fresh):
             raise SystemExit(f"--resume {args.resume}: the checkpoint lacks {fresh}")
-        train_net.load_state_dict(ck["net"], strict=not fresh)
+        train_net.load_state_dict(ck["net"], strict=not fresh, strip_optional=True)   # e.g. a resume without --aux-fights
         load_opt_state(opt, ck["opt"])
         conseq_src = ck.get("args") or {}
         if fresh:
