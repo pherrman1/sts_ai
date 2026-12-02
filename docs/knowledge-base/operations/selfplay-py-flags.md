@@ -140,6 +140,10 @@ flag name.
 | `--act-pack-step` | `1024` | — | live default | A |  | --packed-heads: the list of live actions is padded to a multiple of this |
 | `--compile` | off | on | live (§875) | A |  | inference: torch.compile |
 | `--attn-row-bounds` | off | on | live (§875) |  |  | inference on a GPU: the varlen attention kernel ends each row's key loop at the row's own length and skips query blocks past it, instead of running... |
+| `--cuda-graphs` | `0` | — | off, new (2026-11-30) |  |  | inference on a GPU (2026-11-30, default 0 = off): replay the forward as a CUDA graph, one graph per batch shape (packed tokens, live actions, token bucke... |
+| `--cuda-graphs-check` | `0` | — | test only |  |  | with --cuda-graphs: every N-th replayed batch is also run without the graph and its outputs compared bit for bit on the live rows (metrics infer_grap... |
+| `--cuda-graphs-tok-step` | `8192` | — | off, new (2026-11-30) |  |  | with --cuda-graphs and --packed-h2d: the packed token axis is padded to a multiple of this (instead of --pack-step) so that batch shapes repeat and t... |
+| `--cuda-graphs-act-step` | `4096` | — | off, new (2026-11-30) |  |  | with --cuda-graphs and --packed-heads: the live-action list is padded to a multiple of this (instead of --act-pack-step), for the same reason |
 | `--gpu-timing` | off | on | live (§875) |  |  | log GPU time per second of the inference forward and of the training steps (CUDA events on each thread's stream; the two streams run concurrently,... |
 | `--packed-h2d` | off | on | live (§875) |  |  | inference: the driver packs only the live tokens (tok_type / ids / f [N], pack_idx, seq_off from C++), so the host-to-GPU copy has no dead slots (n... |
 | `--early-finish` | off | on | live (§875) |  |  | inference loop: while it waits for the next batch's rows, and again right after packing them, hand the previous batch's results to the workers if t... |
