@@ -140,6 +140,73 @@ def evaluate(net, batches, args, dev):
     return out
 
 
+HEAD_PREFIXES = ("pol.", "pol_soft.", "outcome.", "hp.", "hp_floor.", "aux_fight.")
+HEAD_WEIGHTS = ("w_policy", "w_soft_policy", "w_outcome", "w_hp", "w_hp_floor", "w_aux")
+
+
+def grad_share(net, rv, batches, args, dev):
+    """Per-head share of the squared norm of the mean shared-trunk gradient (the method of
+    docs/experiments/evidence/heads_20261127/softpol_probe.py part (a)): for each weighted loss term alone (the
+    run's own weight, the others 0), the gradient on every parameter outside the heads' own MLPs, averaged over the
+    fixed batches (ring positions; each one gathered in --grad-share-micro row micro-batches, the loss weighted by
+    rows, so the batch fits an 8 GB GPU); share_sq = |mean grad_h|^2 / sum over heads. Same autocast as the training
+    step. Read-only on the net."""
+    shared = [p_ for n_, p_ in net.named_parameters() if not n_.startswith(HEAD_PREFIXES)]
+    W = {k: getattr(args, k) for k in HEAD_WEIGHTS}
+    net.train()
+    mean = {}
+    for h in HEAD_WEIGHTS:
+        if W[h] == 0:
+            continue
+        acc = None
+        for b in batches:
+            net.zero_grad(set_to_none=True)
+            rows = len(b)
+            mb = max(1, args.grad_share_micro)
+            for i in range(0, rows, mb):   # micro-batches: a full fp32 2048-row backward does not fit an 8 GB GPU
+                part = rv.batch(b[i:i + mb])
+                bt = sp.to_torch(part, dev)
+                with torch.enable_grad(), amp_ctx(dev):   # as the training step (bf16 autocast on CUDA)
+                    loss, _ = sp.losses(net, bt, **{k: (W[k] if k == h else 0.0) for k in HEAD_WEIGHTS})
+                (loss * (len(part["outcome"]) / rows)).backward()
+            g = torch.cat([(p_.grad if p_.grad is not None else torch.zeros_like(p_)).flatten().float()
+                           for p_ in shared])
+            acc = g if acc is None else acc + g
+        if acc is not None:
+            mean[h] = acc / len(batches)
+    net.zero_grad(set_to_none=True)
+    tot = sum(float((g ** 2).sum()) for g in mean.values()) or float("nan")
+    cos = lambda a, b: float((a @ b) / (a.norm() * b.norm() + 1e-30))
+    out = {"batches": len(batches), "shared_params": int(sum(p_.numel() for p_ in shared)), "heads": {}}
+    for h, g in mean.items():
+        out["heads"][h] = {"weight": W[h], "norm_mean_grad": float(g.norm()), "share_sq": float((g ** 2).sum()) / tot,
+                           "cos_policy": cos(g, mean["w_policy"]) if "w_policy" in mean else None,
+                           "cos_outcome": cos(g, mean["w_outcome"]) if "w_outcome" in mean else None}
+    return out
+
+
+def per_run_eval(net, rv, positions, args, dev):
+    """Held-out loss parts per run (run counter hp_ref) on the given positions: {run: {"n": rows, part: mean}}, for a
+    paired bootstrap over runs between two probe outputs with the same --seed (same split)."""
+    run = np.asarray(rv.hp_ref[positions])
+    net.train()
+    out = {}
+    with torch.no_grad():
+        for r in np.unique(run):
+            sel = positions[run == r]
+            row = {"n": int(len(sel))}
+            for i in range(0, len(sel), args.batch):
+                b = rv.batch(sel[i:i + args.batch])
+                bt = sp.to_torch(b, dev)
+                with amp_ctx(dev):
+                    _, parts = sp.losses(net, bt, args.w_policy, args.w_outcome, args.w_hp, args.w_hp_floor,
+                                         args.w_soft_policy, args.w_aux)
+                for k, v in parts.items():
+                    row[k] = row.get(k, 0.0) + float(v) * len(b["outcome"])
+            out[str(int(r))] = {k: (v if k == "n" else round(v / row["n"], 6)) for k, v in row.items()}
+    return out
+
+
 def amp_ctx(dev):
     return torch.autocast(dev.type, dtype=torch.bfloat16, enabled=dev.type == "cuda")
 
@@ -160,6 +227,19 @@ def train_one(name, net, rv, train_pos, held_batches, args, dev, log, teacher=No
     rng = np.random.default_rng(args.seed + 1 if args.batch_seed < 0 else args.batch_seed)   # same sequence for every net
     curve = [{"step": 0, "samples": 0, **evaluate(net, held_batches, args, dev)}]
     log(name, curve[-1])
+    grads, grad_at, grad_batches = [], set(), []
+    if args.grad_share_at:   # fixed training batches, the same for every net and every point
+        grad_at = {int(round(float(f) * steps)) for f in args.grad_share_at.split(",") if f.strip()}
+        g_rng = np.random.default_rng(args.seed + 7)
+        grad_batches = [train_pos[g_rng.integers(0, len(train_pos), args.batch)]
+                        for _ in range(args.grad_share_batches)]
+
+    def grad_point(step):
+        if step in grad_at:
+            grads.append({"step": step, **grad_share(net, rv, grad_batches, args, dev)})
+            log(name, {"grad_share_step": step, **{h: round(v["share_sq"], 8) for h, v in grads[-1]["heads"].items()}})
+
+    grad_point(0)
     t0, t_data, skipped = time.time(), 0.0, 0
     for step in range(steps):
         ta = time.time()
@@ -183,6 +263,8 @@ def train_one(name, net, rv, train_pos, held_batches, args, dev, log, teacher=No
             skipped += 1
             continue
         opt.step()
+        if step + 1 in grad_at and step + 1 > 0:
+            grad_point(step + 1)
         if (step + 1) % args.eval_every == 0 or step + 1 == steps:
             avail = mem_available_gb()
             if avail < args.min_avail_gb:
@@ -193,7 +275,7 @@ def train_one(name, net, rv, train_pos, held_batches, args, dev, log, teacher=No
                           "data_share": round(t_data / el, 3), "mem_avail_gb": round(avail, 2),
                           **evaluate(net, held_batches, args, dev)})
             log(name, curve[-1])
-    return curve, skipped, time.time() - t0
+    return curve, skipped, time.time() - t0, grads
 
 
 def infer_bench(net, batches, dev, reps):
@@ -262,6 +344,12 @@ def main(argv=None):
     ap.add_argument("--enemy-lr-scale", type=float, default=0.1, help="as selfplay.py (--arch-ckpt nets only)")
     ap.add_argument("--save-nets", action="store_true",
                     help="save each trained net as <out stem>.<net>.pt ({'net': state_dict, ...}; --init-net loadable)")
+    ap.add_argument("--grad-share-at", default="", help="fractions of the run's steps (e.g. 0,0.5,1) at which to log "
+                    "each head's share of the mean shared-trunk gradient (softpol_probe part (a)); default off")
+    ap.add_argument("--grad-share-batches", type=int, default=16, help="fixed training batches per --grad-share-at point")
+    ap.add_argument("--grad-share-micro", type=int, default=256, help="rows per micro-batch in the gradient share")
+    ap.add_argument("--per-run-eval", action="store_true", help="store held-out loss parts per run (for a paired "
+                    "bootstrap between two outputs with the same --seed)")
     args = ap.parse_args(argv)
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -331,10 +419,14 @@ def main(argv=None):
             print(f"# init-student {args.init_student}", flush=True)
         params = sum(p.numel() for p in net.parameters())
         print(f"# net {spec}: d {shape[0]}, layers {shape[1]}, heads {shape[2]}, {params} parameters", flush=True)
-        curve, skipped, wall = train_one(spec, net, rv, train_pos, held_batches, args, dev, log, teacher)
+        curve, skipped, wall, grads = train_one(spec, net, rv, train_pos, held_batches, args, dev, log, teacher)
         r = {"net": spec, "d": shape[0], "layers": shape[1], "heads": shape[2], "params": params,
              "init": "scratch", "nonfinite_skips": skipped, "wall_s": round(wall, 1), "curve": curve,
              "final": curve[-1]}
+        if grads:
+            r["grad_share"] = grads
+        if args.per_run_eval:
+            r["per_run"] = per_run_eval(net, rv, held_eval, args, dev)
         if args.save_nets:
             r["saved"] = os.path.splitext(args.out)[0] + f".{spec}.pt"
             torch.save({"net": net.state_dict(), "args": arch_args, "probe": {"net": spec, "d": shape[0], "layers": shape[1],
@@ -350,7 +442,7 @@ def main(argv=None):
         net.load_state_dict(ck["net"], strip_optional=True)   # the plain 0.44M (unchanged behaviour)
         amber_net.input_options_from_ckpt(net, ck)
         params = sum(p.numel() for p in net.parameters())
-        curve, skipped, wall = train_one("0.44M@ckpt", net, rv, train_pos, held_batches, args, dev, log)
+        curve, skipped, wall, _ = train_one("0.44M@ckpt", net, rv, train_pos, held_batches, args, dev, log)
         results.append({"net": "0.44M@ckpt", "d": shape[0], "layers": shape[1], "heads": shape[2], "params": params,
                         "init": args.init_ckpt, "note": "held-out samples were trained on by the live run",
                         "nonfinite_skips": skipped, "wall_s": round(wall, 1), "curve": curve, "final": curve[-1]})
